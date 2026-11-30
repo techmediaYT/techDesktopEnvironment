@@ -123,6 +123,14 @@ cmake --build ..
 
 ```
 
+> tDE mechanism for blur needs to be activated in the build command by:
+> ```bash
+> cmake .. -DCMAKE_BUILD_TYPE=Release **-TDE_ENABLE_BLUR=TRUE**
+> ```
+> - in component:
+> ```bash
+> TDE_BLUR_DEBUG=1 (other launch params here) tde_topbar
+> ```
 ---
 
 ## Active bugs
