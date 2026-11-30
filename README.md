@@ -53,6 +53,18 @@ tDE depends on the following libraries:
 - `libwayland-client0`
 - `dbus`
 
+### Build dependencies (Debian/Ubuntu package names, verify on your distro)
+```bash
+sudo apt install cmake g++ pkg-config wayland-protocols \
+  qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
+  qt6-wayland-dev qt6-wayland-dev-tools liblayershellqtinterface-dev
+```
+
+### Optional runtime services (status tiles)
+- `wpctl` (PipeWire) for volume
+- NetworkManager for Wi-Fi/Ethernet, BlueZ for Bluetooth
+- any MPRIS media player for the media card
+
 ---
 
 ## Project Structure
@@ -71,10 +83,17 @@ tDE is composed of several core components:
 - **tde-wallpaper**  
   Wallpaper renderer and background engine.
 
-- **tde-session** *(planned)*  
-  Session manager responsible for starting all components and handling login/logout.
+- **tsettings**  
+  Settings application (placeholder pages for now).
 
-Each component is developed independently but will be unified under `tde-session` as the project matures.
+- **about-tde**  
+  "About tDE" window.
+
+- **tde-session** (`scripts/tde-session`)  
+  Session script that starts all components, and shows a crash-report prompt
+  with a GNOME fallback if a core component crashes.
+
+Each component is developed independently and started together by `tde-session`.
 
 ---
 
@@ -110,34 +129,41 @@ https://www.gnu.org/licenses/gpl-3.0.en.html
 
 ## Building tDE (experimental)
 
-tDE uses **CMake** for building the executables.
-
-Example (placeholder):
+tDE uses **CMake**. Binaries are placed in the `tDE/` build folder.
 
 ```bash
-mkdir tDE 
-cd tDE
-cmake .. -DCMAKE_BUILD_TYPE=Release
+cmake -B tDE -DCMAKE_BUILD_TYPE=Release
 cmake --build tDE
-cmake --build ..
-
 ```
 
-> tDE mechanism for blur needs to be activated in the build command by:
+### Blur
+
+Blur is enabled by default (`-DTDE_ENABLE_BLUR=ON`). It needs a compositor that
+implements `ext-background-effect-v1` (KDE Plasma 6.7 or newer, niri), or SwayFX.
+Plain Sway and Plasma 6.6 or older don't provide it, and GNOME can't host the panels
+(no layer-shell).
+
+To see why blur is or isn't applied, run a component with:
+
+```bash
+TDE_BLUR_DEBUG=1 ./tDE/tde-topbar
+```
+
+> **Legacy KWin blur (Plasma 6.6 or older):** requires a build that includes
+> `protocols/kde-blur.xml` and the `TDE_LEGACY_BLUR` option (not in `main` yet).
+> It must be enabled at both configure and run time:
 > ```bash
-> cmake .. -DCMAKE_BUILD_TYPE=Release **-TDE_ENABLE_BLUR=TRUE**
+> cmake -B tDE -DCMAKE_BUILD_TYPE=Release -DTDE_LEGACY_BLUR=True
+> cmake --build tDE
+> TDE_LEGACY_BLUR=1 TDE_BLUR_DEBUG=1 ./tDE/tde-topbar
 > ```
-> - in component:
-> ```bash
-> TDE_BLUR_DEBUG=1 (other launch params here) tde_topbar
-> ```
-> Note: If blur fails to init, use **TDE_LEGACY_BLUR=1** with TDE_BLUR_DEBUG=1 too.
-> (blur requires KDE Plasma 6.7 or higher if run under _plasma-session_)
+> Also turn on System Settings → Window Management → Desktop Effects → Blur.
+
 ---
 
-## Active bugs
+## Status
 
-tDE now is fully functional, and ready for testing. Please use the files in the **main branch**, not the release. If you have any questions, please contact us at [our email.](mailto:tech.enter@outlook.com)
+tDE is ready for testing, but still in early development (see above). Please use the files in the **main branch**, not the release. If you have any questions, please contact us at [our email.](mailto:tech.enter@outlook.com)
 
 ---
 
