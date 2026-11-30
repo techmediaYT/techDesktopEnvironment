@@ -131,6 +131,8 @@ cmake --build ..
 > ```bash
 > TDE_BLUR_DEBUG=1 (other launch params here) tde_topbar
 > ```
+> Note: If blur fails to init, use **TDE_LEGACY_BLUR=1** with TDE_BLUR_DEBUG=1 too.
+> (blur requires KDE Plasma 6.7 or higher if run under _plasma-session_)
 ---
 
 ## Active bugs
