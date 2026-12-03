@@ -149,8 +149,8 @@ To see why blur is or isn't applied, run a component with:
 TDE_BLUR_DEBUG=1 ./tDE/tde-topbar
 ```
 
-> **Legacy KWin blur (Plasma 6.6 or older):** requires a build that includes
-> `protocols/kde-blur.xml` and the `TDE_LEGACY_BLUR` option (not in `main` yet).
+> **Legacy KWin blur (Plasma 6.6 or older):** is included in `main`
+> (`protocols/kde-blur.xml` and the `TDE_LEGACY_BLUR` option).
 > It must be enabled at both configure and run time:
 > ```bash
 > cmake -B tDE -DCMAKE_BUILD_TYPE=Release -DTDE_LEGACY_BLUR=True
