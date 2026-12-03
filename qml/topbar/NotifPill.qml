@@ -11,7 +11,11 @@ Rectangle {
 
     property alias label: pillText.text
     property color textColor: "white"
-    property color pillColor: "#3a3a3a"
+    property bool isDarkBackground: true
+    // Translucent (not opacity:0.85, which also faded the text) so the
+    // compositor blur behind the pill is actually visible.
+    property color pillColor: isDarkBackground ? Qt.rgba(0.23, 0.23, 0.23, 0.55)
+                                               : Qt.rgba(0.96, 0.96, 0.96, 0.6)
     property real pillRadius: Theme.cornerRadius
     property real fontPixelSize: 15
 
@@ -21,7 +25,7 @@ Rectangle {
     implicitHeight: 40
     radius: pillRadius
     color: pillColor
-    opacity: 0.85
+    Component.onCompleted: LayerShellHelper.trackBlur(pill, Math.min(pillRadius, height / 2))
 
     Text {
         id: pillText

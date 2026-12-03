@@ -27,14 +27,33 @@
 
 set -uo pipefail
 
-BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Binaries: $TDE_BIN_DIR, next to this script (installed), ../tDE (build tree
+# per README), or on PATH. (It used to assume scripts/ itself, which never
+# contains the binaries in a build tree.)
+if [[ -n "${TDE_BIN_DIR:-}" ]]; then
+    BIN_DIR="$TDE_BIN_DIR"
+elif [[ -x "$SCRIPT_DIR/tde-topbar" ]]; then
+    BIN_DIR="$SCRIPT_DIR"
+elif [[ -x "$SCRIPT_DIR/../tDE/tde-topbar" ]]; then
+    BIN_DIR="$(cd "$SCRIPT_DIR/../tDE" && pwd)"
+elif command -v tde-topbar >/dev/null 2>&1; then
+    BIN_DIR="$(dirname "$(command -v tde-topbar)")"
+else
+    echo "tde-session: cannot find tde-topbar (set TDE_BIN_DIR)" >&2
+    exit 1
+fi
 CRASH_LOG_DIR="$HOME/.local/share/tde/crash-reports"
 mkdir -p "$CRASH_LOG_DIR"
 
-# SIGSEGV/SIGABRT/etc exit as 128+signal from bash's perspective.
+# Only real crash signals count: 132 SIGILL, 134 SIGABRT, 135 SIGBUS, 136 SIGFPE,
+# 139 SIGSEGV. SIGTERM (143) / SIGHUP (129) / SIGINT (130) are what logout and
+# shutdown deliver -- those used to pop the "crashed" dialog + GNOME fallback.
 is_crash_exit() {
-    local code=$1
-    [[ "$code" -ge 128 ]]
+    case "$1" in
+        132|134|135|136|139) return 0 ;;
+        *) return 1 ;;
+    esac
 }
 
 show_crash_prompt() {
@@ -63,10 +82,7 @@ fallback_to_gnome() {
     echo "tde-session: falling back to GNOME session..." >&2
     # Kill any surviving tDE components before handing off, so they
     # don't fight GNOME Shell for the same layer-shell/panel space.
-    pkill -f tde-topbar 2>/dev/null
-    pkill -f tde-dock 2>/dev/null
-    pkill -f tde-wallpaper 2>/dev/null
-    pkill -f tde-daemon 2>/dev/null
+    stop_children
 
     if command -v gnome-session >/dev/null 2>&1; then
         exec gnome-session
@@ -88,27 +104,39 @@ write_crash_log() {
         echo "Exit code: $exit_code"
         echo "Timestamp: $(date -Iseconds)"
         echo "Kernel: $(uname -a)"
-        echo "--- Last 50 lines of component output are not captured by this script yet;"
-        echo "    redirect the component's own stdout/stderr to a file if you need that. ---"
+        echo "--- last 50 lines of stderr ---"
+        tail -n 50 "$CRASH_LOG_DIR/${component}.stderr" 2>/dev/null
     } > "$logfile"
 
     echo "$logfile"
 }
 
+stop_children() {
+    kill "${DAEMON_PID:-}" "${TOPBAR_PID:-}" "${DOCK_PID:-}" "${WALLPAPER_PID:-}" 2>/dev/null
+}
+trap 'stop_children' EXIT
+trap 'exit 143' TERM INT HUP
+
 echo "tde-session: starting tDE Moonlight components..."
 
-"$BIN_DIR/tde-daemon" &
+"$BIN_DIR/tde-daemon" 2>>"$CRASH_LOG_DIR/daemon.stderr" &
 DAEMON_PID=$!
-sleep 0.5  # give the daemon a moment to register on D-Bus before dock/topbar query it
 
-"$BIN_DIR/tde-topbar" &
-TOPBAR_PID=$!
+# Wait for the daemon to own its D-Bus name (it may block on the one-time
+# gsettings import) instead of a blind sleep -- otherwise the dock starts
+# with nothing pinned.
+for _ in $(seq 1 50); do
+    if busctl --user status org.tde.Moonlight.Daemon >/dev/null 2>&1; then break; fi
+    kill -0 "$DAEMON_PID" 2>/dev/null || break
+    sleep 0.1
+done
 
-"$BIN_DIR/tde-dock" &
-DOCK_PID=$!
-
-"$BIN_DIR/tde-wallpaper" &
+"$BIN_DIR/tde-wallpaper" 2>>"$CRASH_LOG_DIR/wallpaper.stderr" &
 WALLPAPER_PID=$!
+"$BIN_DIR/tde-topbar" 2>>"$CRASH_LOG_DIR/topbar.stderr" &
+TOPBAR_PID=$!
+"$BIN_DIR/tde-dock" 2>>"$CRASH_LOG_DIR/dock.stderr" &
+DOCK_PID=$!
 
 # Wait for whichever core component (topbar or dock) exits first. The
 # daemon and wallpaper aren't treated as crash-worthy here -- losing

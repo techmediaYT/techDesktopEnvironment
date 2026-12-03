@@ -14,6 +14,10 @@ Window {
     color: "transparent"
     flags: Qt.FramelessWindowHint
 
+    // Layer-shell anchors Bottom only (see dock/main.cpp) -> the surface is
+    // centered at this width; height comes from main.cpp (exclusive zone).
+    width: dockCapsule.implicitWidth + 32
+
     // Same adaptive-tint pattern as TopBar.qml -- see that file for
     // the fuller explanation. Currently hardcoded; wiring both to a
     // shared source (real wallpaper luminance) is a follow-up once
@@ -48,17 +52,19 @@ Window {
     // replacing the previous full-height left-edge vertical strip.
     Rectangle {
         id: dockCapsule
-        anchors.left: parent.left
+        anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 16
         anchors.bottomMargin: 16
 
         height: 76
         radius: Theme.cornerRadius
-        color: dockRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.14) : Qt.rgba(40, 40, 40, 0.22)
-        border.color: dockRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.12) : Qt.rgba(0, 0, 0, 0.08)
+        color: dockRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0.157, 0.157, 0.157, 0.22)
+        border.color: dockRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08)
         border.width: 1
         implicitWidth: layoutRow.implicitWidth + 48
+
+        // Compositor blur only behind the capsule, not the whole window.
+        Component.onCompleted: LayerShellHelper.trackBlur(dockCapsule, Theme.cornerRadius)
 
         RowLayout {
             id: layoutRow
@@ -75,15 +81,27 @@ Window {
             Repeater {
                 model: AppSystemModel
                 delegate: Loader {
-                    active: appPinned === true || appRunning === true
-                    sourceComponent: Component {
-                        DockItem {
-                            iconSource: "image://icontheme/" + appIcon
-                            appName: appName
-                            appRunning: appRunning
-                            dockHeight: dockCapsule.height
-                            onClicked: AppSystemModel.launchApplication(appId)
-                        }
+                    id: slot
+                    // Explicit required properties: inside DockItem, bare
+                    // `appName: appName` resolved to DockItem's OWN property
+                    // (binding loop -> no tooltip, no running dot).
+                    required property string appId
+                    required property string appName
+                    required property string appIcon
+                    required property bool appPinned
+                    required property bool appRunning
+
+                    active: appPinned || appRunning
+                    // An inactive Loader is still a visible 0-width child, and
+                    // RowLayout adds spacing for each one (16px x every
+                    // installed app).
+                    visible: active
+                    sourceComponent: DockItem {
+                        iconSource: "image://icontheme/" + slot.appIcon
+                        appName: slot.appName
+                        appRunning: slot.appRunning
+                        dockHeight: dockCapsule.height
+                        onClicked: AppSystemModel.launchApplication(slot.appId)
                     }
                 }
             }
@@ -93,7 +111,7 @@ Window {
                 Layout.preferredHeight: 48
                 Layout.alignment: Qt.AlignVCenter
                 radius: Theme.cornerRadius
-                color: appLauncherMouse.containsMouse ? Qt.rgba(255, 255, 255, 0.15) : Qt.rgba(255, 255, 255, 0.06)
+                color: appLauncherMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.15) : Qt.rgba(1, 1, 1, 0.06)
 
                 Grid {
                     anchors.centerIn: parent

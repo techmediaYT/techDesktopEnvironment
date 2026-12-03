@@ -3,8 +3,12 @@
 #include <QCommandLineParser>
 #include <QCommandLineOption>
 #include <QQmlEngine>
+#include <QQuickWindow>
 
 #include "Theme.h"
+#ifdef TDE_BLUR_ENABLED
+#include "PanelBlur.h"
+#endif
 
 // tSettings -- the full system settings app referenced from
 // ControlPanel.qml's "All settings.." row. Not implemented yet: this is
@@ -34,6 +38,11 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance<Theme>(
         "TDEMoonlight.Settings", 1, 0, "Theme", &theme);
 
+#ifdef TDE_BLUR_ENABLED
+    BackgroundEffectManager backgroundEffectManager;
+    BackgroundEffectCompositor backgroundEffectCompositor;
+#endif
+
     QQmlApplicationEngine engine;
     engine.setInitialProperties({
         {QStringLiteral("requestedPage"), parser.value(pageOption)}
@@ -43,6 +52,26 @@ int main(int argc, char *argv[])
     if (engine.rootObjects().isEmpty()) {
         return -1;
     }
+
+#ifdef TDE_BLUR_ENABLED
+    // See about-tde/main.cpp's equivalent block for the full reasoning
+    // -- same ordinary-xdg_toplevel timing (no layer-shell constraint),
+    // same mechanism. Also reconnects to widthChanged/heightChanged
+    // (unlike topbar/dock's use of this same function, which never
+    // resize after initial layer-shell setup) -- this window gets
+    // forced through a maximize-then-restore resize immediately on
+    // startup (see PlaceholderWindow.qml's black-void workaround), and
+    // without re-applying blur after that resize, the blur region
+    // PanelBlur.h documents as "doesn't re-apply on resize" is left
+    // sized to the window's pre-resize geometry, which otherwise shows
+    // up as exactly the large flat/un-blurred translucent rectangle
+    // this was fixing.
+    if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst())) {
+        // PanelBlurBinding re-applies on resize / compositor bind / re-show.
+        applyPanelBlur(window, &backgroundEffectManager, &backgroundEffectCompositor,
+                       theme.cornerRadius());
+    }
+#endif
 
     return app.exec();
 }

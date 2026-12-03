@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  org_kde_kwin_blur: KWin's original (pre-ext-background-effect) blur protocol.
+  KWin implements it up to Plasma 6.6; later versions move to
+  ext-background-effect-v1. Reconstructed from the published
+  plasma-wayland-protocols blur.xml (two small interfaces, version 1) because
+  upstream isn't reachable from where this was built , diff against upstream
+  if the generator or the compositor complains.
+  Original: Copyright 2015 Martin Gräßlin, LGPL-2.1-or-later.
+-->
+<protocol name="blur">
+  <interface name="org_kde_kwin_blur_manager" version="1">
+    <request name="create">
+      <arg name="id" type="new_id" interface="org_kde_kwin_blur"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+    </request>
+    <request name="unset">
+      <arg name="surface" type="object" interface="wl_surface"/>
+    </request>
+  </interface>
+
+  <interface name="org_kde_kwin_blur" version="1">
+    <request name="commit"/>
+    <request name="set_region">
+      <arg name="region" type="object" interface="wl_region" allow-null="true"/>
+    </request>
+    <request name="release" type="destructor"/>
+  </interface>
+</protocol>

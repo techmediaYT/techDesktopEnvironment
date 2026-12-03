@@ -63,6 +63,7 @@ Window {
                 pillRadius: 28
                 fontPixelSize: 18
                 textColor: root.foregroundColor
+                isDarkBackground: root.isDarkBackground
             }
 
             NotifPill {
@@ -72,6 +73,7 @@ Window {
                 label: "No new notifications"
                 pillRadius: 38
                 textColor: root.foregroundColor
+                isDarkBackground: root.isDarkBackground
             }
         }
 
@@ -95,8 +97,9 @@ Window {
                 implicitWidth: statusRow.implicitWidth + 28
                 implicitHeight: 40
                 radius: Theme.cornerRadius
-                color: "#3a3a3a"
-                opacity: 0.85
+                color: root.isDarkBackground ? Qt.rgba(0.23, 0.23, 0.23, 0.55)
+                                             : Qt.rgba(0.96, 0.96, 0.96, 0.6)
+                Component.onCompleted: LayerShellHelper.trackBlur(statusPill, Theme.cornerRadius)
 
                 // Clicking anywhere on the pill OTHER than the volume
                 // and overview icons' own hit areas opens the Control

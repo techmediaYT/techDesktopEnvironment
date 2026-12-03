@@ -45,7 +45,10 @@ Window {
     // can be driven by this flipping, not by the whole window opening.
     property bool showingLogoutMenu: false
 
-    Component.onCompleted: LayerShellHelper.configureOverlay(powerMenuRoot, "tde-moonlight-powermenu")
+    Component.onCompleted: {
+        LayerShellHelper.configureOverlay(powerMenuRoot, "tde-moonlight-powermenu")
+        LayerShellHelper.blurWindow(powerMenuRoot, 0)
+    }
 
     function resetAndClose() {
         powerMenuRoot.isOpen = false
@@ -120,8 +123,8 @@ Window {
         id: menuCard
         anchors.centerIn: parent
         radius: Theme.cornerRadius
-        color: powerMenuRoot.isDarkBackground ? Qt.rgba(60, 60, 60, 0.82) : Qt.rgba(235, 235, 235, 0.9)
-        border.color: powerMenuRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.1) : Qt.rgba(0, 0, 0, 0.06)
+        color: powerMenuRoot.isDarkBackground ? Qt.rgba(0.235, 0.235, 0.235, 0.82) : Qt.rgba(0.922, 0.922, 0.922, 0.9)
+        border.color: powerMenuRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.06)
         border.width: 1
 
         opacity: powerMenuRoot.isOpen ? 1 : 0

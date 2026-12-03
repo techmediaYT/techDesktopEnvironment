@@ -80,10 +80,12 @@ Window {
         // qml/theme/Theme.qml) -- applied consistently below to the
         // search bar, tiles, and popup too, not just this outer card.
         radius: Theme.cornerRadius
-        color: menuRoot.isDarkBackground ? Qt.rgba(30, 30, 30, 0.65) : Qt.rgba(240, 240, 240, 0.75)
-        border.color: menuRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.12) : Qt.rgba(0, 0, 0, 0.06)
+        color: menuRoot.isDarkBackground ? Qt.rgba(0.118, 0.118, 0.118, 0.65) : Qt.rgba(0.941, 0.941, 0.941, 0.75)
+        border.color: menuRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.06)
         border.width: 1
         opacity: menuRoot.isOpen ? 1.0 : 0.0
+
+        Component.onCompleted: LayerShellHelper.trackBlur(menuCanvas, Theme.cornerRadius)
 
         // Deliberately not using anchors.right here -- anchoring and
         // directly animating x on the same axis conflict (whichever is
@@ -118,8 +120,8 @@ Window {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 56
                 radius: Theme.cornerRadius
-                color: menuRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.08) : Qt.rgba(0, 0, 0, 0.05)
-                border.color: menuRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.08) : Qt.rgba(0, 0, 0, 0.03)
+                color: menuRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.05)
+                border.color: menuRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.03)
                 border.width: 1
 
                 TextInput {
@@ -135,7 +137,7 @@ Window {
 
                     Text {
                         text: qsTr("Type to search")
-                        color: menuRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.4) : Qt.rgba(0, 0, 0, 0.4)
+                        color: menuRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.4) : Qt.rgba(0, 0, 0, 0.4)
                         font: parent.font
                         visible: parent.text === ""
                         anchors.verticalCenter: parent.verticalCenter
@@ -167,7 +169,7 @@ Window {
                         contentItem: Rectangle {
                             implicitWidth: 6
                             radius: 3
-                            color: menuRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.4) : Qt.rgba(0, 0, 0, 0.25)
+                            color: menuRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.4) : Qt.rgba(0, 0, 0, 0.25)
                         }
                         background: Rectangle { color: "transparent" }
                     }
@@ -184,7 +186,7 @@ Window {
                             anchors.centerIn: parent
                             radius: Theme.cornerRadius
                             color: tileMouse.containsMouse
-                                ? (menuRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.10) : Qt.rgba(0, 0, 0, 0.06))
+                                ? (menuRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.06))
                                 : "transparent"
 
                             ColumnLayout {
@@ -217,9 +219,9 @@ Window {
                                         anchors.topMargin: -4
                                         anchors.rightMargin: -4
                                         color: optionsTriggerMouse.containsMouse
-                                            ? (menuRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.25) : Qt.rgba(0, 0, 0, 0.15))
-                                            : (menuRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.12) : Qt.rgba(0, 0, 0, 0.06))
-                                        border.color: menuRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.1) : Qt.rgba(0, 0, 0, 0.04)
+                                            ? (menuRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.25) : Qt.rgba(0, 0, 0, 0.15))
+                                            : (menuRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.06))
+                                        border.color: menuRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.04)
                                         border.width: 1
 
                                         Text {
@@ -328,7 +330,7 @@ Window {
                                 background: Rectangle {
                                     radius: Theme.cornerRadius
                                     color: menuRoot.isDarkBackground ? "#2b2b2b" : "#f5f5f5"
-                                    border.color: menuRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.12) : Qt.rgba(0, 0, 0, 0.08)
+                                    border.color: menuRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08)
                                     border.width: 1
                                 }
 
@@ -357,7 +359,7 @@ Window {
                                     Rectangle {
                                         Layout.fillWidth: true
                                         height: 1
-                                        color: menuRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.1) : Qt.rgba(0, 0, 0, 0.08)
+                                        color: menuRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.08)
                                     }
 
                                     ColumnLayout {

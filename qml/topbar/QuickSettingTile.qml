@@ -104,8 +104,8 @@ Item {
                 Layout.preferredHeight: 28
                 radius: Theme.cornerRadius
                 color: optionsMouse.containsMouse
-                    ? (tile.isDarkBackground ? Qt.rgba(255, 255, 255, 0.2) : Qt.rgba(0, 0, 0, 0.12))
-                    : (tile.isDarkBackground ? Qt.rgba(255, 255, 255, 0.1) : Qt.rgba(0, 0, 0, 0.06))
+                    ? (tile.isDarkBackground ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(0, 0, 0, 0.12))
+                    : (tile.isDarkBackground ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.06))
 
                 Text {
                     anchors.centerIn: parent

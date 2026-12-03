@@ -23,9 +23,37 @@ Window {
     height: 560
     minimumWidth: 480
     minimumHeight: 320
-    color: "#000000"
+    // Acrylic-style translucency for tDE-native app windows: the
+    // window's own background carries real alpha (black at ~60% opacity
+    // here, within the requested 50-70% range) so the compositor blur
+    // requested in main.cpp (applyPanelBlur) has something to actually
+    // show through -- a fully opaque color would make the blur request
+    // invisible even though it's still being sent.
+    color: Qt.rgba(0, 0, 0, 0.6)
     title: qsTr("About tDE...")
     flags: Qt.Window | Qt.FramelessWindowHint
+
+    // Workaround for a confirmed bug: at initial floating size, the
+    // ColumnLayout below renders too small for the actual window
+    // surface, leaving a black void around it, even though the QML
+    // layout itself is correct -- confirmed by maximizing the window,
+    // which renders correctly every time. A maximize-then-restore
+    // cycle immediately on first show forces Qt to recompute the real
+    // geometry the same way a user's own maximize does. This masks the
+    // bug rather than fixing its actual cause (unknown -- possibly a
+    // FramelessWindowHint-specific Qt/QPA quirk on initial frameless
+    // geometry), so if a future Qt version fixes the underlying issue,
+    // this becomes a harmless no-op flicker rather than something that
+    // needs to be ripped out urgently.
+    Component.onCompleted: {
+        aboutRoot.visibility = Window.Maximized
+        restoreSizeTimer.start()
+    }
+    Timer {
+        id: restoreSizeTimer
+        interval: 1
+        onTriggered: aboutRoot.visibility = Window.Windowed
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -38,6 +66,11 @@ Window {
             targetWindow: aboutRoot
             backgroundColor: aboutRoot.color
             cornerRadius: Theme.cornerRadius
+            // Real icon (provided asset, assets/icons/about-tde.png --
+            // see CMakeLists.txt's RESOURCES entry for about-tde)
+            // instead of TitleBar's own generic gradient-square
+            // fallback.
+            iconSource: "qrc:/qt/qml/TDEMoonlight/About/assets/icons/about-tde.png"
         }
 
         // Gradient body -- colors sampled from the mockup (purple on
