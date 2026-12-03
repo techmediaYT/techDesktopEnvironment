@@ -163,7 +163,7 @@ TDE_BLUR_DEBUG=1 ./tDE/tde-topbar
 
 ## Status
 
-tDE is ready for testing, but still in early development (see above). Please use the files in the **main branch**, not the release. If you have any questions, please contact us at [our email.](mailto:tech.enter@outlook.com)
+tDE is ready for testing, but still in early development (see above). Please use the files in the **main branch**, and the release (The releases are uploaded at the same time as the files in the main branch). If you have any questions, please contact us at [our email.](mailto:tech.enter@outlook.com)
 
 ---
 
