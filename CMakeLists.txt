@@ -14,6 +14,7 @@ set(CMAKE_AUTOMOC ON)
 # file. It also currently produces no visible effect at all under Sway
 # specifically (Sway doesn't implement this protocol as of 1.11), so
 # turning it off costs nothing when testing there.
+option(TDE_LEGACY_BLUR "Also support KWin's legacy org_kde_kwin_blur (Plasma <= 6.6); needs TDE_LEGACY_BLUR=1 at run time too" OFF)
 option(TDE_ENABLE_BLUR "Enable experimental compositor background blur" ON)
 
 # Real background-luminance sampling for the topbar (see
@@ -25,6 +26,19 @@ option(TDE_ENABLE_BLUR "Enable experimental compositor background blur" ON)
 # stays inactive and TopBar.qml's isDarkBackground keeps its safe
 # hardcoded default instead of erroring.
 option(TDE_ENABLE_BACKGROUND_SAMPLING "Enable real background sampling for topbar contrast" ON)
+
+# Real running-window tracking for the dock (see
+# src/common/ToplevelTracker.h), via KWin's own
+# org_kde_plasma_window_management protocol -- NOT the more commonly
+# documented wlr-foreign-toplevel-management-v1, which KWin does not
+# implement at all (confirmed: a KDE bug report explicitly asking for
+# it, and third-party dock projects documenting they had to use this
+# KDE-specific protocol instead on Plasma). This means dock's "all
+# running apps" feature only works under KWin/Plasma -- on Sway or any
+# other wlroots-based compositor, this protocol doesn't exist either,
+# and the dock falls back to its prior launched-by-us-only tracking
+# (AppModel's m_runningPids) exactly as before.
+option(TDE_ENABLE_TOPLEVEL_TRACKING "Enable real running-window tracking (KWin/Plasma only)" ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 QuickEffects DBus)
 
@@ -63,7 +77,8 @@ qt_standard_project_setup()
 # -----------------------------------------------------------------------
 set(TDE_BLUR_LIBS "")
 set(TDE_BACKGROUND_SAMPLING_LIBS "")
-if(TDE_ENABLE_BLUR OR TDE_ENABLE_BACKGROUND_SAMPLING)
+set(TDE_TOPLEVEL_TRACKING_LIBS "")
+if(TDE_ENABLE_BLUR OR TDE_ENABLE_BACKGROUND_SAMPLING OR TDE_ENABLE_TOPLEVEL_TRACKING)
     find_package(Qt6 REQUIRED COMPONENTS GuiPrivate WaylandClient)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(WaylandClientPC REQUIRED IMPORTED_TARGET wayland-client)
@@ -89,11 +104,24 @@ if(TDE_ENABLE_BLUR OR TDE_ENABLE_BACKGROUND_SAMPLING)
     if(TDE_ENABLE_BLUR)
         list(APPEND TDE_WAYLAND_PROTOCOL_FILES
             "${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-background-effect-v1.xml")
+        # Legacy KWin blur protocol (org_kde_kwin_blur, Plasma <= 6.6).
+        # Opt-in at configure time:  cmake -B tDE -DTDE_LEGACY_BLUR=True
+        # and at run time:           TDE_LEGACY_BLUR=1 ./tDE/tde-topbar
+        if(TDE_LEGACY_BLUR)
+            set(TDE_LEGACY_BLUR_BUILD ON)
+            list(APPEND TDE_WAYLAND_PROTOCOL_FILES
+                "${CMAKE_CURRENT_SOURCE_DIR}/protocols/kde-blur.xml")
+            message(STATUS "tDE: legacy KDE blur protocol support ENABLED")
+        endif()
     endif()
     if(TDE_ENABLE_BACKGROUND_SAMPLING)
         list(APPEND TDE_WAYLAND_PROTOCOL_FILES
             "${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-image-capture-source-v1.xml"
             "${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-image-copy-capture-v1.xml")
+    endif()
+    if(TDE_ENABLE_TOPLEVEL_TRACKING)
+        list(APPEND TDE_WAYLAND_PROTOCOL_FILES
+            "${CMAKE_CURRENT_SOURCE_DIR}/protocols/plasma-window-management.xml")
     endif()
 
     qt6_generate_wayland_protocol_client_sources(tde_wayland_protocols FILES
@@ -105,10 +133,17 @@ if(TDE_ENABLE_BLUR OR TDE_ENABLE_BACKGROUND_SAMPLING)
 
     if(TDE_ENABLE_BLUR)
         set(TDE_BLUR_LIBS Qt6::GuiPrivate Qt6::WaylandClient tde_wayland_protocols)
+        if(TDE_LEGACY_BLUR_BUILD)
+            target_compile_definitions(tde_wayland_protocols PUBLIC TDE_LEGACY_BLUR_ENABLED)
+        endif()
     endif()
     if(TDE_ENABLE_BACKGROUND_SAMPLING)
         set(TDE_BACKGROUND_SAMPLING_LIBS Qt6::GuiPrivate Qt6::WaylandClient tde_wayland_protocols)
         target_compile_definitions(tde_wayland_protocols PUBLIC TDE_BACKGROUND_SAMPLING_ENABLED)
+    endif()
+    if(TDE_ENABLE_TOPLEVEL_TRACKING)
+        set(TDE_TOPLEVEL_TRACKING_LIBS Qt6::WaylandClient tde_wayland_protocols)
+        target_compile_definitions(tde_wayland_protocols PUBLIC TDE_TOPLEVEL_TRACKING_ENABLED)
     endif()
 endif()
 
@@ -123,8 +158,10 @@ endif()
 add_library(tde_common OBJECT
     src/common/AppModel.cpp
     src/common/AppModel.h
-    src/common/DesktopDaemon.cpp
-    src/common/DesktopDaemon.h
+    # Header-only QObject (Q_OBJECT): AUTOMOC only runs on headers that are
+    # listed as target sources, otherwise its vtable/staticMetaObject never
+    # get generated -> "undefined reference to vtable for ToplevelTracker".
+    src/common/ToplevelTracker.h
 )
 
 target_include_directories(tde_common PUBLIC
@@ -135,6 +172,25 @@ target_link_libraries(tde_common PUBLIC
     Qt6::Core
     Qt6::DBus
 )
+
+# TDE_TOPLEVEL_TRACKING_ENABLED is set here (on tde_common itself) rather
+# than per-consumer, because tde_common is an OBJECT library -- it
+# compiles AppModel.cpp exactly once with one fixed set of compile
+# definitions shared by every executable that links it (tde-dock AND
+# tde-daemon), not once per consumer. tde-daemon is a headless D-Bus
+# service with no Wayland/QML involvement at all and never calls
+# AppModel::setToplevelTracker() (only dock/main.cpp does), but
+# AppModel.cpp's #include "ToplevelTracker.h" still pulls in
+# QtWaylandClient and the generated protocol headers at COMPILE time
+# for every consumer of tde_common regardless of whether anything
+# constructs a ToplevelTracker -- so tde_common needs the real
+# Qt6::WaylandClient dependency and generated-protocol include path
+# here too, not just the bare compile definition, or tde-daemon's
+# build of AppModel.cpp would fail to find those headers at all.
+if(TDE_ENABLE_TOPLEVEL_TRACKING)
+    target_compile_definitions(tde_common PUBLIC TDE_TOPLEVEL_TRACKING_ENABLED)
+    target_link_libraries(tde_common PUBLIC ${TDE_TOPLEVEL_TRACKING_LIBS})
+endif()
 
 # -----------------------------------------------------------------------
 # Topbar
@@ -219,6 +275,22 @@ if(TDE_ENABLE_BLUR)
     list(APPEND DOCK_QML_SOURCES src/common/PanelBlur.h)
 endif()
 
+# ToplevelTracker.h deliberately NOT added to DOCK_QML_SOURCES here,
+# unlike PanelBlur.h just above. PanelBlur.h is only ever #include'd
+# from each executable's own main.cpp (never from anything compiled
+# into tde_common), so it's MOC'd exactly once per executable that
+# lists it. ToplevelTracker.h is different: AppModel.cpp (compiled
+# into tde_common, see its own block below) already #include's it,
+# which makes tde_common's own AUTOMOC pass generate and compile its
+# moc output once. Also listing it here would make tde-dock's AUTOMOC
+# generate a SECOND, separate moc_ToplevelTracker equivalent -- both
+# ending up linked into the tde-dock binary (one directly, one via
+# tde_common), which the linker then rejects as a duplicate definition
+# of ToplevelTracker::staticMetaObject and friends. dock/main.cpp's own
+# #include "ToplevelTracker.h" (to actually use the class) still works
+# correctly without this -- it only needed to be removed as a
+# SEPARATE AUTOMOC-tracked source, not as an #include.
+
 qt_add_qml_module(tde-dock
     URI TDEMoonlight.Dock
     VERSION 1.0
@@ -240,6 +312,7 @@ target_link_libraries(tde-dock PRIVATE
     LayerShellQt::Interface
     tde_common
     ${TDE_BLUR_LIBS}
+    ${TDE_TOPLEVEL_TRACKING_LIBS}
 )
 
 target_include_directories(tde-dock PRIVATE
@@ -248,6 +321,9 @@ target_include_directories(tde-dock PRIVATE
 
 if(TDE_ENABLE_BLUR)
     target_compile_definitions(tde-dock PRIVATE TDE_BLUR_ENABLED)
+endif()
+if(TDE_ENABLE_TOPLEVEL_TRACKING)
+    target_compile_definitions(tde-dock PRIVATE TDE_TOPLEVEL_TRACKING_ENABLED)
 endif()
 
 # -----------------------------------------------------------------------
@@ -282,21 +358,31 @@ qt_add_executable(tsettings
     src/tsettings/main.cpp
 )
 
+set(TSETTINGS_QML_SOURCES src/common/Theme.h)
+if(TDE_ENABLE_BLUR)
+    list(APPEND TSETTINGS_QML_SOURCES src/common/PanelBlur.h)
+endif()
+
 qt_add_qml_module(tsettings
     URI TDEMoonlight.Settings
     VERSION 1.0
     QML_FILES
         qml/settings/PlaceholderWindow.qml
         qml/decoration/TitleBar.qml
+        qml/decoration/TitleBarControlButton.qml
     SOURCES
-        src/common/Theme.h
+        ${TSETTINGS_QML_SOURCES}
 )
+if(TDE_ENABLE_BLUR)
+    target_compile_definitions(tsettings PRIVATE TDE_BLUR_ENABLED)
+endif()
 
 target_link_libraries(tsettings PRIVATE
     Qt6::Core
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
+    ${TDE_BLUR_LIBS}
 )
 
 target_include_directories(tsettings PRIVATE
@@ -329,26 +415,38 @@ qt_add_executable(about-tde
     src/about-tde/main.cpp
 )
 
+set(ABOUT_QML_SOURCES src/common/Theme.h)
+if(TDE_ENABLE_BLUR)
+    list(APPEND ABOUT_QML_SOURCES src/common/PanelBlur.h)
+endif()
+
 qt_add_qml_module(about-tde
     URI TDEMoonlight.About
     VERSION 1.0
     QML_FILES
         qml/about/AboutWindow.qml
         qml/decoration/TitleBar.qml
+        qml/decoration/TitleBarControlButton.qml
+    RESOURCES
+        assets/icons/about-tde.png
     SOURCES
-        src/common/Theme.h
+        ${ABOUT_QML_SOURCES}
 )
 
 target_compile_definitions(about-tde PRIVATE
     TDE_VERSION_STRING="${PROJECT_VERSION}"
     TDE_BUILD_INFO="${TDE_BUILD_INFO}"
 )
+if(TDE_ENABLE_BLUR)
+    target_compile_definitions(about-tde PRIVATE TDE_BLUR_ENABLED)
+endif()
 
 target_link_libraries(about-tde PRIVATE
     Qt6::Core
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
+    ${TDE_BLUR_LIBS}
 )
 
 target_include_directories(about-tde PRIVATE
@@ -358,16 +456,20 @@ target_include_directories(about-tde PRIVATE
 # -----------------------------------------------------------------------
 # Daemon (background D-Bus service, no GUI/QML)
 # -----------------------------------------------------------------------
+# Headless D-Bus service: only needs Core + DBus. It must NOT link tde_common
+# -- that object library drags in AppModel/ToplevelTracker, whose Wayland
+# protocol objects live in another OBJECT library that CMake does not link
+# transitively into executables (-> undefined QtWayland::org_kde_plasma_*).
 add_executable(tde-daemon
     src/daemon/main.cpp
+    src/common/DesktopDaemon.cpp
+    src/common/DesktopDaemon.h
 )
-
+set_target_properties(tde-daemon PROPERTIES AUTOMOC ON)
 target_link_libraries(tde-daemon PRIVATE
     Qt6::Core
     Qt6::DBus
-    tde_common
 )
-
 target_include_directories(tde-daemon PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common
 )

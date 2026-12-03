@@ -170,18 +170,7 @@ int main(int argc, char *argv[])
             backgroundSampler.start(window, kBarHeight);
 #endif
 
-#ifdef TDE_BLUR_ENABLED
-            // Try immediately (harmless no-op if the extension hasn't
-            // bound yet) and again once it actually finishes binding --
-            // binding is an async round-trip, so on a compositor that
-            // does support this protocol, the first attempt often loses
-            // the race and only the second actually applies blur.
-            applyPanelBlur(window, &backgroundEffectManager, &backgroundEffectCompositor);
-            QObject::connect(&backgroundEffectManager, &QWaylandClientExtension::activeChanged,
-                              window, [window, &backgroundEffectManager, &backgroundEffectCompositor]() {
-                                  applyPanelBlur(window, &backgroundEffectManager, &backgroundEffectCompositor);
-                              });
-#endif
+            // Blur is applied per-pill from QML (LayerShellHelper.trackBlur).
         },
         Qt::QueuedConnection);
 

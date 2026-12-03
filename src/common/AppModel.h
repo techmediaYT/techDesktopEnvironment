@@ -5,6 +5,10 @@
 #include <QMap>
 #include <QTimer>
 
+#ifdef TDE_TOPLEVEL_TRACKING_ENABLED
+class ToplevelTracker;
+#endif
+
 struct AppItem {
     QString id;         // .desktop filename without extension, e.g. "firefox"
     QString name;        // Name= from the desktop entry
@@ -48,10 +52,24 @@ public:
     // live install/uninstall needs to reflect immediately.
     Q_INVOKABLE void refresh();
 
+#ifdef TDE_TOPLEVEL_TRACKING_ENABLED
+    // Set from dock/main.cpp right after construction -- not owned by
+    // AppModel (main.cpp keeps the real instance alive for the
+    // process's lifetime, same ownership pattern as every other
+    // singleton there). Null is a valid, expected state (construction
+    // order, or the compositor not supporting the protocol at all --
+    // see ToplevelTracker.h) and is handled the same as "not set".
+    void setToplevelTracker(ToplevelTracker *tracker);
+#endif
+
 private:
     void loadDesktopEntries();
     void refreshPinnedStateFromDaemon();
     void checkRunningProcesses();
+    bool isAppRunning(const AppItem &item) const;
+#ifdef TDE_TOPLEVEL_TRACKING_ENABLED
+    void refreshAllRunningStates();
+#endif
 
     QList<AppItem> m_apps;
 
@@ -61,10 +79,14 @@ private:
     // about apps launched through the dock/app menu themselves, and
     // it can't tell "has an open window" from "process alive but
     // still starting up" or "running with no window at all" (a tray
-    // app, say). Real active-window tracking would need the
-    // wlr-foreign-toplevel-management protocol (same kind of
-    // client-extension binding as PanelBlur.h uses for blur) -- a
-    // reasonable follow-up, but a materially bigger lift than this.
+    // app, say). Still consulted even when a ToplevelTracker is active
+    // (isAppRunning() checks both) so a just-launched app shows as
+    // running immediately, before its window has actually mapped and
+    // the tracker has learned its app_id.
     QMap<QString, QList<qint64>> m_runningPids;
     QTimer m_livenessTimer;
+
+#ifdef TDE_TOPLEVEL_TRACKING_ENABLED
+    ToplevelTracker *m_toplevelTracker = nullptr;
+#endif
 };

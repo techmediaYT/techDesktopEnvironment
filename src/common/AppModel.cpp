@@ -11,6 +11,10 @@
 #include <QtDBus/QDBusInterface>
 #include <QtDBus/QDBusReply>
 
+#ifdef TDE_TOPLEVEL_TRACKING_ENABLED
+#include "ToplevelTracker.h"
+#endif
+
 namespace {
 
 // Directories where .desktop files live, per the XDG Desktop Entry
@@ -226,7 +230,7 @@ QVariant AppModel::data(const QModelIndex &index, int role) const
     case IconNameRole: return item.iconName;
     case ExecRole: return item.execPath;
     case PinnedRole: return item.isPinned;
-    case RunningRole: return item.isRunning;
+    case RunningRole: return isAppRunning(item);
     }
     return QVariant();
 }
@@ -316,6 +320,58 @@ void AppModel::launchApplication(const QString &appId)
         }
         return;
     }
+}
+
+#ifdef TDE_TOPLEVEL_TRACKING_ENABLED
+void AppModel::setToplevelTracker(ToplevelTracker *tracker)
+{
+    if (m_toplevelTracker == tracker) {
+        return;
+    }
+    if (m_toplevelTracker) {
+        disconnect(m_toplevelTracker, nullptr, this, nullptr);
+    }
+    m_toplevelTracker = tracker;
+    if (m_toplevelTracker) {
+        // The tracker's own running-app set can change at any time
+        // (windows opening/closing outside anything AppModel did
+        // itself), so every row's RunningRole needs to be able to
+        // change independent of checkRunningProcesses()'s own poll
+        // timer -- a blanket dataChanged over every row is simplest
+        // and correct here; this fires on individual window map/unmap,
+        // not per-frame, so it isn't a hot path.
+        connect(m_toplevelTracker, &QObject::destroyed, this, [this]() {
+            m_toplevelTracker = nullptr;
+        });
+        connect(m_toplevelTracker, &ToplevelTracker::changed, this, &AppModel::refreshAllRunningStates);
+    }
+}
+
+void AppModel::refreshAllRunningStates()
+{
+    if (m_apps.isEmpty()) {
+        return;
+    }
+    emit dataChanged(index(0), index(m_apps.size() - 1), {RunningRole});
+}
+#endif
+
+bool AppModel::isAppRunning(const AppItem &item) const
+{
+    // Checked first: an app this instance personally launched reads as
+    // running immediately, even before its window has mapped and a
+    // ToplevelTracker (if active) has learned its app_id -- avoids a
+    // launch feeling like it did nothing for the brief window between
+    // process start and the compositor reporting a mapped surface.
+    if (item.isRunning) {
+        return true;
+    }
+#ifdef TDE_TOPLEVEL_TRACKING_ENABLED
+    if (m_toplevelTracker && m_toplevelTracker->active()) {
+        return m_toplevelTracker->runningAppIds().contains(item.id);
+    }
+#endif
+    return false;
 }
 
 void AppModel::checkRunningProcesses()

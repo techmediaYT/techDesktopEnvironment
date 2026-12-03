@@ -91,11 +91,12 @@ Window {
         // --- Quick toggles card ---------------------------------------
         Rectangle {
             id: settingsCard
+            Component.onCompleted: LayerShellHelper.trackBlur(settingsCard, Theme.cornerRadius)
             Layout.preferredWidth: 420
             Layout.preferredHeight: settingsColumn.implicitHeight + 40
             radius: Theme.cornerRadius
-            color: panelRoot.isDarkBackground ? Qt.rgba(45, 45, 45, 0.85) : Qt.rgba(235, 235, 235, 0.9)
-            border.color: panelRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.1) : Qt.rgba(0, 0, 0, 0.06)
+            color: panelRoot.isDarkBackground ? Qt.rgba(0.176, 0.176, 0.176, 0.85) : Qt.rgba(0.922, 0.922, 0.922, 0.9)
+            border.color: panelRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.06)
             border.width: 1
 
             // Swallows clicks on empty card padding -- same reasoning
@@ -193,8 +194,8 @@ Window {
                         Layout.preferredHeight: 76
                         radius: Theme.cornerRadius
                         color: projectMouse.containsMouse
-                            ? (panelRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.14) : Qt.rgba(0, 0, 0, 0.08))
-                            : (panelRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.08) : Qt.rgba(0, 0, 0, 0.04))
+                            ? (panelRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.08))
+                            : (panelRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.04))
 
                         RowLayout {
                             anchors.fill: parent
@@ -249,8 +250,8 @@ Window {
                     Layout.preferredHeight: 56
                     radius: Theme.cornerRadius
                     color: allSettingsMouse.containsMouse
-                        ? (panelRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.18) : Qt.rgba(0, 0, 0, 0.1))
-                        : (panelRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.12) : Qt.rgba(0, 0, 0, 0.06))
+                        ? (panelRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.1))
+                        : (panelRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.06))
 
                     Text {
                         anchors.left: parent.left
@@ -287,11 +288,13 @@ Window {
         // currently running), and real title/artist plus working
         // play/pause/skip buttons once one is.
         Rectangle {
+            id: mediaCard
+            Component.onCompleted: LayerShellHelper.trackBlur(mediaCard, Theme.cornerRadius)
             Layout.preferredWidth: 420
             Layout.preferredHeight: 140
             radius: Theme.cornerRadius
-            color: panelRoot.isDarkBackground ? Qt.rgba(45, 45, 45, 0.85) : Qt.rgba(235, 235, 235, 0.9)
-            border.color: panelRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.1) : Qt.rgba(0, 0, 0, 0.06)
+            color: panelRoot.isDarkBackground ? Qt.rgba(0.176, 0.176, 0.176, 0.85) : Qt.rgba(0.922, 0.922, 0.922, 0.9)
+            border.color: panelRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.06)
             border.width: 1
 
             ColumnLayout {
@@ -321,7 +324,7 @@ Window {
                         Layout.preferredHeight: 64
                         Layout.alignment: Qt.AlignVCenter
                         radius: Theme.cornerRadius
-                        color: panelRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.08) : Qt.rgba(0, 0, 0, 0.06)
+                        color: panelRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06)
 
                         Image {
                             anchors.centerIn: parent
@@ -382,7 +385,7 @@ Window {
                             Layout.preferredHeight: 32
                             radius: Theme.cornerRadius
                             color: prevMouse.containsMouse
-                                ? (panelRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.14) : Qt.rgba(0, 0, 0, 0.08))
+                                ? (panelRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.08))
                                 : "transparent"
                             opacity: MediaPlayer.canGoPrevious ? 1.0 : 0.35
 
@@ -406,7 +409,7 @@ Window {
                             Layout.preferredWidth: 40
                             Layout.preferredHeight: 40
                             radius: Theme.cornerRadius
-                            color: panelRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.18) : Qt.rgba(0, 0, 0, 0.12)
+                            color: panelRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.12)
 
                             Image {
                                 anchors.centerIn: parent
@@ -428,7 +431,7 @@ Window {
                             Layout.preferredHeight: 32
                             radius: Theme.cornerRadius
                             color: nextMouse.containsMouse
-                                ? (panelRoot.isDarkBackground ? Qt.rgba(255, 255, 255, 0.14) : Qt.rgba(0, 0, 0, 0.08))
+                                ? (panelRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.08))
                                 : "transparent"
                             opacity: MediaPlayer.canGoNext ? 1.0 : 0.35
 

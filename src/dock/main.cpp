@@ -17,6 +17,9 @@
 #ifdef TDE_BLUR_ENABLED
 #include "PanelBlur.h"
 #endif
+#ifdef TDE_TOPLEVEL_TRACKING_ENABLED
+#include "ToplevelTracker.h"
+#endif
 
 // Dock is now a horizontal strip anchored to the bottom-left corner of
 // the screen (matching the mockups), not the old full-height left-edge
@@ -41,6 +44,15 @@ int main(int argc, char *argv[])
     Theme theme;
     AppModel appModel;
     DockController dockController;
+#ifdef TDE_TOPLEVEL_TRACKING_ENABLED
+    // See ToplevelTracker.h -- real running-window tracking under
+    // KWin/Plasma specifically; stays permanently inactive (active()
+    // false) on any other compositor, in which case AppModel's
+    // isAppRunning() silently falls back to its prior launched-by-us-
+    // only heuristic.
+    ToplevelTracker toplevelTracker;
+    appModel.setToplevelTracker(&toplevelTracker);
+#endif
 #ifdef TDE_BLUR_ENABLED
     BackgroundEffectManager backgroundEffectManager;
     BackgroundEffectCompositor backgroundEffectCompositor;
@@ -93,16 +105,11 @@ int main(int argc, char *argv[])
             if (auto *layerWindow = LayerShellQt::Window::get(window)) {
                 layerWindow->setLayer(LayerShellQt::Window::LayerTop);
 
-                // Bottom-left corner: anchor only the two edges that
-                // corner touches. Anchoring Left+Right (or Top+Bottom)
-                // instead would stretch the surface across the whole
-                // screen on that axis, which is right for the topbar's
-                // full-width strip but wrong for a corner-docked capsule
-                // that should only be as big as its content.
-                layerWindow->setAnchors(
-                    LayerShellQt::Window::Anchors(
-                        LayerShellQt::Window::AnchorLeft |
-                        LayerShellQt::Window::AnchorBottom));
+                // Bottom edge ONLY: wlr-layer-shell ignores exclusive zones for
+                // surfaces anchored to two adjacent edges (Left+Bottom), so
+                // windows used to render under the dock. Anchored to a single
+                // edge the surface is centered along it at its own width.
+                layerWindow->setAnchors(LayerShellQt::Window::AnchorBottom);
 
                 layerWindow->setExclusiveZone(kDockHeight);
                 layerWindow->setScope(QStringLiteral("tde-moonlight-dock"));
@@ -111,25 +118,11 @@ int main(int argc, char *argv[])
             }
 
             window->setHeight(kDockHeight);
-            // Width is content-driven now (Dock.qml sizes dockCapsule to
-            // its row of icons), not forced to the screen's full
-            // dimension on either axis -- a fixed generous width is set
-            // here as the window's own bound and Dock.qml's capsule
-            // sizes itself within it; this only matters for extremely
-            // long pinned-app lists, which isn't a real scenario for a
-            // school-club/portfolio project's dock but is more correct
-            // than silently clipping is.
-            window->setWidth(960);
+            // Width is driven by Dock.qml (capsule width + margins).
 
             window->show();
 
-#ifdef TDE_BLUR_ENABLED
-            applyPanelBlur(window, &backgroundEffectManager, &backgroundEffectCompositor);
-            QObject::connect(&backgroundEffectManager, &QWaylandClientExtension::activeChanged,
-                              window, [window, &backgroundEffectManager, &backgroundEffectCompositor]() {
-                                  applyPanelBlur(window, &backgroundEffectManager, &backgroundEffectCompositor);
-                              });
-#endif
+            // Blur is applied to the capsule from QML (LayerShellHelper.trackBlur).
         },
         Qt::QueuedConnection);
 

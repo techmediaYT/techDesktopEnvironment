@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QQuickWindow>
+#include <QQuickItem>
 
 #include <LayerShellQt/Window>
 
@@ -77,25 +78,49 @@ public:
             // surfaces reporting the same scope is a real bug, not just
             // a cosmetic label).
             layerWindow->setScope(scope);
-            // Unlike the topbar/dock (KeyboardInteractivityNone -- they
-            // never want focus), this needs to accept typing into the
-            // search box while open. OnDemand hands it focus only while
-            // it's actually the interacted-with surface, not always.
+            // Exclusive: the overlay is modal while open, and with OnDemand
+            // Escape / typing in the search box did nothing until the user
+            // clicked into the window (Sway only focuses on click).
             layerWindow->setKeyboardInteractivity(
-                LayerShellQt::Window::KeyboardInteractivityOnDemand);
+                LayerShellQt::Window::KeyboardInteractivityExclusive);
         }
 
+    }
+
+    // Blur the area behind `item` (rounded by `radius`). Safe to call from
+    // Component.onCompleted; follows the item as it moves/resizes and
+    // survives the window being hidden/shown. No-op without TDE_ENABLE_BLUR
+    // or on compositors without ext-background-effect-v1.
+    Q_INVOKABLE void trackBlur(QQuickItem *item, qreal radius = 0)
+    {
 #ifdef TDE_BLUR_ENABLED
-        // Same real compositor blur the topbar/dock panels get -- see
-        // PanelBlur.h. Note this is currently a no-op under Sway
-        // specifically (it doesn't implement ext-background-effect-v1
-        // as of 1.11), same known limitation as the topbar/dock already
-        // have; this isn't a new gap, just applying the same call here
-        // for consistency and so it works once the compositor does
-        // support it.
-        if (m_effectManager && m_effectCompositor) {
-            applyPanelBlur(window, m_effectManager, m_effectCompositor);
+        if (!item || !m_effectManager || !m_effectCompositor) {
+            return;
         }
+        auto attach = [this, item, radius](QQuickWindow *w) {
+            if (w) {
+                PanelBlurBinding::forWindow(w, m_effectManager, m_effectCompositor)->track(item, radius);
+            }
+        };
+        if (item->window()) {
+            attach(item->window());
+        } else {
+            connect(item, &QQuickItem::windowChanged, this, attach, Qt::SingleShotConnection);
+        }
+#else
+        Q_UNUSED(item) Q_UNUSED(radius)
+#endif
+    }
+
+    // Blur the whole window (e.g. the dimmed full-screen power menu).
+    Q_INVOKABLE void blurWindow(QQuickWindow *window, qreal radius = 0)
+    {
+#ifdef TDE_BLUR_ENABLED
+        if (window && m_effectManager && m_effectCompositor) {
+            applyPanelBlur(window, m_effectManager, m_effectCompositor, radius);
+        }
+#else
+        Q_UNUSED(window) Q_UNUSED(radius)
 #endif
     }
 

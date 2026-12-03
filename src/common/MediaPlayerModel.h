@@ -4,25 +4,24 @@
 #include <QTimer>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
-#include <QDBusInterface>
 #include <QDBusMessage>
 #include <QDBusArgument>
-#include <QDBusReply>
+#include <QDBusPendingCall>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QVariantMap>
 #include <QDebug>
 
-// Real "now playing" state and transport controls via MPRIS
-// (org.mpris.MediaPlayer2.*, session bus) -- the standard Linux media-
-// player control protocol implemented by browsers (Firefox, Chrome),
-// Spotify, VLC, mpv (with a plugin), and most other players. This is
-// what GNOME/KDE/every other desktop's media widget actually talks to.
+// "Now playing" + transport controls via MPRIS (org.mpris.MediaPlayer2.*,
+// session bus).
 //
-// Picks the first player it finds advertising an
-// org.mpris.MediaPlayer2.* bus name. Multiple simultaneously-playing
-// players (rare) aren't disambiguated -- a real "pick which player"
-// switcher is a reasonable follow-up, out of scope for a quick-settings
-// widget that mainly needs to answer "is anything playing, and let me
-// pause/skip it".
+// All D-Bus traffic is asynchronous with a short timeout: the old version made
+// ~6 blocking calls on the GUI thread every 1.5s, so one hung player (frozen
+// browser) froze the whole top bar for up to 25s per call.
+//
+// Tracks the first non-proxy player found (playerctld is skipped); sticks with
+// it until it disappears. When it does, all state is cleared (the old "nothing
+// found" cleanup was dead code and the last track stayed on screen forever).
 class MediaPlayerModel : public QObject
 {
     Q_OBJECT
@@ -43,16 +42,19 @@ public:
             return;
         }
 
-        // NameOwnerChanged fires whenever any MPRIS player appears or
-        // disappears (starts/quits, or just registers/deregisters its
-        // MPRIS interface) -- that's the trigger to re-scan for a
-        // player, rather than polling.
         QDBusConnection::sessionBus().connect(
             QStringLiteral("org.freedesktop.DBus"),
             QStringLiteral("/org/freedesktop/DBus"),
             QStringLiteral("org.freedesktop.DBus"),
             QStringLiteral("NameOwnerChanged"),
             this, SLOT(handleNameOwnerChanged(QString, QString, QString)));
+
+        m_pollTimer.setInterval(2000);
+        connect(&m_pollTimer, &QTimer::timeout, this, [this]() {
+            if (!m_serviceName.isEmpty()) {
+                refreshFromService(m_serviceName);
+            }
+        });
 
         findPlayer();
     }
@@ -81,118 +83,143 @@ private slots:
             return;
         }
         if (newOwner.isEmpty() && name == m_serviceName) {
-            // Our tracked player just quit/deregistered -- drop it and
-            // look for any other player that might still be running.
-            m_serviceName.clear();
+            dropPlayer();
         }
         findPlayer();
     }
 
-    // Polls the currently-tracked player's Metadata/PlaybackStatus.
-    // MPRIS players are supposed to emit PropertiesChanged too, but
-    // support for that is inconsistent enough across real players
-    // (browsers especially) that a short poll is more reliably correct
-    // than trusting every player to signal properly -- battery/CPU cost
-    // is negligible at this interval for a background poll.
-    void pollActivePlayer()
+private:
+    static constexpr int kTimeoutMs = 800;
+
+    static QDBusMessage propsCall(const QString &service, const QString &method)
     {
-        if (m_serviceName.isEmpty()) {
-            return;
-        }
-        refreshFromService(m_serviceName);
+        return QDBusMessage::createMethodCall(service, QStringLiteral("/org/mpris/MediaPlayer2"),
+                                              QStringLiteral("org.freedesktop.DBus.Properties"), method);
     }
 
-private:
+    // Forget the tracked player and clear everything the UI shows.
+    void dropPlayer()
+    {
+        m_serviceName.clear();
+        m_pollTimer.stop();
+        ++m_generation; // invalidates in-flight replies
+        const bool hadState = !m_playerName.isEmpty() || !m_title.isEmpty() || !m_artist.isEmpty()
+                              || m_playing || m_canGoNext || m_canGoPrevious;
+        m_playerName.clear();
+        m_title.clear();
+        m_artist.clear();
+        m_playing = false;
+        m_canGoNext = false;
+        m_canGoPrevious = false;
+        // `available` flips with m_serviceName, so always notify.
+        Q_UNUSED(hadState)
+        emit changed();
+    }
+
     void findPlayer()
     {
         if (!m_serviceName.isEmpty()) {
-            // Already tracking a live player -- keep it rather than
-            // arbitrarily jumping to a different one just because
-            // another player also appeared.
-            refreshFromService(m_serviceName);
             return;
         }
-
-        QDBusConnectionInterface *busIface = QDBusConnection::sessionBus().interface();
-        if (!busIface) {
+        QDBusConnectionInterface *bus = QDBusConnection::sessionBus().interface();
+        if (!bus) {
             return;
         }
-        const QStringList allNames = busIface->registeredServiceNames();
-        for (const QString &name : allNames) {
-            if (name.startsWith(QLatin1String("org.mpris.MediaPlayer2."))) {
-                m_serviceName = name;
-                refreshFromService(name);
-                if (!m_pollTimer.isActive()) {
-                    m_pollTimer.setInterval(1500);
-                    connect(&m_pollTimer, &QTimer::timeout, this, &MediaPlayerModel::pollActivePlayer);
-                    m_pollTimer.start();
-                }
-                return;
+        const QStringList names = bus->registeredServiceNames();
+        for (const QString &name : names) {
+            if (!name.startsWith(QLatin1String("org.mpris.MediaPlayer2."))
+                || name.endsWith(QLatin1String(".playerctld"))) {
+                continue;
             }
-        }
-
-        // Nothing found -- clear to the honest "no app selected for
-        // media play" state rather than leaving stale metadata behind
-        // from whatever last played.
-        if (available()) {
-            m_serviceName.clear();
-            m_playerName.clear();
-            m_title.clear();
-            m_artist.clear();
-            m_playing = false;
-            m_canGoNext = false;
-            m_canGoPrevious = false;
-            emit changed();
+            m_serviceName = name;
+            ++m_generation;
+            fetchIdentity(name);
+            refreshFromService(name);
+            m_pollTimer.start();
+            emit changed(); // available == true
+            return;
         }
     }
 
-    void refreshFromService(const QString &serviceName)
+    void fetchIdentity(const QString &service)
     {
-        QDBusInterface propsIface(
-            serviceName,
-            QStringLiteral("/org/mpris/MediaPlayer2"),
-            QStringLiteral("org.freedesktop.DBus.Properties"),
-            QDBusConnection::sessionBus());
-        if (!propsIface.isValid()) {
-            m_serviceName.clear();
+        QDBusMessage msg = propsCall(service, QStringLiteral("Get"));
+        msg << QStringLiteral("org.mpris.MediaPlayer2") << QStringLiteral("Identity");
+        auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg, kTimeoutMs), this);
+        const uint gen = m_generation;
+        connect(watcher, &QDBusPendingCallWatcher::finished, this,
+                [this, service, gen](QDBusPendingCallWatcher *w) {
+                    w->deleteLater();
+                    if (gen != m_generation || service != m_serviceName) {
+                        return;
+                    }
+                    QDBusPendingReply<QVariant> reply = *w;
+                    QString name = reply.isError() ? QString() : reply.value().toString();
+                    if (name.isEmpty()) {
+                        name = service.mid(QStringLiteral("org.mpris.MediaPlayer2.").size());
+                    }
+                    if (name != m_playerName) {
+                        m_playerName = name;
+                        emit changed();
+                    }
+                });
+    }
+
+    void refreshFromService(const QString &service)
+    {
+        if (m_refreshInFlight) {
             return;
         }
+        QDBusMessage msg = propsCall(service, QStringLiteral("GetAll"));
+        msg << QStringLiteral("org.mpris.MediaPlayer2.Player");
+        m_refreshInFlight = true;
+        auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg, kTimeoutMs), this);
+        const uint gen = m_generation;
+        connect(watcher, &QDBusPendingCallWatcher::finished, this,
+                [this, service, gen](QDBusPendingCallWatcher *w) {
+                    w->deleteLater();
+                    m_refreshInFlight = false;
+                    if (gen != m_generation || service != m_serviceName) {
+                        return;
+                    }
+                    QDBusPendingReply<QVariantMap> reply = *w;
+                    if (reply.isError()) {
+                        // Player gone/unresponsive: drop it (clears the UI);
+                        // a later NameOwnerChanged finds the next one.
+                        dropPlayer();
+                        QTimer::singleShot(3000, this, [this]() { findPlayer(); });
+                        return;
+                    }
+                    applyProperties(reply.value());
+                });
+    }
 
+    void applyProperties(const QVariantMap &props)
+    {
         bool changedAny = false;
 
-        QDBusReply<QString> identityReply = QDBusInterface(
-            serviceName, QStringLiteral("/org/mpris/MediaPlayer2"),
-            QStringLiteral("org.freedesktop.DBus.Properties"), QDBusConnection::sessionBus())
-            .call(QStringLiteral("Get"), QStringLiteral("org.mpris.MediaPlayer2"), QStringLiteral("Identity"));
-        const QString newPlayerName = identityReply.isValid() ? identityReply.value() : serviceName;
-        if (newPlayerName != m_playerName) { m_playerName = newPlayerName; changedAny = true; }
-
-        QDBusReply<QVariant> statusReply = propsIface.call(
-            QStringLiteral("Get"), QStringLiteral("org.mpris.MediaPlayer2.Player"), QStringLiteral("PlaybackStatus"));
-        const bool newPlaying = statusReply.isValid() && statusReply.value().toString() == QLatin1String("Playing");
+        const bool newPlaying = props.value(QStringLiteral("PlaybackStatus")).toString() == QLatin1String("Playing");
         if (newPlaying != m_playing) { m_playing = newPlaying; changedAny = true; }
 
-        QDBusReply<QVariant> canNextReply = propsIface.call(
-            QStringLiteral("Get"), QStringLiteral("org.mpris.MediaPlayer2.Player"), QStringLiteral("CanGoNext"));
-        const bool newCanNext = canNextReply.isValid() && canNextReply.value().toBool();
-        if (newCanNext != m_canGoNext) { m_canGoNext = newCanNext; changedAny = true; }
+        const bool newNext = props.value(QStringLiteral("CanGoNext")).toBool();
+        if (newNext != m_canGoNext) { m_canGoNext = newNext; changedAny = true; }
 
-        QDBusReply<QVariant> canPrevReply = propsIface.call(
-            QStringLiteral("Get"), QStringLiteral("org.mpris.MediaPlayer2.Player"), QStringLiteral("CanGoPrevious"));
-        const bool newCanPrev = canPrevReply.isValid() && canPrevReply.value().toBool();
-        if (newCanPrev != m_canGoPrevious) { m_canGoPrevious = newCanPrev; changedAny = true; }
+        const bool newPrev = props.value(QStringLiteral("CanGoPrevious")).toBool();
+        if (newPrev != m_canGoPrevious) { m_canGoPrevious = newPrev; changedAny = true; }
 
-        QDBusReply<QVariant> metadataReply = propsIface.call(
-            QStringLiteral("Get"), QStringLiteral("org.mpris.MediaPlayer2.Player"), QStringLiteral("Metadata"));
         QString newTitle;
         QString newArtist;
-        if (metadataReply.isValid()) {
-            const QVariantMap metadata = qdbus_cast<QVariantMap>(metadataReply.value().value<QDBusArgument>());
-            newTitle = metadata.value(QStringLiteral("xesam:title")).toString();
-            const QStringList artists = metadata.value(QStringLiteral("xesam:artist")).toStringList();
-            if (!artists.isEmpty()) {
-                newArtist = artists.join(QStringLiteral(", "));
-            }
+        const QVariant metaVar = props.value(QStringLiteral("Metadata"));
+        QVariantMap metadata;
+        if (metaVar.canConvert<QDBusArgument>()) {
+            metadata = qdbus_cast<QVariantMap>(metaVar.value<QDBusArgument>());
+        } else {
+            metadata = metaVar.toMap();
+        }
+        newTitle = metadata.value(QStringLiteral("xesam:title")).toString();
+        const QStringList artists = metadata.value(QStringLiteral("xesam:artist")).toStringList();
+        if (!artists.isEmpty()) {
+            newArtist = artists.join(QStringLiteral(", "));
         }
         if (newTitle != m_title) { m_title = newTitle; changedAny = true; }
         if (newArtist != m_artist) { m_artist = newArtist; changedAny = true; }
@@ -207,19 +234,16 @@ private:
         if (m_serviceName.isEmpty()) {
             return;
         }
-        QDBusInterface playerIface(
-            m_serviceName,
-            QStringLiteral("/org/mpris/MediaPlayer2"),
-            QStringLiteral("org.mpris.MediaPlayer2.Player"),
-            QDBusConnection::sessionBus());
-        if (playerIface.isValid()) {
-            playerIface.call(QDBus::NoBlock, method);
-            // Refresh shortly after -- PlayPause/Next/Previous change
-            // PlaybackStatus/Metadata, and re-polling right away (rather
-            // than waiting for the next 1.5s tick) makes the button feel
-            // responsive instead of laggy.
-            QTimer::singleShot(150, this, [this]() { refreshFromService(m_serviceName); });
-        }
+        QDBusMessage msg = QDBusMessage::createMethodCall(
+            m_serviceName, QStringLiteral("/org/mpris/MediaPlayer2"),
+            QStringLiteral("org.mpris.MediaPlayer2.Player"), method);
+        QDBusConnection::sessionBus().asyncCall(msg, kTimeoutMs); // fire and forget
+        const QString service = m_serviceName;
+        QTimer::singleShot(150, this, [this, service]() {
+            if (service == m_serviceName) {
+                refreshFromService(service);
+            }
+        });
     }
 
     QString m_serviceName;
@@ -229,5 +253,7 @@ private:
     bool m_playing = false;
     bool m_canGoNext = false;
     bool m_canGoPrevious = false;
+    bool m_refreshInFlight = false;
+    uint m_generation = 0;
     QTimer m_pollTimer;
 };

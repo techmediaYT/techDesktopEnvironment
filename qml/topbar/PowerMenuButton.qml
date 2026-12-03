@@ -28,8 +28,8 @@ Item {
         anchors.fill: parent
         radius: Theme.cornerRadius
         color: buttonMouse.containsMouse
-            ? (button.isDarkBackground ? Qt.rgba(255, 255, 255, 0.22) : Qt.rgba(0, 0, 0, 0.14))
-            : (button.isDarkBackground ? Qt.rgba(255, 255, 255, 0.14) : Qt.rgba(0, 0, 0, 0.08))
+            ? (button.isDarkBackground ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(0, 0, 0, 0.14))
+            : (button.isDarkBackground ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.08))
 
         Behavior on color { ColorAnimation { duration: 100 } }
 

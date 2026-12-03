@@ -123,63 +123,54 @@ Rectangle {
             elide: Text.ElideRight
         }
 
-        // Window controls: minimize / maximize / close. Icons are
-        // drawn directly (not from an icon theme) since these three
-        // glyphs are simple enough to not need a themed asset, and
-        // this keeps the component fully self-contained.
+        // Window controls: minimize / maximize / close. Rebuilt as
+        // three uniform button boxes (equal size, hover-highlight
+        // background, centered glyph) rather than three bare,
+        // mismatched-size shapes with no shared visual language --
+        // this is what made the previous version read as a rough mock
+        // instead of a real DE's titlebar: every mainstream desktop
+        // (GNOME, Windows, macOS) gives these three controls identical
+        // button geometry and a consistent hover affordance, not just
+        // three differently-sized icons floating next to each other.
         RowLayout {
+            id: windowControls
             Layout.alignment: Qt.AlignVCenter
-            spacing: 18
+            spacing: 4
 
-            Rectangle {
-                Layout.preferredWidth: 16
-                Layout.preferredHeight: 2
-                Layout.alignment: Qt.AlignVCenter
-                color: titleBar.foregroundColor
-                MouseArea {
-                    anchors.margins: -8
-                    anchors.fill: parent
-                    onClicked: {
-                        titleBar.minimizeRequested()
-                        if (titleBar.targetWindow) {
-                            titleBar.targetWindow.showMinimized()
-                        }
+            TitleBarControlButton {
+                glyph: "\u2212" // U+2212 MINUS SIGN -- a true minus glyph
+                                // reads as a deliberate "minimize" dash at
+                                // this weight; a plain hyphen-minus ("-")
+                                // renders thinner/off-center in most fonts.
+                foregroundColor: titleBar.foregroundColor
+                onClicked: {
+                    titleBar.minimizeRequested()
+                    if (titleBar.targetWindow) {
+                        titleBar.targetWindow.showMinimized()
                     }
                 }
             }
-            Rectangle {
-                Layout.preferredWidth: 14
-                Layout.preferredHeight: 14
-                Layout.alignment: Qt.AlignVCenter
-                color: "transparent"
-                border.color: titleBar.foregroundColor
-                border.width: 2
-                radius: 2
-                MouseArea {
-                    anchors.margins: -6
-                    anchors.fill: parent
-                    onClicked: {
-                        titleBar.maximizeRequested()
-                        if (titleBar.targetWindow) {
-                            titleBar.targetWindow.visibility = titleBar.targetWindow.visibility === Window.Maximized
-                                ? Window.Windowed : Window.Maximized
-                        }
+            TitleBarControlButton {
+                glyph: (titleBar.targetWindow && titleBar.targetWindow.visibility === Window.Maximized)
+                    ? "\u29c9" // restore glyph (two overlapping squares) when already maximized
+                    : "\u25a1" // plain square outline when not
+                foregroundColor: titleBar.foregroundColor
+                onClicked: {
+                    titleBar.maximizeRequested()
+                    if (titleBar.targetWindow) {
+                        titleBar.targetWindow.visibility = titleBar.targetWindow.visibility === Window.Maximized
+                            ? Window.Windowed : Window.Maximized
                     }
                 }
             }
-            Text {
-                Layout.alignment: Qt.AlignVCenter
-                text: "\u2715"
-                color: titleBar.foregroundColor
-                font.pixelSize: 16
-                MouseArea {
-                    anchors.margins: -8
-                    anchors.fill: parent
-                    onClicked: {
-                        titleBar.closeRequested()
-                        if (titleBar.targetWindow) {
-                            titleBar.targetWindow.close()
-                        }
+            TitleBarControlButton {
+                glyph: "\u2715"
+                foregroundColor: titleBar.foregroundColor
+                isClose: true
+                onClicked: {
+                    titleBar.closeRequested()
+                    if (titleBar.targetWindow) {
+                        titleBar.targetWindow.close()
                     }
                 }
             }
@@ -188,20 +179,28 @@ Rectangle {
 
     // Drag-to-move: clicking and dragging empty titlebar space moves
     // the window, standard titlebar behavior. Declared last (topmost
-    // in paint/hit-test order among titleBar's own children) but the
-    // three control MouseAreas above are on separate child Items with
-    // their own smaller hit areas, so this doesn't steal their clicks
-    // -- it only ever sees drags that start on genuinely empty
-    // titlebar space.
+    // in paint/hit-test order among titleBar's own children), so its
+    // right edge is pulled in by windowControls' own measured width
+    // (plus the RowLayout's right margin and a small buffer) rather
+    // than a guessed fixed pixel count -- a hardcoded margin here
+    // previously fell short of the real control cluster's width (each
+    // tiny button's own MouseArea expands its hit area outward via a
+    // negative anchors.margins, e.g. the close button's effective
+    // width is its 16px glyph plus 8px on each side), so this drag
+    // area was sitting on top of and swallowing clicks meant for the
+    // buttons underneath -- exactly why minimize/maximize/close did
+    // nothing. Deriving the cutoff from windowControls.width keeps
+    // this correct even if the control cluster's own sizing changes
+    // later.
     MouseArea {
         anchors.fill: parent
-        anchors.rightMargin: 100 // stay clear of the control cluster
-        property point pressPos
-        onPressed: (mouse) => { pressPos = Qt.point(mouse.x, mouse.y) }
-        onPositionChanged: (mouse) => {
-            if (titleBar.targetWindow && pressed) {
-                titleBar.targetWindow.x += mouse.x - pressPos.x
-                titleBar.targetWindow.y += mouse.y - pressPos.y
+        anchors.rightMargin: windowControls.width + 24 // clear of the control cluster + its right margin
+
+        // Wayland clients can't position their own windows (setting x/y is
+        // ignored) -- ask the compositor to run an interactive move instead.
+        onPressed: {
+            if (titleBar.targetWindow) {
+                titleBar.targetWindow.startSystemMove()
             }
         }
         onDoubleClicked: {

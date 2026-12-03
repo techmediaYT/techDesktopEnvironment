@@ -23,8 +23,24 @@ Window {
     minimumWidth: 480
     minimumHeight: 360
     title: qsTr("Settings")
-    color: "#1e1e1e"
+    // See AboutWindow.qml's comment -- same acrylic-style translucency,
+    // same reasoning, same ~60% opacity within the requested 50-70%
+    // range.
+    color: Qt.rgba(0.12, 0.12, 0.12, 0.6)
     flags: Qt.Window | Qt.FramelessWindowHint
+
+    // See AboutWindow.qml's comment for the full explanation -- same
+    // confirmed floating-window black-void bug, same maximize/restore
+    // workaround.
+    Component.onCompleted: {
+        root.visibility = Window.Maximized
+        restoreSizeTimer.start()
+    }
+    Timer {
+        id: restoreSizeTimer
+        interval: 1
+        onTriggered: root.visibility = Window.Windowed
+    }
 
     // Passed in via QQmlApplicationEngine::setInitialProperties from
     // main.cpp's --page argument. Empty string means "no specific page

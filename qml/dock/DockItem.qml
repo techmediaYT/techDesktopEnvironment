@@ -38,7 +38,7 @@ Item {
         hoverEnabled: true
 
         background: Rectangle {
-            color: parent.hovered ? Qt.rgba(255, 255, 255, 0.10) : "transparent"
+            color: parent.hovered ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
             radius: Theme.cornerRadius
         }
 
