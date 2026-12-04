@@ -260,7 +260,42 @@ let historyIndex = 0;
 const terminalForm = byId('terminal-form');
 const terminalInput = byId('terminal-input');
 const terminalOutput = byId('terminal-output');
-const commandHelp = 'Available commands:\n  help              Show this list\n  clear, cls        Clear the screen\n  neofetch          Show techOS and tDE details\n  ls [folder]       List files and folders\n  cd [folder]       Open a folder (use .. to go up)\n  cat [file]        Read a sample text file\n  mkdir [folder]    Create a virtual folder\n  touch [file]      Create a virtual file\n  pwd               Show the current location\n  whoami            Show the demo user\n  date              Show the current date and time\n  echo [text]       Print text\n  uname -a          Show system information\n  settings          Open tSettings\n  open [app]        Open Firefox, tFiles, tNotepad, or Settings';
+const commandHelp = 'Available commands:\n  help              Show this list\n  clear, cls        Clear the screen\n  fastfetch         Show system information\n  neofetch          Alias for fastfetch\n  ls [folder]       List files and folders\n  cd [folder]       Open a folder (use .. to go up)\n  cat [file]        Read a sample text file\n  mkdir [folder]    Create a virtual folder\n  touch [file]      Create a virtual file\n  pwd               Show the current location\n  whoami            Show the demo user\n  date              Show the current date and time\n  echo [text]       Print text\n  uname -a          Show system information\n  settings          Open tSettings\n  open [app]        Open Firefox, tFiles, tNotepad, or Settings';
+
+function fastfetchOutput() {
+  const logo = [
+    '             .-========-.',
+    '          .-+############+-.',
+    '        .+##################+.',
+    '       /####### tDE ##########\\',
+    '      |########################|',
+    '      |##### Moonlight ########|',
+    '       \\######################/',
+    '        `+##################+`',
+    '          `-+############+-`',
+    '             `-========-`'
+  ];
+  const system = [
+    'user@techos',
+    '------------------------------',
+    'OS: techOS (Debian-based) x86_64',
+    'Host: tDE Moonlight · Web demo',
+    'Kernel: Linux · simulated',
+    'Uptime: 2 hours, 14 mins',
+    'Packages: 1,842 (simulated)',
+    'Shell: tDE Terminal',
+    `Resolution: ${screen.width}x${screen.height}`,
+    'DE: tDE Moonlight',
+    'WM: tDE Compositor (simulated)',
+    `Theme: ${prefs.theme} · ${prefs.accent}`,
+    'Icons: tDE Moonlight',
+    'CPU: Browser sandbox',
+    'GPU: Browser graphics',
+    'Memory: Browser-managed'
+  ];
+  const rows = Math.max(logo.length, system.length);
+  return Array.from({ length: rows }, (_, index) => `${(logo[index] || '').padEnd(34)}  ${system[index] || ''}`).join('\n');
+}
 
 function addTerminalLine(command, output = '') {
   if (command) {
@@ -294,7 +329,7 @@ function runTerminalCommand(raw) {
     case 'whoami': output = 'tech'; break;
     case 'date': output = new Date().toString(); break;
     case 'echo': output = argText; break;
-    case 'neofetch': output = `techOS\n─────────\nOS: techOS · Debian-based\nDE: tDE Moonlight\nToolkit: Qt 6 / Qt Quick\nSession: Wayland`; break;
+    case 'neofetch': case 'fastfetch': output = fastfetchOutput(); break;
     case 'uname': output = args[0] === '-a' ? 'techOS 1.0.0 (Wayland) x86_64 GNU/Linux · simulated' : 'techOS'; break;
     case 'uptime': output = 'up 2 hours, 14 minutes · simulated'; break;
     case 'settings': openWindow('settings'); return;
