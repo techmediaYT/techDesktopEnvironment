@@ -5,6 +5,7 @@
 #include <QQmlEngine>
 #include <QQuickWindow>
 #include <QIcon>
+#include <QFont>
 
 #include "Theme.h"
 #ifdef TDE_BLUR_ENABLED
@@ -22,6 +23,7 @@
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
+    app.setFont(QFont(QStringLiteral("Inter")));
     app.setApplicationName(QStringLiteral("tsettings"));
     app.setOrganizationName(QStringLiteral("tDE"));
     app.setWindowIcon(QIcon(QStringLiteral("qrc:/qt/qml/TDEMoonlight/Settings/assets/icons/tsettings.png")));

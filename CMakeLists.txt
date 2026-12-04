@@ -358,6 +358,8 @@ qt_add_executable(tsettings
     src/tsettings/main.cpp
 )
 
+file(GLOB TSETTINGS_ICONS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
+     ${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/settings/*.png)
 set(TSETTINGS_QML_SOURCES src/common/Theme.h)
 if(TDE_ENABLE_BLUR)
     list(APPEND TSETTINGS_QML_SOURCES src/common/PanelBlur.h)
@@ -372,6 +374,7 @@ qt_add_qml_module(tsettings
         qml/decoration/TitleBarControlButton.qml
     RESOURCES
         assets/icons/tsettings.png
+        ${TSETTINGS_ICONS}
     SOURCES
         ${TSETTINGS_QML_SOURCES}
 )

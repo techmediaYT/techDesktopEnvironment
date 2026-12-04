@@ -11,12 +11,18 @@ Window {
     id: root
     visible: true
     width: 900
-    height: 600
+    height: 680
     minimumWidth: 640
     minimumHeight: 420
     title: qsTr("Settings")
-    color: Qt.rgba(0.12, 0.12, 0.12, 0.6)
+    // Transparent window; the rounded, translucent frame below is what
+    // the compositor blurs (main.cpp passes Theme.cornerRadius to
+    // applyPanelBlur so the blur region has the same rounded corners).
+    color: "transparent"
     flags: Qt.Window | Qt.FramelessWindowHint
+
+    readonly property color frameColor: Qt.rgba(0.12, 0.12, 0.12, 0.6)
+    readonly property string iconBase: "qrc:/qt/qml/TDEMoonlight/Settings/assets/icons/settings/"
 
     // Same floating-window black-void workaround as AboutWindow.qml.
     Component.onCompleted: {
@@ -35,36 +41,45 @@ Window {
 
     // group: section header shown above the first page of that group.
     readonly property var pages: [
-        { id: "network",         name: qsTr("Network & Wi-Fi"), group: qsTr("Connectivity"),
+        { id: "network", icon: "network", name: qsTr("Network & Wi-Fi"), group: qsTr("Connectivity"),
           desc: qsTr("Wi-Fi, Ethernet and VPN"),
-          rows: [qsTr("Wi-Fi"), qsTr("Ethernet"), qsTr("VPN"), qsTr("Hotspot")] },
-        { id: "bluetooth",       name: qsTr("Bluetooth"), group: "",
+          rows: [ { name: qsTr("Wi-Fi"), icon: "wifi" }, { name: qsTr("Ethernet"), icon: "ethernet" },
+                  { name: qsTr("VPN"), icon: "vpn" }, { name: qsTr("Hotspot"), icon: "hotspot" } ] },
+        { id: "bluetooth", icon: "bluetooth", name: qsTr("Bluetooth"), group: "",
           desc: qsTr("Pair and manage devices"),
-          rows: [qsTr("Bluetooth"), qsTr("Paired devices"), qsTr("Nearby devices")] },
-        { id: "display",         name: qsTr("Display"), group: qsTr("System"),
+          rows: [ { name: qsTr("Bluetooth"), icon: "bluetooth" }, { name: qsTr("Paired devices"), icon: "devices" },
+                  { name: qsTr("Nearby devices"), icon: "nearby" } ] },
+        { id: "display", icon: "display", name: qsTr("Display"), group: qsTr("System"),
           desc: qsTr("Resolution, scale and night light"),
-          rows: [qsTr("Resolution"), qsTr("Scale"), qsTr("Refresh rate"), qsTr("Night light")] },
-        { id: "display-sharing", name: qsTr("Screen sharing"), group: "",
+          rows: [ { name: qsTr("Resolution"), icon: "resolution" }, { name: qsTr("Scale"), icon: "scale" },
+                  { name: qsTr("Refresh rate"), icon: "refresh" }, { name: qsTr("Night light"), icon: "moon" } ] },
+        { id: "display-sharing", icon: "cast", name: qsTr("Screen sharing"), group: "",
           desc: qsTr("Mirror or cast your screen"),
-          rows: [qsTr("Mirror display"), qsTr("Cast to device")] },
-        { id: "sound",           name: qsTr("Sound"), group: "",
+          rows: [ { name: qsTr("Mirror display"), icon: "mirror" }, { name: qsTr("Cast to device"), icon: "cast" } ] },
+        { id: "sound", icon: "sound", name: qsTr("Sound"), group: "",
           desc: qsTr("Output, input and volume"),
-          rows: [qsTr("Output device"), qsTr("Input device"), qsTr("System volume"), qsTr("Alert sounds")] },
-        { id: "power",           name: qsTr("Power & Battery"), group: "",
+          rows: [ { name: qsTr("Output device"), icon: "speaker" }, { name: qsTr("Input device"), icon: "mic" },
+                  { name: qsTr("System volume"), icon: "volume" }, { name: qsTr("Alert sounds"), icon: "bell" } ] },
+        { id: "power", icon: "power", name: qsTr("Power & Battery"), group: "",
           desc: qsTr("Sleep, lid and battery"),
-          rows: [qsTr("Power mode"), qsTr("Screen off"), qsTr("Suspend"), qsTr("Battery percentage")] },
-        { id: "appearance",      name: qsTr("Appearance"), group: qsTr("Personalization"),
+          rows: [ { name: qsTr("Power mode"), icon: "gauge" }, { name: qsTr("Screen off"), icon: "clock" },
+                  { name: qsTr("Suspend"), icon: "sleep" }, { name: qsTr("Battery percentage"), icon: "percent" } ] },
+        { id: "appearance", icon: "appearance", name: qsTr("Appearance"), group: qsTr("Personalization"),
           desc: qsTr("Theme, accent and wallpaper"),
-          rows: [qsTr("Theme"), qsTr("Accent colour"), qsTr("Wallpaper"), qsTr("Blur effects")] },
-        { id: "dock",            name: qsTr("Dock & Top bar"), group: "",
+          rows: [ { name: qsTr("Theme"), icon: "theme" }, { name: qsTr("Accent colour"), icon: "accent" },
+                  { name: qsTr("Wallpaper"), icon: "wallpaper" }, { name: qsTr("Blur effects"), icon: "blur" } ] },
+        { id: "dock", icon: "dock", name: qsTr("Dock & Top bar"), group: "",
           desc: qsTr("Layout and behaviour"),
-          rows: [qsTr("Dock position"), qsTr("Icon size"), qsTr("Auto-hide"), qsTr("Clock format")] },
-        { id: "switch-user",     name: qsTr("Users"), group: qsTr("Accounts"),
+          rows: [ { name: qsTr("Dock position"), icon: "dockpos" }, { name: qsTr("Icon size"), icon: "iconsize" },
+                  { name: qsTr("Auto-hide"), icon: "autohide" }, { name: qsTr("Clock format"), icon: "clock" } ] },
+        { id: "switch-user", icon: "user", name: qsTr("Users"), group: qsTr("Accounts"),
           desc: qsTr("Accounts and login"),
-          rows: [qsTr("Your account"), qsTr("Add user"), qsTr("Automatic login")] },
-        { id: "about",           name: qsTr("About"), group: qsTr("tDE"),
+          rows: [ { name: qsTr("Your account"), icon: "user" }, { name: qsTr("Add user"), icon: "useradd" },
+                  { name: qsTr("Automatic login"), icon: "lock" } ] },
+        { id: "about", icon: "about", name: qsTr("About"), group: "tDE",
           desc: qsTr("Version and system info"),
-          rows: [qsTr("tDE version"), qsTr("Device name"), qsTr("Check for updates")] }
+          rows: [ { name: qsTr("tDE version"), icon: "tag" }, { name: qsTr("Device name"), icon: "laptop" },
+                  { name: qsTr("Check for updates"), icon: "update" } ] }
     ]
 
     function openPage(id) {
@@ -81,8 +96,14 @@ Window {
         if (q.length === 0) return true
         return p.name.toLowerCase().indexOf(q) >= 0
             || p.desc.toLowerCase().indexOf(q) >= 0
-            || p.rows.some(r => r.toLowerCase().indexOf(q) >= 0)
+            || p.rows.some(r => r.name.toLowerCase().indexOf(q) >= 0)
     }
+
+    Rectangle {
+        id: frame
+        anchors.fill: parent
+        radius: Theme.cornerRadius
+        color: root.frameColor
 
     ColumnLayout {
         anchors.fill: parent
@@ -92,7 +113,7 @@ Window {
             Layout.fillWidth: true
             title: root.title
             targetWindow: root
-            backgroundColor: root.color
+            backgroundColor: root.frameColor
             cornerRadius: Theme.cornerRadius
             iconSource: "qrc:/qt/qml/TDEMoonlight/Settings/assets/icons/tsettings.png"
         }
@@ -103,10 +124,14 @@ Window {
             spacing: 0
 
             // ---------------- Sidebar ----------------
-            Rectangle {
+            Item {
                 Layout.preferredWidth: 250
                 Layout.fillHeight: true
-                color: Qt.rgba(0, 0, 0, 0.18)
+
+                // Plain divider instead of a darker fill: a filled sidebar
+                // would need its own rounded bottom-left corner.
+                Rectangle { anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
+                            width: 1; color: Qt.rgba(1, 1, 1, 0.08) }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -165,12 +190,11 @@ Window {
                                 id: header
                                 visible: navItem.modelData.group.length > 0
                                          && search.text.trim().length === 0
-                                text: navItem.modelData.group.toUpperCase()
+                                text: navItem.modelData.group
                                 color: Qt.rgba(1, 1, 1, 0.4)
                                 font.family: "Inter"
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.weight: Font.DemiBold
-                                font.letterSpacing: 1
                                 anchors.top: parent.top
                                 anchors.topMargin: 14
                                 anchors.left: parent.left
@@ -193,24 +217,23 @@ Window {
                                     x: 2
                                     color: "#E070D0"
                                 }
-                                Rectangle {
+                                Image {
                                     id: badge
-                                    width: 22; height: 22; radius: 6
+                                    width: 22; height: 22
                                     anchors.verticalCenter: parent.verticalCenter
                                     x: 12
-                                    gradient: Gradient {
-                                        orientation: Gradient.Horizontal
-                                        GradientStop { position: 0; color: "#C000A8" }
-                                        GradientStop { position: 1; color: "#F0A8DC" }
-                                    }
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: navItem.modelData.name.charAt(0)
-                                        color: "white"
-                                        font.family: "Inter"
-                                        font.pixelSize: 12
-                                        font.weight: Font.DemiBold
-                                    }
+                                    source: root.iconBase + navItem.modelData.icon + ".png"
+                                    sourceSize: Qt.size(44, 44)
+                                    smooth: true
+                                }
+                                Image {
+                                    width: 14; height: 14
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: 10
+                                    source: root.iconBase + "chevron.png"
+                                    sourceSize: Qt.size(28, 28)
+                                    smooth: true
                                 }
                                 Text {
                                     anchors.left: badge.right
@@ -252,12 +275,22 @@ Window {
                     width: Math.min(content.width - 56, 640)
                     spacing: 6
 
-                    Text {
-                        text: content.page.name
-                        color: "white"
-                        font.family: "Inter"
-                        font.pixelSize: 26
-                        font.weight: Font.DemiBold
+                    RowLayout {
+                        spacing: 12
+                        Image {
+                            Layout.preferredWidth: 30
+                            Layout.preferredHeight: 30
+                            source: root.iconBase + content.page.icon + ".png"
+                            sourceSize: Qt.size(60, 60)
+                            smooth: true
+                        }
+                        Text {
+                            text: content.page.name
+                            color: "white"
+                            font.family: "Inter"
+                            font.pixelSize: 26
+                            font.weight: Font.DemiBold
+                        }
                     }
                     Text {
                         text: content.page.desc
@@ -271,24 +304,44 @@ Window {
                         model: content.page.rows
                         delegate: Rectangle {
                             id: row
-                            required property string modelData
+                            required property var modelData
                             Layout.fillWidth: true
                             implicitHeight: 56
                             radius: Theme.cornerRadius
                             color: Qt.rgba(1, 1, 1, rowMouse.containsMouse ? 0.10 : 0.06)
 
-                            Text {
+                            Image {
+                                id: rowIcon
+                                width: 24; height: 24
                                 anchors.left: parent.left
                                 anchors.leftMargin: 16
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: row.modelData
+                                source: root.iconBase + row.modelData.icon + ".png"
+                                sourceSize: Qt.size(48, 48)
+                                smooth: true
+                            }
+                            Text {
+                                anchors.left: rowIcon.right
+                                anchors.leftMargin: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: row.modelData.name
                                 color: "white"
                                 font.family: "Inter"
                                 font.pixelSize: 14
                             }
-                            Text {
+                            Image {
+                                id: rowChevron
+                                width: 16; height: 16
                                 anchors.right: parent.right
-                                anchors.rightMargin: 16
+                                anchors.rightMargin: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                source: root.iconBase + "chevron.png"
+                                sourceSize: Qt.size(32, 32)
+                                smooth: true
+                            }
+                            Text {
+                                anchors.right: rowChevron.left
+                                anchors.rightMargin: 10
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: qsTr("Coming soon")
                                 color: Qt.rgba(1, 1, 1, 0.4)
@@ -305,5 +358,6 @@ Window {
                 }
             }
         }
+    }
     }
 }
