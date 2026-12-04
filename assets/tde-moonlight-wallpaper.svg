@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2560 1440" fill="none">
+  <defs>
+    <linearGradient id="base" x1="170" y1="70" x2="2310" y2="1500" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#09070f"/>
+      <stop offset=".48" stop-color="#100a19"/>
+      <stop offset="1" stop-color="#08090f"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="360" y1="1160" x2="2150" y2="380" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6c2aff" stop-opacity=".04"/>
+      <stop offset=".28" stop-color="#9b35ee" stop-opacity=".42"/>
+      <stop offset=".57" stop-color="#e32fe5" stop-opacity=".68"/>
+      <stop offset=".82" stop-color="#762dd2" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#3826a0" stop-opacity=".04"/>
+    </linearGradient>
+    <linearGradient id="ribbon2" x1="640" y1="1430" x2="2050" y2="340" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2a44c5" stop-opacity=".02"/>
+      <stop offset=".38" stop-color="#7051f0" stop-opacity=".3"/>
+      <stop offset=".7" stop-color="#c341e9" stop-opacity=".44"/>
+      <stop offset="1" stop-color="#ea4ed8" stop-opacity=".02"/>
+    </linearGradient>
+    <radialGradient id="bloom" cx="0" cy="0" r="1" gradientTransform="matrix(900 320 -410 1150 1590 710)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#a42de4" stop-opacity=".27"/>
+      <stop offset="1" stop-color="#a42de4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bloom2" cx="0" cy="0" r="1" gradientTransform="matrix(710 220 -300 970 340 1170)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3c42ae" stop-opacity=".23"/>
+      <stop offset="1" stop-color="#3c42ae" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blurA" x="-20%" y="-35%" width="140%" height="170%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="52"/>
+    </filter>
+    <filter id="blurB" x="-20%" y="-35%" width="140%" height="170%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="20"/>
+    </filter>
+    <pattern id="grid" width="72" height="72" patternUnits="userSpaceOnUse">
+      <path d="M72 0H0V72" stroke="#d7c6ff" stroke-opacity=".025" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="shade" x1="1280" y1="0" x2="1280" y2="1440" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#030307" stop-opacity=".36"/>
+      <stop offset=".35" stop-color="#030307" stop-opacity=".04"/>
+      <stop offset="1" stop-color="#030307" stop-opacity=".38"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#base)" d="M0 0h2560v1440H0z"/>
+  <path fill="url(#bloom)" d="M0 0h2560v1440H0z"/>
+  <path fill="url(#bloom2)" d="M0 0h2560v1440H0z"/>
+  <g filter="url(#blurA)" opacity=".8">
+    <path d="M-160 1160C260 870 645 817 1002 890c376 77 553 120 840-44 213-122 430-335 790-332v454c-364-5-551 201-814 303-307 120-596 41-891-13-340-62-628 9-966 304z" fill="url(#ribbon)"/>
+    <path d="M-100 1390c373-365 728-523 1091-471 339 49 530 189 828 86 264-92 443-329 775-437v390c-335 117-490 320-759 407-330 108-623-21-886-39-344-23-659 171-1049 467z" fill="url(#ribbon2)"/>
+  </g>
+  <g filter="url(#blurB)" opacity=".4">
+    <path d="M-90 1110c403-260 730-310 1094-252 313 50 538 164 837 47 251-98 448-289 796-355" stroke="#ed6af1" stroke-opacity=".5" stroke-width="3"/>
+    <path d="M-60 1314c398-313 726-416 1081-350 357 67 552 206 853 93 251-95 441-284 752-401" stroke="#9580ff" stroke-opacity=".55" stroke-width="3"/>
+  </g>
+  <path fill="url(#grid)" d="M0 0h2560v1440H0z"/>
+  <path fill="url(#shade)" d="M0 0h2560v1440H0z"/>
+</svg>
