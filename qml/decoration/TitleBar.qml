@@ -29,7 +29,7 @@ import QtQuick.Layouts
 // root for what that would actually take.
 //
 // What THIS component gives you now: drop it into the top of any
-// QQuickWindow-based tDE app (see qml/settings/PlaceholderWindow.qml
+// QQuickWindow-based tDE app (see qml/settings/SettingsWindow.qml
 // for the pattern once wired) to get the exact titlebar from the
 // mockup, with working minimize/maximize/close against that window.
 Rectangle {
@@ -43,7 +43,7 @@ Rectangle {
     // empty, rather than showing a broken-image icon.
     property string iconSource: ""
     // Passed in by whichever window embeds this component (AboutWindow.qml,
-    // PlaceholderWindow.qml), rather than TitleBar.qml resolving its own
+    // SettingsWindow.qml), rather than TitleBar.qml resolving its own
     // module's Theme singleton directly. TitleBar.qml is compiled into
     // more than one executable's QML module (TDEMoonlight.About for
     // about-tde, TDEMoonlight.Settings for tsettings), so it can't

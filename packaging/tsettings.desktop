@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+GenericName=System Settings
+Comment=tDE Moonlight system settings
+Exec=tsettings
+Icon=tsettings
+Terminal=false
+Categories=Settings;DesktopSettings;

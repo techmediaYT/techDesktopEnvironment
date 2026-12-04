@@ -4,6 +4,7 @@
 #include <QCommandLineOption>
 #include <QQmlEngine>
 #include <QQuickWindow>
+#include <QIcon>
 
 #include "Theme.h"
 #ifdef TDE_BLUR_ENABLED
@@ -17,12 +18,13 @@
 // accepts the --page flag SettingsLauncher already passes, so wiring
 // deep-links from other panels (Wi-Fi tile's "..." button, for example)
 // doesn't need to change again once the real panels land -- only
-// PlaceholderWindow.qml's content does.
+// SettingsWindow.qml's content does.
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("tsettings"));
     app.setOrganizationName(QStringLiteral("tDE"));
+    app.setWindowIcon(QIcon(QStringLiteral("qrc:/qt/qml/TDEMoonlight/Settings/assets/icons/tsettings.png")));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("tDE Moonlight system settings"));
@@ -47,7 +49,7 @@ int main(int argc, char *argv[])
     engine.setInitialProperties({
         {QStringLiteral("requestedPage"), parser.value(pageOption)}
     });
-    engine.loadFromModule("TDEMoonlight.Settings", "PlaceholderWindow");
+    engine.loadFromModule("TDEMoonlight.Settings", "SettingsWindow");
 
     if (engine.rootObjects().isEmpty()) {
         return -1;
@@ -60,7 +62,7 @@ int main(int argc, char *argv[])
     // (unlike topbar/dock's use of this same function, which never
     // resize after initial layer-shell setup) -- this window gets
     // forced through a maximize-then-restore resize immediately on
-    // startup (see PlaceholderWindow.qml's black-void workaround), and
+    // startup (see SettingsWindow.qml's black-void workaround), and
     // without re-applying blur after that resize, the blur region
     // PanelBlur.h documents as "doesn't re-apply on resize" is left
     // sized to the window's pre-resize geometry, which otherwise shows

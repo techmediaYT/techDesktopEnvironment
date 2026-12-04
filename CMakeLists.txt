@@ -47,7 +47,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 QuickEffe
 # each one lives in. Without this, a type in one subdirectory
 # (qml/decoration/TitleBar.qml, shared by tsettings and about-tde) is
 # invisible to a file in a different subdirectory of the same module
-# (qml/about/AboutWindow.qml, qml/settings/PlaceholderWindow.qml)
+# (qml/about/AboutWindow.qml, qml/settings/SettingsWindow.qml)
 # unless that file explicitly imports the module by its own URI --
 # which doesn't even make sense for a file importing its own module.
 # This was the actual cause of "TitleBar is not a type" at runtime
@@ -367,9 +367,11 @@ qt_add_qml_module(tsettings
     URI TDEMoonlight.Settings
     VERSION 1.0
     QML_FILES
-        qml/settings/PlaceholderWindow.qml
+        qml/settings/SettingsWindow.qml
         qml/decoration/TitleBar.qml
         qml/decoration/TitleBarControlButton.qml
+    RESOURCES
+        assets/icons/tsettings.png
     SOURCES
         ${TSETTINGS_QML_SOURCES}
 )
@@ -474,4 +476,8 @@ target_include_directories(tde-daemon PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common
 )
 
+install(FILES assets/icons/tsettings.svg
+        DESTINATION share/icons/hicolor/scalable/apps)
+install(FILES packaging/tsettings.desktop
+        DESTINATION share/applications)
 install(TARGETS tde-topbar tde-dock tde-wallpaper tde-daemon tsettings about-tde RUNTIME DESTINATION bin)
