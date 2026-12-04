@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 112" fill="none">
+  <defs>
+    <linearGradient id="shell" x1="10" y1="5" x2="85" y2="108" gradientUnits="userSpaceOnUse"><stop stop-color="#f9fcff"/><stop offset="1" stop-color="#c6d6e8"/></linearGradient>
+    <linearGradient id="drawer" x1="17" y1="10" x2="78" y2="98" gradientUnits="userSpaceOnUse"><stop stop-color="#53a8ff"/><stop offset="1" stop-color="#1768cb"/></linearGradient>
+  </defs>
+  <rect x="5" y="4" width="86" height="104" rx="10" fill="url(#shell)"/>
+  <rect x="10" y="8" width="76" height="94" rx="7" fill="url(#drawer)"/>
+  <path d="M11 39h74M11 70h74" stroke="#d5eaff" stroke-opacity=".68" stroke-width="2"/>
+  <g fill="#d5e0ec" stroke="#f7fbff" stroke-width="2">
+    <rect x="35" y="19" width="26" height="7" rx="3.5"/><rect x="35" y="50" width="26" height="7" rx="3.5"/><rect x="35" y="81" width="26" height="7" rx="3.5"/>
+  </g>
+  <g fill="#7892aa"><rect x="39" y="21" width="18" height="2" rx="1"/><rect x="39" y="52" width="18" height="2" rx="1"/><rect x="39" y="83" width="18" height="2" rx="1"/></g>
+</svg>
