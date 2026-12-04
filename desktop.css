@@ -28,6 +28,9 @@
 .notepad-status{height:28px;min-height:28px;display:flex;align-items:center;justify-content:space-between;padding:0 13px;background:rgba(22,20,27,.56);border-top:1px solid var(--border);color:var(--muted);font-size:9px}
 .notepad-toolbar,.notepad-status,.notepad-editor{backdrop-filter:blur(var(--acrylic-blur,30px)) saturate(135%);-webkit-backdrop-filter:blur(var(--acrylic-blur,30px)) saturate(135%)}
 @media(max-width:520px){.notepad-toolbar{gap:4px;padding:0 6px}.notepad-toolbar button,.notepad-open-label{padding:0 6px;font-size:9px}.notepad-open-label select{max-width:105px;font-size:8px}.notepad-file-name{max-width:78px;font-size:8px}.notepad-editor{padding:16px 13px;font-size:12px}}
+.fastfetch-result{white-space:pre;overflow-x:auto;overflow-y:hidden;overflow-wrap:normal}
+.fastfetch-logo{color:var(--accent-color,#d532e8)}
+.fastfetch-info{color:#d1cbd8}
 .wallpaper{background-image:url("assets/tde-moonlight-wallpaper.svg");background-size:cover;background-position:center}
 .acrylic{backdrop-filter:blur(var(--acrylic-blur,30px)) saturate(135%);-webkit-backdrop-filter:blur(var(--acrylic-blur,30px)) saturate(135%)}
 .window{font-size:calc(14px * var(--ui-scale,1))}

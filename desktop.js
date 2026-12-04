@@ -264,16 +264,18 @@ const commandHelp = 'Available commands:\n  help              Show this list\n  
 
 function fastfetchOutput() {
   const logo = [
-    '             .-========-.',
-    '          .-+############+-.',
-    '        .+##################+.',
-    '       /####### tDE ##########\\',
-    '      |########################|',
-    '      |##### Moonlight ########|',
-    '       \\######################/',
-    '        `+##################+`',
-    '          `-+############+-`',
-    '             `-========-`'
+    '       .-----------------------.',
+    '      /  tDE                  - |',
+    '     |                           |',
+    '     |                           |',
+    '     |                           |',
+    '     |                      .----+---.',
+    '     |                    .\'          `.',
+    '     |                   /              \\',
+    '      \\________________(                )',
+    '                          \\              /',
+    '                           `.          .\'',
+    '                             `-..__..-`'
   ];
   const system = [
     'user@techos',
@@ -293,8 +295,7 @@ function fastfetchOutput() {
     'GPU: Browser graphics',
     'Memory: Browser-managed'
   ];
-  const rows = Math.max(logo.length, system.length);
-  return Array.from({ length: rows }, (_, index) => `${(logo[index] || '').padEnd(34)}  ${system[index] || ''}`).join('\n');
+  return { logo, system };
 }
 
 function addTerminalLine(command, output = '') {
@@ -308,7 +309,18 @@ function addTerminalLine(command, output = '') {
   }
   if (output) {
     const result = document.createElement('pre');
-    result.className = 'terminal-result'; result.textContent = output;
+    result.className = 'terminal-result';
+    if (command && /^(fastfetch|neofetch)$/i.test(command.trim())) {
+      result.classList.add('fastfetch-result');
+      const { logo, system } = output;
+      const rows = Math.max(logo.length, system.length);
+      for (let index = 0; index < rows; index++) {
+        const art = document.createElement('span'); art.className = 'fastfetch-logo'; art.textContent = (logo[index] || '').padEnd(36);
+        const info = document.createElement('span'); info.className = 'fastfetch-info'; info.textContent = system[index] || '';
+        result.append(art, document.createTextNode('  '), info);
+        if (index < rows - 1) result.append(document.createTextNode('\n'));
+      }
+    } else result.textContent = output;
     terminalOutput.append(result);
   }
   terminalOutput.scrollTop = terminalOutput.scrollHeight;
