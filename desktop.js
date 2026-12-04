@@ -74,6 +74,7 @@ function openWindow(name) {
   if (wasHidden) win.classList.remove('reopening');
   if (name === 'settings') renderSettings(byId('settings-page').dataset.page || 'network');
   if (name === 'files') renderFiles();
+  if (name === 'notepad') { refreshNotepadFiles(); if (!notepadLoaded) loadNotepadFile('Documents/Notes.txt'); setTimeout(() => byId('notepad-editor').focus(), 0); }
   if (name === 'terminal') setTimeout(() => terminalInput.focus(), 0);
 }
 
@@ -259,7 +260,7 @@ let historyIndex = 0;
 const terminalForm = byId('terminal-form');
 const terminalInput = byId('terminal-input');
 const terminalOutput = byId('terminal-output');
-const commandHelp = 'Available commands:\n  help              Show this list\n  clear, cls        Clear the screen\n  neofetch          Show techOS and tDE details\n  ls [folder]       List files and folders\n  cd [folder]       Open a folder (use .. to go up)\n  cat [file]        Read a sample text file\n  mkdir [folder]    Create a virtual folder\n  touch [file]      Create a virtual file\n  pwd               Show the current location\n  whoami            Show the demo user\n  date              Show the current date and time\n  echo [text]       Print text\n  uname -a          Show system information\n  settings          Open tSettings\n  open [app]        Open Firefox, tFiles, or Settings';
+const commandHelp = 'Available commands:\n  help              Show this list\n  clear, cls        Clear the screen\n  neofetch          Show techOS and tDE details\n  ls [folder]       List files and folders\n  cd [folder]       Open a folder (use .. to go up)\n  cat [file]        Read a sample text file\n  mkdir [folder]    Create a virtual folder\n  touch [file]      Create a virtual file\n  pwd               Show the current location\n  whoami            Show the demo user\n  date              Show the current date and time\n  echo [text]       Print text\n  uname -a          Show system information\n  settings          Open tSettings\n  open [app]        Open Firefox, tFiles, tNotepad, or Settings';
 
 function addTerminalLine(command, output = '') {
   if (command) {
@@ -318,10 +319,10 @@ function runTerminalCommand(raw) {
       break;
     }
     case 'open': {
-      const apps = { firefox: 'browser', web: 'browser', browser: 'browser', files: 'files', tfiles: 'files', settings: 'settings', terminal: 'terminal', about: 'about' };
+      const apps = { firefox: 'browser', web: 'browser', browser: 'browser', files: 'files', tfiles: 'files', notepad: 'notepad', tnotepad: 'notepad', notes: 'notepad', settings: 'settings', terminal: 'terminal', about: 'about' };
       const appName = apps[argText.toLowerCase()];
       if (appName) { addTerminalLine(command); openWindow(appName); return; }
-      output = `open: unknown app: ${argText || '(missing name)'} · try firefox, tFiles, or settings`; break;
+      output = `open: unknown app: ${argText || '(missing name)'} · try firefox, tFiles, tNotepad, or settings`; break;
     }
     case 'ls': {
       const folder = argText ? resolveTerminalPath(argText) : terminalCwd;
@@ -359,6 +360,79 @@ const virtualFs = {
   Videos: { 'tDE Preview.mp4': { type: 'file', content: 'Video · 02:31' } },
   Music: { 'Ambient.ogg': { type: 'file', content: 'Audio · 03:42' } }
 };
+
+let currentNotePath = 'Documents/Notes.txt';
+let notepadLoaded = false;
+function noteFiles(node = virtualFs, parts = []) {
+  return Object.entries(node).flatMap(([name, item]) => item.type === 'file'
+    ? (/\.(txt|md)$/i.test(name) ? [{ path: [...parts, name].join('/'), item }] : [])
+    : noteFiles(item, [...parts, name]));
+}
+function refreshNotepadFiles() {
+  const select = byId('notepad-open');
+  if (!select) return;
+  const selected = currentNotePath;
+  select.replaceChildren(new Option('Choose a text file…', ''));
+  noteFiles().forEach(({ path }) => select.add(new Option(path, path)));
+  select.value = noteFiles().some(file => file.path === selected) ? selected : '';
+}
+function loadNotepadFile(path) {
+  const item = getFsEntry(path.split('/'));
+  if (!item || item.type !== 'file') return;
+  currentNotePath = path;
+  notepadLoaded = true;
+  byId('notepad-editor').value = item.content || '';
+  byId('notepad-file-name').textContent = path.split('/').pop();
+  byId('notepad-open').value = path;
+  updateNotepadCount();
+  byId('notepad-status').textContent = `Opened ${path}`;
+}
+function updateNotepadCount() {
+  const count = byId('notepad-editor').value.length;
+  byId('notepad-count').textContent = `${count} character${count === 1 ? '' : 's'}`;
+}
+function persistVirtualText(path, content) {
+  let node = virtualFs;
+  const parts = path.split('/');
+  for (const part of parts.slice(0, -1)) node = node[part] ||= {};
+  node[parts.at(-1)] = { type: 'file', content };
+  try {
+    const saved = JSON.parse(localStorage.getItem('tde-notepad-files') || '{}');
+    saved[path] = content;
+    localStorage.setItem('tde-notepad-files', JSON.stringify(saved));
+  } catch { /* Saving still updates the current virtual file. */ }
+}
+try {
+  const saved = JSON.parse(localStorage.getItem('tde-notepad-files') || '{}');
+  for (const [path, content] of Object.entries(saved)) persistVirtualText(path, String(content));
+} catch { /* Use the sample files when saved notes are unavailable. */ }
+byId('notepad-editor').addEventListener('input', () => { updateNotepadCount(); byId('notepad-status').textContent = 'Unsaved changes'; });
+byId('notepad-open').addEventListener('change', event => { if (event.target.value) loadNotepadFile(event.target.value); });
+byId('notepad-new').addEventListener('click', () => {
+  currentNotePath = null;
+  notepadLoaded = true;
+  byId('notepad-editor').value = '';
+  byId('notepad-file-name').textContent = 'Untitled.txt';
+  byId('notepad-open').value = '';
+  byId('notepad-status').textContent = 'New note';
+  updateNotepadCount();
+  byId('notepad-editor').focus();
+});
+byId('notepad-save').addEventListener('click', () => {
+  if (!currentNotePath) {
+    const dir = getFsEntry(['Documents']);
+    let name = 'Untitled.txt', suffix = 2;
+    while (dir[name]) name = `Untitled ${suffix++}.txt`;
+    currentNotePath = `Documents/${name}`;
+  }
+  persistVirtualText(currentNotePath, byId('notepad-editor').value);
+  byId('notepad-file-name').textContent = currentNotePath.split('/').pop();
+  refreshNotepadFiles();
+  byId('notepad-open').value = currentNotePath;
+  byId('notepad-status').textContent = `Saved ${currentNotePath}`;
+  if (!byId('window-files').hidden) renderFiles();
+  showToast('Note saved');
+});
 let filesPath = [];
 const filesBackHistory = [];
 const filesForwardHistory = [];
