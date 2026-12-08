@@ -235,9 +235,30 @@ Window {
                 Text { text: qsTr("Bluetooth"); color: Theme.textColor; font.pixelSize: 15 }
                 Text { text: !BluetoothStatus.available ? qsTr("BlueZ unavailable") : BluetoothStatus.deviceConnected ? BluetoothStatus.connectedDeviceName : BluetoothStatus.powered ? qsTr("On · no connected device") : qsTr("Off"); color: Theme.mutedTextColor; font.pixelSize: 12 }
             }
+            Button { text: BluetoothStatus.scanning ? qsTr("Scanning…") : qsTr("Find devices"); enabled: BluetoothStatus.available && BluetoothStatus.powered && !BluetoothStatus.scanning; onClicked: BluetoothStatus.discoverDevices() }
             Switch { checked: BluetoothStatus.powered; enabled: BluetoothStatus.available; onToggled: BluetoothStatus.powered = checked }
         }
-        Text { text: qsTr("Adapter power and connected-device status are live. Device discovery and pairing need additional backend support."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("Nearby devices"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+        Repeater {
+            model: BluetoothStatus.devices
+            delegate: Rectangle {
+                required property var modelData
+                Layout.fillWidth: true
+                implicitHeight: 54
+                radius: Theme.cornerRadius
+                color: Qt.rgba(1,1,1,0.06)
+                RowLayout { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 8
+                    ColumnLayout { Layout.fillWidth: true; spacing: 2
+                        Text { text: modelData.name; color: Theme.textColor; font.pixelSize: 13; elide: Text.ElideRight }
+                        Text { text: modelData.address; color: Theme.mutedTextColor; font.pixelSize: 11 }
+                    }
+                    Button { text: qsTr("Pair"); onClicked: BluetoothStatus.pairDevice(modelData.address) }
+                    Button { text: qsTr("Connect"); onClicked: BluetoothStatus.connectDevice(modelData.address) }
+                }
+            }
+        }
+        Text { text: BluetoothStatus.operationMessage; visible: text.length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("Bluetooth discovery and pairing use bluetoothctl and BlueZ. Some devices require confirmation or a PIN through the system Bluetooth agent."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: soundControls; ColumnLayout { spacing: 12
         Text { text: Volume.available ? qsTr("Output volume · %1%").arg(Volume.volumePercent) : qsTr("PipeWire / wpctl unavailable"); color: Theme.textColor; font.pixelSize: 15 }
