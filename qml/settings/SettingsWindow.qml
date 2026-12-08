@@ -468,7 +468,7 @@ Window {
 
     Component { id: aboutPanel; ColumnLayout { spacing: 12
         Rectangle { Layout.fillWidth: true; implicitHeight: 174; radius: Theme.cornerRadius
-            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#54208d" }; GradientStop { position: 0.55; color: "#a52cae" }; GradientStop { position: 1; color: "#e06bc8" } }
+            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#54208d" } GradientStop { position: 0.55; color: "#a52cae" } GradientStop { position: 1; color: "#e06bc8" } }
             RowLayout { anchors.fill: parent; anchors.margins: 20; spacing: 18
                 Image { Layout.preferredWidth: 82; Layout.preferredHeight: 82; source: "qrc:/qt/qml/TDEMoonlight/Settings/assets/icons/about-tde.png"; fillMode: Image.PreserveAspectFit; smooth: true }
                 ColumnLayout { Layout.fillWidth: true; spacing: 5
