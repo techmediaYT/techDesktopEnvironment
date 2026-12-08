@@ -9,6 +9,9 @@
 #include <QDBusMessage>
 #include <QVariantMap>
 #include <QDebug>
+#include <QProcess>
+#include <QVariantList>
+#include <QVariantMap>
 
 // Real Bluetooth adapter power state and connection state via BlueZ's
 // D-Bus API (org.bluez, system bus) -- same service every other Linux
@@ -29,6 +32,9 @@ class BluetoothStatusModel : public QObject
     Q_PROPERTY(bool powered READ powered WRITE setPowered NOTIFY changed)
     Q_PROPERTY(bool deviceConnected READ deviceConnected NOTIFY changed)
     Q_PROPERTY(QString connectedDeviceName READ connectedDeviceName NOTIFY changed)
+    Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
+    Q_PROPERTY(bool scanning READ scanning NOTIFY devicesChanged)
+    Q_PROPERTY(QString operationMessage READ operationMessage NOTIFY devicesChanged)
 
 public:
     explicit BluetoothStatusModel(QObject *parent = nullptr) : QObject(parent)
@@ -82,6 +88,60 @@ public:
     bool powered() const { return m_powered; }
     bool deviceConnected() const { return m_deviceConnected; }
     QString connectedDeviceName() const { return m_connectedDeviceName; }
+    QVariantList devices() const { return m_devices; }
+    bool scanning() const { return m_scanning; }
+    QString operationMessage() const { return m_operationMessage; }
+
+    Q_INVOKABLE void discoverDevices()
+    {
+        if (m_scanning || !m_available || !m_powered) return;
+        m_scanning = true;
+        m_operationMessage = QStringLiteral("Scanning for nearby Bluetooth devices…");
+        emit devicesChanged();
+        auto *scan = new QProcess(this);
+        connect(scan, &QProcess::finished, this, [this, scan](int, QProcess::ExitStatus) {
+            scan->deleteLater();
+            auto *list = new QProcess(this);
+            connect(list, &QProcess::finished, this, [this, list](int code, QProcess::ExitStatus status) {
+                QVariantList found;
+                const QString output = QString::fromUtf8(list->readAllStandardOutput());
+                if (status == QProcess::NormalExit && code == 0) {
+                    const QStringList lines = output.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+                    for (const QString &line : lines) {
+                        if (!line.startsWith(QStringLiteral("Device "))) continue;
+                        const QStringList fields = line.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+                        if (fields.size() < 3) continue;
+                        QVariantMap item;
+                        item.insert(QStringLiteral("address"), fields.at(1));
+                        item.insert(QStringLiteral("name"), fields.mid(2).join(QLatin1Char(' ')));
+                        found.append(item);
+                    }
+                    m_devices = found;
+                    m_operationMessage = found.isEmpty() ? QStringLiteral("No nearby devices found") : QStringLiteral("%1 devices found").arg(found.size());
+                } else {
+                    m_operationMessage = QStringLiteral("Device listing failed");
+                }
+                m_scanning = false;
+                emit devicesChanged();
+                list->deleteLater();
+            });
+            list->start(QStringLiteral("bluetoothctl"), {QStringLiteral("devices")});
+        });
+        scan->start(QStringLiteral("bluetoothctl"), {QStringLiteral("--timeout"), QStringLiteral("8"), QStringLiteral("scan"), QStringLiteral("on")});
+    }
+
+    Q_INVOKABLE void pairDevice(const QString &address)
+    {
+        runDeviceCommand(address, QStringLiteral("pair"));
+    }
+    Q_INVOKABLE void connectDevice(const QString &address)
+    {
+        runDeviceCommand(address, QStringLiteral("connect"));
+    }
+    Q_INVOKABLE void disconnectDevice(const QString &address)
+    {
+        runDeviceCommand(address, QStringLiteral("disconnect"));
+    }
 
     void setPowered(bool on)
     {
@@ -110,6 +170,7 @@ public slots:
 
 signals:
     void changed();
+    void devicesChanged();
 
 private slots:
     void handleObjectsChanged() { refresh(); }
@@ -124,6 +185,24 @@ private slots:
     }
 
 private:
+    void runDeviceCommand(const QString &address, const QString &command)
+    {
+        if (!m_available || address.trimmed().isEmpty()) return;
+        m_operationMessage = QStringLiteral("%1 %2…").arg(command, address);
+        emit devicesChanged();
+        auto *process = new QProcess(this);
+        connect(process, &QProcess::finished, this, [this, process, command, address](int code, QProcess::ExitStatus status) {
+            const QString output = QString::fromUtf8(process->readAllStandardOutput()) + QString::fromUtf8(process->readAllStandardError());
+            m_operationMessage = (status == QProcess::NormalExit && code == 0)
+                ? QStringLiteral("%1 completed for %2").arg(command, address)
+                : (output.trimmed().isEmpty() ? QStringLiteral("%1 failed for %2").arg(command, address) : output.trimmed());
+            refresh();
+            emit devicesChanged();
+            process->deleteLater();
+        });
+        process->start(QStringLiteral("bluetoothctl"), {command, address});
+    }
+
     void refresh()
     {
         if (!m_available) {
@@ -192,4 +271,7 @@ private:
     bool m_powered = false;
     bool m_deviceConnected = false;
     QString m_connectedDeviceName;
+    QVariantList m_devices;
+    QString m_operationMessage;
+    bool m_scanning = false;
 };
