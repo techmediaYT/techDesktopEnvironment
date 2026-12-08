@@ -67,6 +67,9 @@ sudo apt install cmake g++ pkg-config wayland-protocols plasma-wayland-protocols
 - NetworkManager and `nmcli` for Wi-Fi/Ethernet and network connection management
 - BlueZ and `bluetoothctl` for Bluetooth discovery, pairing and connections
 - `wlr-randr` for display mode, scale and orientation controls on compatible wlroots compositors
+- `kscreen-doctor` for display configuration on KDE Plasma/KWin
+- `gammastep` for night-light color temperature
+- `swayidle` for automatic session locking and `wlopm` for Wayland display blanking
 - `brightnessctl` plus supported backlight hardware for screen brightness
 - `power-profiles-daemon` (`powerprofilesctl`) for balanced/performance/power-saver modes
 - `accountsservice` for listing, creating, locking and deleting user accounts (polkit authorization may be required)
