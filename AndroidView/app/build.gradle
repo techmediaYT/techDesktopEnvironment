@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.techdesktop.environment'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.techdesktop.environment'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+}
