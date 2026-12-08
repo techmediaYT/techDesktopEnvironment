@@ -8,6 +8,8 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusVariant>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QTimer>
 
 // Shared visual design tokens used across every surface (topbar, dock,
@@ -112,24 +114,36 @@ private:
 
     void refreshSystemAppearance()
     {
-        bool light = QGuiApplication::palette().color(QPalette::Window).lightness() > 127;
+        const bool paletteLight = QGuiApplication::palette().color(QPalette::Window).lightness() > 127;
+        if (paletteLight != m_systemLight) { m_systemLight = paletteLight; emit appearanceChanged(); }
+        if (m_systemReadPending) return;
+
         QDBusMessage message = QDBusMessage::createMethodCall(
             QStringLiteral("org.freedesktop.portal.Desktop"),
             QStringLiteral("/org/freedesktop/portal/desktop"),
             QStringLiteral("org.freedesktop.portal.Settings"),
             QStringLiteral("Read"));
         message << QStringLiteral("org.freedesktop.appearance") << QStringLiteral("color-scheme");
-        const QDBusMessage reply = QDBusConnection::sessionBus().call(message, QDBus::Block, 1000);
-        if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty()) {
-            const uint scheme = reply.arguments().first().value<QDBusVariant>().variant().toUInt();
-            if (scheme == 1) light = false;
-            else if (scheme == 2) light = true;
-        }
-        if (light != m_systemLight) { m_systemLight = light; emit appearanceChanged(); }
+        m_systemReadPending = true;
+        auto *watcher = new QDBusPendingCallWatcher(
+            QDBusConnection::sessionBus().asyncCall(message, 1000), this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher]() {
+            QDBusPendingReply<QDBusVariant> reply = *watcher;
+            if (!reply.isError()) {
+                const uint scheme = reply.value().variant().toUInt();
+                bool light = m_systemLight;
+                if (scheme == 1) light = false;
+                else if (scheme == 2) light = true;
+                if (light != m_systemLight) { m_systemLight = light; emit appearanceChanged(); }
+            }
+            m_systemReadPending = false;
+            watcher->deleteLater();
+        });
     }
 
     QString m_theme = "dark";
     QString m_accent = "magenta";
     bool m_systemLight = false;
+    bool m_systemReadPending = false;
     QTimer m_systemTimer;
 };
