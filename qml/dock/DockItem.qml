@@ -72,7 +72,7 @@ Item {
         width: 5
         height: 5
         radius: 2.5
-        color: "white"
+        color: Theme.accentColor
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottomMargin: -4
