@@ -449,6 +449,31 @@ Window {
             Button { Layout.fillWidth: true; text: qsTr("Log out"); enabled: PowerManager.canLock; onClicked: { confirmPower.action = "logout"; confirmPower.title = qsTr("Log out of this session?"); confirmPower.open() } }
             Button { Layout.fillWidth: true; text: qsTr("Lock session"); enabled: PowerManager.canLock; onClicked: { confirmPower.action = "lock"; confirmPower.title = qsTr("Lock this session?"); confirmPower.open() } }
         }
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: PowerManager.idleActionsAvailable
+            spacing: 7
+            Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
+            Text { text: qsTr("Automatic session actions"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+            Text { text: qsTr("Lock after inactivity"); color: Theme.mutedTextColor; font.pixelSize: 12 }
+            ComboBox {
+                Layout.fillWidth: true
+                model: [{label:qsTr("Never"),seconds:0},{label:qsTr("1 minute"),seconds:60},{label:qsTr("5 minutes"),seconds:300},{label:qsTr("10 minutes"),seconds:600},{label:qsTr("15 minutes"),seconds:900},{label:qsTr("30 minutes"),seconds:1800},{label:qsTr("1 hour"),seconds:3600}]
+                textRole: "label"
+                currentIndex: { for (let i=0;i<model.length;++i) if (model[i].seconds===PowerManager.idleLockSeconds) return i; return 0 }
+                onActivated: PowerManager.setIdleTimeouts(model[index].seconds, PowerManager.screenOffSeconds)
+            }
+            Text { text: qsTr("Turn off display after inactivity"); color: Theme.mutedTextColor; font.pixelSize: 12; visible: PowerManager.screenOffAvailable }
+            ComboBox {
+                Layout.fillWidth: true
+                visible: PowerManager.screenOffAvailable
+                model: [{label:qsTr("Never"),seconds:0},{label:qsTr("1 minute"),seconds:60},{label:qsTr("5 minutes"),seconds:300},{label:qsTr("10 minutes"),seconds:600},{label:qsTr("15 minutes"),seconds:900},{label:qsTr("30 minutes"),seconds:1800}]
+                textRole: "label"
+                currentIndex: { for (let i=0;i<model.length;++i) if (model[i].seconds===PowerManager.screenOffSeconds) return i; return 0 }
+                onActivated: PowerManager.setIdleTimeouts(PowerManager.idleLockSeconds, model[index].seconds)
+            }
+            Text { text: qsTr("These timers use swayidle; display blanking also requires wlopm. They apply to the current Wayland session and may not be available under every compositor."); color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        }
         Dialog {
             id: confirmPower
             property string action: ""
