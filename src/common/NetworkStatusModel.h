@@ -179,7 +179,7 @@ public:
             const QStringList fields = line.split(QLatin1Char(':'));
             if (fields.size() < 2) continue;
             const QString type = fields.at(fields.size() - 2);
-            if (type.contains(QStringLiteral("wireless"), Qt::CaseInsensitive) && fields.last() != QStringLiteral("--")) hotspot = true;
+            if (fields.first() == QStringLiteral("Hotspot") && type.contains(QStringLiteral("wireless"), Qt::CaseInsensitive) && fields.last() != QStringLiteral("--")) hotspot = true;
             if (!type.contains(QStringLiteral("vpn"), Qt::CaseInsensitive)) continue;
             QVariantMap item;
             item.insert(QStringLiteral("name"), fields.mid(0, fields.size() - 2).join(QLatin1Char(':')));
@@ -209,7 +209,7 @@ public:
 
     Q_INVOKABLE void startHotspot(const QString &ssid, const QString &password)
     {
-        if (!m_available || ssid.trimmed().isEmpty() || password.size() < 8) {
+        if (!m_available || m_wifiDevice.isEmpty() || ssid.trimmed().isEmpty() || password.size() < 8) {
             m_operationMessage = QStringLiteral("Enter a network name and a password of at least 8 characters.");
             emit networksChanged();
             return;
