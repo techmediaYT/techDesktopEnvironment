@@ -100,6 +100,12 @@ public:
             item.insert(QStringLiteral("id"), match.captured(1));
             item.insert(QStringLiteral("name"), match.captured(2).trimmed());
             item.insert(QStringLiteral("isDefault"), line.contains(QLatin1Char('*')));
+            if (section == QStringLiteral("stream")) {
+                const QRegularExpression volumeRe(QStringLiteral("\\[vol:\\s*([0-9.]+)"));
+                const auto volumeMatch = volumeRe.match(line);
+                item.insert(QStringLiteral("volumePercent"), volumeMatch.hasMatch() ? qRound(volumeMatch.captured(1).toDouble() * 100.0) : 100);
+                item.insert(QStringLiteral("isMuted"), line.contains(QStringLiteral("[MUTED]")));
+            }
             if (section == QStringLiteral("sink")) outputs.append(item);
             else if (section == QStringLiteral("source")) inputs.append(item);
             else streams.append(item);
