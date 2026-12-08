@@ -73,8 +73,6 @@ sudo apt install cmake g++ pkg-config wayland-protocols plasma-wayland-protocols
 - `brightnessctl` plus supported backlight hardware for screen brightness
 - `power-profiles-daemon` (`powerprofilesctl`) for balanced/performance/power-saver modes
 - `accountsservice` for listing, creating, locking and deleting user accounts (polkit authorization may be required)
-- `gammastep` for manual night-light color temperature on supported Wayland/X11 compositors
-- `swayidle` for automatic session locking and `wlopm` for Wayland display blanking
 - `krfb`, `gnome-network-displays` or `obs` for launching installed desktop-sharing and wireless-display tools
 - any MPRIS media player for the media card
 
