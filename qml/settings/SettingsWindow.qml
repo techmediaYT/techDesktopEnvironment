@@ -589,7 +589,7 @@ Window {
                                     width: 3; height: 16; radius: 2
                                     anchors.verticalCenter: parent.verticalCenter
                                     x: 2
-                                    color: "#E070D0"
+                                    color: Theme.accentColor
                                 }
                                 Image {
                                     id: badge
