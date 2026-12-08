@@ -92,7 +92,7 @@ public:
         const QString rate = mode.mid(at + 1, hz - at - 1);
         QProcess process;
         process.start(QStringLiteral("wlr-randr"), {QStringLiteral("--output"), output,
-                      QStringLiteral("--mode"), resolution, QStringLiteral("--rate"), rate});
+                      QStringLiteral("--mode"), resolution + QStringLiteral("@") + rate + QStringLiteral("Hz")});
         if (!process.waitForFinished(2500) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
             m_message = QStringLiteral("Could not change the mode for %1: %2").arg(output, QString::fromUtf8(process.readAllStandardError()).trimmed());
             emit changed();
