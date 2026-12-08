@@ -125,7 +125,21 @@ public:
                 emit devicesChanged();
                 list->deleteLater();
             });
+            connect(list, &QProcess::errorOccurred, this, [this, list](QProcess::ProcessError error) {
+                if (error != QProcess::FailedToStart) return;
+                m_scanning = false;
+                m_operationMessage = QStringLiteral("bluetoothctl is not installed or could not be started.");
+                emit devicesChanged();
+                list->deleteLater();
+            });
             list->start(QStringLiteral("bluetoothctl"), {QStringLiteral("devices")});
+        });
+        connect(scan, &QProcess::errorOccurred, this, [this, scan](QProcess::ProcessError error) {
+            if (error != QProcess::FailedToStart) return;
+            m_scanning = false;
+            m_operationMessage = QStringLiteral("bluetoothctl is not installed or could not be started.");
+            emit devicesChanged();
+            scan->deleteLater();
         });
         scan->start(QStringLiteral("bluetoothctl"), {QStringLiteral("--timeout"), QStringLiteral("8"), QStringLiteral("scan"), QStringLiteral("on")});
     }
@@ -197,6 +211,12 @@ private:
                 ? QStringLiteral("%1 completed for %2").arg(command, address)
                 : (output.trimmed().isEmpty() ? QStringLiteral("%1 failed for %2").arg(command, address) : output.trimmed());
             refresh();
+            emit devicesChanged();
+            process->deleteLater();
+        });
+        connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
+            if (error != QProcess::FailedToStart) return;
+            m_operationMessage = QStringLiteral("bluetoothctl is not installed or could not be started.");
             emit devicesChanged();
             process->deleteLater();
         });
