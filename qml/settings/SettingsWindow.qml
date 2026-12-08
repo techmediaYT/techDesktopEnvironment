@@ -469,9 +469,29 @@ Window {
     Component { id: displaySharingNotice; ColumnLayout {
         spacing: 10
         Text { text: qsTr("Screen sharing and wireless display"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
-        Text { text: qsTr("Screen capture is provided by xdg-desktop-portal and the compositor. Applications such as OBS or a remote-desktop server can request access through the portal."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-        Text { text: qsTr("tSettings does not start an untrusted capture stream itself. Install and configure a portal-compatible sharing application for your compositor."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-        Button { text: qsTr("Open screen-sharing settings"); onClicked: Qt.openUrlExternally("settings://sharing") }
+        Text { text: qsTr("Installed screen-sharing and wireless-display applications"); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Repeater {
+            model: ScreenSharing.tools
+            delegate: Rectangle {
+                required property var modelData
+                Layout.fillWidth: true
+                implicitHeight: 76
+                radius: Theme.cornerRadius
+                color: Qt.rgba(1,1,1,0.06)
+                RowLayout {
+                    anchors.fill: parent; anchors.margins: 10
+                    ColumnLayout {
+                        Layout.fillWidth: true; spacing: 3
+                        Text { text: modelData.name; color: Theme.textColor; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        Text { text: modelData.description; color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    }
+                    Button { text: qsTr("Open"); onClicked: ScreenSharing.launch(modelData.binary) }
+                }
+            }
+        }
+        Text { text: ScreenSharing.message; color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Button { text: qsTr("Rescan installed applications"); onClicked: ScreenSharing.refresh() }
+        Text { text: qsTr("Actual screen capture permissions are still handled by xdg-desktop-portal and your compositor. tSettings only launches installed, user-selected sharing applications."); color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: accountsControls; ColumnLayout {
         spacing: 12
