@@ -37,7 +37,7 @@ Item {
         anchors.fill: parent
         radius: Theme.cornerRadius
         color: {
-            const onTint = tile.isDarkBackground ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0, 0, 0, 0.16)
+            const onTint = Qt.rgba(Theme.accentColor.r, Theme.accentColor.g, Theme.accentColor.b, tile.isDarkBackground ? 0.30 : 0.20)
             const hoverTint = tile.isDarkBackground ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.08)
             const idleTint = tile.isDarkBackground ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.04)
             if (tile.active) return onTint
