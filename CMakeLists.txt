@@ -483,4 +483,9 @@ install(FILES assets/icons/tsettings.svg
         DESTINATION share/icons/hicolor/scalable/apps)
 install(FILES packaging/tsettings.desktop
         DESTINATION share/applications)
+# Bundled wallpapers (same images as the web preview). tOS ships these too.
+install(FILES assets/wallpapers/moonlight.jpg
+              assets/wallpapers/dusk.jpg
+              assets/wallpapers/aurora.jpg
+        DESTINATION share/backgrounds/tde-moonlight)
 install(TARGETS tde-topbar tde-dock tde-wallpaper tde-daemon tsettings about-tde RUNTIME DESTINATION bin)
