@@ -296,7 +296,9 @@ Window {
         Text { text: qsTr("Resolution and refresh-rate changes use wlr-randr and are available on compatible wlroots Wayland compositors. Scaling, rotation, multi-monitor layout and night-light controls are not yet exposed."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Text { text: DisplaySettings.message; visible: text.length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
-    Component { id: soundControls; ColumnLayout { spacing: 12
+    Component { id: soundControls; ColumnLayout {
+        spacing: 12
+        Component.onCompleted: Volume.refreshDevices()
         Text { text: Volume.available ? qsTr("Output volume · %1%").arg(Volume.volumePercent) : qsTr("PipeWire / wpctl unavailable"); color: Theme.textColor; font.pixelSize: 15 }
         Slider { Layout.fillWidth: true; from: 0; to: 100; stepSize: 1; enabled: Volume.available; value: Volume.volumePercent; onMoved: Volume.volumePercent = Math.round(value) }
         RowLayout { Layout.fillWidth: true
@@ -308,7 +310,26 @@ Window {
             Button { Layout.fillWidth: true; text: qsTr("− 5%"); enabled: Volume.available; onClicked: Volume.decreaseVolume() }
             Button { Layout.fillWidth: true; text: qsTr("+ 5%"); enabled: Volume.available; onClicked: Volume.increaseVolume() }
         }
-        Text { text: qsTr("Volume and mute use WirePlumber wpctl. Device selection and microphone controls are not yet exposed."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("Output device"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+        ComboBox {
+            Layout.fillWidth: true
+            model: Volume.outputDevices
+            textRole: "name"
+            currentIndex: { for (let i = 0; i < Volume.outputDevices.length; ++i) if (Volume.outputDevices[i].isDefault) return i; return 0 }
+            enabled: Volume.outputDevices.length > 0
+            onActivated: Volume.setDefaultOutput(Volume.outputDevices[index].id)
+        }
+        Text { text: qsTr("Input device"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+        ComboBox {
+            Layout.fillWidth: true
+            model: Volume.inputDevices
+            textRole: "name"
+            currentIndex: { for (let i = 0; i < Volume.inputDevices.length; ++i) if (Volume.inputDevices[i].isDefault) return i; return 0 }
+            enabled: Volume.inputDevices.length > 0
+            onActivated: Volume.setDefaultInput(Volume.inputDevices[index].id)
+        }
+        Button { text: qsTr("Refresh devices"); enabled: Volume.available; onClicked: Volume.refreshDevices() }
+        Text { text: qsTr("Volume, mute and default PipeWire devices are controlled through WirePlumber wpctl. Microphone gain and per-application audio controls are not yet exposed."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: powerControls; ColumnLayout { spacing: 12
         Text { visible: BatteryMonitor.present; text: BatteryMonitor.charging ? qsTr("Battery · %1% · Charging").arg(BatteryMonitor.percentage) : qsTr("Battery · %1%").arg(BatteryMonitor.percentage); color: Theme.textColor; font.pixelSize: 15 }
