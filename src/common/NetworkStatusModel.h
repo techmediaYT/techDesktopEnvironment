@@ -8,6 +8,9 @@
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDebug>
+#include <QProcess>
+#include <QVariantList>
+#include <QVariantMap>
 
 // Real Wi-Fi/Ethernet state and control via org.freedesktop.NetworkManager
 // on the system bus. This is what every major Linux desktop (GNOME,
@@ -30,6 +33,9 @@ class NetworkStatusModel : public QObject
     Q_PROPERTY(bool wifiConnected READ wifiConnected NOTIFY changed)
     Q_PROPERTY(QString wifiSsid READ wifiSsid NOTIFY changed)
     Q_PROPERTY(bool ethernetConnected READ ethernetConnected NOTIFY changed)
+    Q_PROPERTY(QVariantList wifiNetworks READ wifiNetworks NOTIFY networksChanged)
+    Q_PROPERTY(bool scanning READ scanning NOTIFY networksChanged)
+    Q_PROPERTY(QString operationMessage READ operationMessage NOTIFY networksChanged)
 
 public:
     explicit NetworkStatusModel(QObject *parent = nullptr) : QObject(parent)
@@ -72,6 +78,68 @@ public:
     bool wifiConnected() const { return m_wifiConnected; }
     QString wifiSsid() const { return m_wifiSsid; }
     bool ethernetConnected() const { return m_ethernetConnected; }
+    QVariantList wifiNetworks() const { return m_wifiNetworks; }
+    bool scanning() const { return m_scanning; }
+    QString operationMessage() const { return m_operationMessage; }
+
+    Q_INVOKABLE void scanWifi()
+    {
+        if (m_scanning || !m_available || !m_wifiHardwareEnabled) return;
+        m_scanning = true;
+        m_operationMessage.clear();
+        emit networksChanged();
+        auto *process = new QProcess(this);
+        connect(process, &QProcess::finished, this, [this, process](int code, QProcess::ExitStatus status) {
+            QVariantList found;
+            if (status == QProcess::NormalExit && code == 0) {
+                const QString output = QString::fromUtf8(process->readAllStandardOutput());
+                const QStringList lines = output.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+                for (const QString &line : lines) {
+                    const QStringList fields = line.split(QLatin1Char(':'));
+                    if (fields.isEmpty() || fields.first().trimmed().isEmpty()) continue;
+                    QVariantMap item;
+                    item.insert(QStringLiteral("ssid"), fields.value(0).trimmed());
+                    item.insert(QStringLiteral("signal"), fields.value(1).trimmed().toInt());
+                    item.insert(QStringLiteral("security"), fields.value(2).trimmed());
+                    bool duplicate = false;
+                    for (const QVariant &existing : found) {
+                        if (existing.toMap().value(QStringLiteral("ssid")).toString() == item.value(QStringLiteral("ssid")).toString()) { duplicate = true; break; }
+                    }
+                    if (!duplicate) found.append(item);
+                }
+                m_wifiNetworks = found;
+                m_operationMessage = found.isEmpty() ? QStringLiteral("No Wi-Fi networks found") : QStringLiteral("%1 networks found").arg(found.size());
+            } else {
+                m_operationMessage = QStringLiteral("Wi-Fi scan failed. Check nmcli and NetworkManager.");
+            }
+            m_scanning = false;
+            emit networksChanged();
+            process->deleteLater();
+        });
+        process->start(QStringLiteral("nmcli"), {QStringLiteral("--terse"), QStringLiteral("--escape"), QStringLiteral("no"), QStringLiteral("--fields"), QStringLiteral("SSID,SIGNAL,SECURITY"), QStringLiteral("device"), QStringLiteral("wifi"), QStringLiteral("list"), QStringLiteral("--rescan"), QStringLiteral("yes")});
+    }
+
+    Q_INVOKABLE void connectWifi(const QString &ssid, const QString &password)
+    {
+        if (ssid.trimmed().isEmpty() || m_connecting) return;
+        m_connecting = true;
+        m_operationMessage = QStringLiteral("Connecting to %1…").arg(ssid);
+        emit networksChanged();
+        auto *process = new QProcess(this);
+        QStringList args{QStringLiteral("device"), QStringLiteral("wifi"), QStringLiteral("connect"), ssid};
+        if (!password.isEmpty()) args << QStringLiteral("password") << password;
+        connect(process, &QProcess::finished, this, [this, process, ssid](int code, QProcess::ExitStatus status) {
+            const QString output = QString::fromUtf8(process->readAllStandardError()) + QString::fromUtf8(process->readAllStandardOutput());
+            m_connecting = false;
+            m_operationMessage = (status == QProcess::NormalExit && code == 0)
+                ? QStringLiteral("Connected to %1").arg(ssid)
+                : (output.trimmed().isEmpty() ? QStringLiteral("Could not connect to %1").arg(ssid) : output.trimmed());
+            refresh();
+            emit networksChanged();
+            process->deleteLater();
+        });
+        process->start(QStringLiteral("nmcli"), args);
+    }
 
     // Setter path for the Q_PROPERTY WRITE above (bindable from QML as
     // NetworkStatus.wifiHardwareEnabled = false). Also exposed as its
@@ -99,6 +167,7 @@ public slots:
 
 signals:
     void changed();
+    void networksChanged();
 
 private slots:
     void handlePropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated)
@@ -192,4 +261,8 @@ private:
     bool m_wifiConnected = false;
     bool m_ethernetConnected = false;
     QString m_wifiSsid;
+    QVariantList m_wifiNetworks;
+    QString m_operationMessage;
+    bool m_scanning = false;
+    bool m_connecting = false;
 };
