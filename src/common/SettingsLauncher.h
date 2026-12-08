@@ -3,14 +3,14 @@
 #include <QObject>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
 #include <QString>
 
-// Backs the "All settings.." row in ControlPanel.qml. tSettings itself
-// (the actual settings app, with real Wi-Fi/Bluetooth/display/sound
-// panels) isn't built yet -- this launcher is written against where it
-// will live once it exists, and degrades to an honest "coming soon"
-// signal in the meantime rather than silently doing nothing on click
-// (which is what a bare console.log leaves the user with).
+// Backs the "All settings.." row and the Wi-Fi/Bluetooth options links
+// in ControlPanel.qml. tSettings is installed beside the top bar in the
+// native build, so look beside this executable as well as on PATH.
 //
 // Registered as a QML singleton (see topbar/main.cpp).
 class SettingsLauncher : public QObject
@@ -21,14 +21,16 @@ public:
     explicit SettingsLauncher(QObject *parent = nullptr) : QObject(parent) {}
 
 public slots:
-    // Looks for a "tsettings" binary on PATH (this is what `tsettings`
-    // in scripts/ or a future package would install) and launches it
-    // detached if found. If it isn't installed yet -- the expected case
-    // right now -- emits notImplementedYet() instead so the UI can show
-    // a "tSettings -- coming soon" toast/state rather than a dead click.
+    // Finds tsettings on PATH or next to tde-topbar (the CMake install
+    // rule puts both executables in bin), then launches it detached.
+    // Missing binaries still produce an explicit UI notification.
     Q_INVOKABLE void openSettings(const QString &page = QString())
     {
-        const QString settingsBinary = QStandardPaths::findExecutable(QStringLiteral("tsettings"));
+        QString settingsBinary = QStandardPaths::findExecutable(QStringLiteral("tsettings"));
+        if (settingsBinary.isEmpty()) {
+            const QString sibling = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("tsettings"));
+            if (QFileInfo::exists(sibling) && QFileInfo(sibling).isExecutable()) settingsBinary = sibling;
+        }
 
         if (settingsBinary.isEmpty()) {
             emit notImplementedYet();
