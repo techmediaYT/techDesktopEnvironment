@@ -63,9 +63,13 @@ public:
                 current.insert(QStringLiteral("name"), name);
                 current.insert(QStringLiteral("enabled"), false);
                 current.insert(QStringLiteral("currentMode"), QString());
+            current.insert(QStringLiteral("scale"), QStringLiteral("1"));
+            current.insert(QStringLiteral("transform"), QStringLiteral("normal"));
                 continue;
             }
             if (line.contains(QStringLiteral("Enabled: yes"))) current.insert(QStringLiteral("enabled"), true);
+            if (line.trimmed().startsWith(QStringLiteral("Scale:"))) current.insert(QStringLiteral("scale"), line.section(QLatin1Char(':'), 1).trimmed());
+            if (line.trimmed().startsWith(QStringLiteral("Transform:"))) current.insert(QStringLiteral("transform"), line.section(QLatin1Char(':'), 1).trimmed());
             const auto match = modeRe.match(line);
             if (match.hasMatch()) {
                 const QString mode = QStringLiteral("%1@%2Hz").arg(match.captured(1), QString::number(match.captured(2).toDouble(), 'f', 2));
@@ -80,6 +84,38 @@ public:
         m_message = m_available ? QStringLiteral("%1 display output(s) detected").arg(result.size())
                                 : QStringLiteral("No display outputs detected.");
         emit changed();
+    }
+
+    Q_INVOKABLE void setScale(const QString &output, const QString &scale)
+    {
+        if (!m_available || output.isEmpty()) return;
+        bool ok = false;
+        const double value = scale.toDouble(&ok);
+        if (!ok || value < 0.5 || value > 3.0) return;
+        QProcess process;
+        process.start(QStringLiteral("wlr-randr"), {QStringLiteral("--output"), output, QStringLiteral("--scale"), QString::number(value, 'f', 2)});
+        if (!process.waitForFinished(2500) || process.exitCode() != 0) {
+            m_message = QStringLiteral("Could not change display scale");
+            emit changed();
+            return;
+        }
+        m_message = QStringLiteral("Display scale updated");
+        refresh();
+    }
+
+    Q_INVOKABLE void setTransform(const QString &output, const QString &transform)
+    {
+        const QStringList allowed{QStringLiteral("normal"), QStringLiteral("90"), QStringLiteral("180"), QStringLiteral("270"), QStringLiteral("flipped"), QStringLiteral("flipped-90"), QStringLiteral("flipped-180"), QStringLiteral("flipped-270")};
+        if (!m_available || output.isEmpty() || !allowed.contains(transform)) return;
+        QProcess process;
+        process.start(QStringLiteral("wlr-randr"), {QStringLiteral("--output"), output, QStringLiteral("--transform"), transform});
+        if (!process.waitForFinished(2500) || process.exitCode() != 0) {
+            m_message = QStringLiteral("Could not change display orientation");
+            emit changed();
+            return;
+        }
+        m_message = QStringLiteral("Display orientation updated");
+        refresh();
     }
 
     Q_INVOKABLE void setMode(const QString &output, const QString &mode)
