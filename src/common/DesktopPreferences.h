@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QSettings>
+#include <QTimer>
 
 // Shared, persistent desktop preferences consumed by the native dock,
 // top bar and tSettings. The settings app writes these values; the
@@ -24,6 +25,9 @@ public:
         if (m_clockFormat != QStringLiteral("12h") && m_clockFormat != QStringLiteral("24h"))
             m_clockFormat = QStringLiteral("12h");
         m_dockIconSize = qBound(36, m_dockIconSize, 64);
+        m_reloadTimer.setInterval(1000);
+        connect(&m_reloadTimer, &QTimer::timeout, this, &DesktopPreferences::reload);
+        m_reloadTimer.start();
     }
 
     int dockIconSize() const { return m_dockIconSize; }
@@ -51,6 +55,19 @@ signals:
     void changed();
 
 private:
+    void reload()
+    {
+        QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
+        const int size = qBound(36, settings.value(QStringLiteral("desktop/dockIconSize"), 56).toInt(), 64);
+        const QString format = settings.value(QStringLiteral("desktop/clockFormat"), QStringLiteral("12h")).toString();
+        bool any = false;
+        if (size != m_dockIconSize) { m_dockIconSize = size; any = true; }
+        if ((format == QStringLiteral("12h") || format == QStringLiteral("24h")) && format != m_clockFormat) { m_clockFormat = format; any = true; }
+        if (any) emit changed();
+    }
+
+
     int m_dockIconSize = 56;
     QString m_clockFormat = QStringLiteral("12h");
+    QTimer m_reloadTimer;
 };
