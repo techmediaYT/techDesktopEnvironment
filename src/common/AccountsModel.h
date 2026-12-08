@@ -7,6 +7,7 @@
 #include <QDBusObjectPath>
 #include <QVariantList>
 #include <QVariantMap>
+#include <QRegularExpression>
 #include <QDebug>
 
 // User account listing and management through AccountsService. Creation,
