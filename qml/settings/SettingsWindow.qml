@@ -43,7 +43,7 @@ Window {
     // group: section header shown above the first page of that group.
     readonly property var pages: [
         { id: "network", icon: "network", name: qsTr("Network & Wi-Fi"), group: qsTr("Connectivity"),
-          desc: qsTr("Wi-Fi, Ethernet and VPN"),
+          desc: qsTr("Wi-Fi networks and Ethernet status"),
           rows: [ { name: qsTr("Wi-Fi"), icon: "wifi" }, { name: qsTr("Ethernet"), icon: "ethernet" },
                   { name: qsTr("VPN"), icon: "vpn" }, { name: qsTr("Hotspot"), icon: "hotspot" } ] },
         { id: "bluetooth", icon: "bluetooth", name: qsTr("Bluetooth"), group: "",
@@ -51,7 +51,7 @@ Window {
           rows: [ { name: qsTr("Bluetooth"), icon: "bluetooth" }, { name: qsTr("Paired devices"), icon: "devices" },
                   { name: qsTr("Nearby devices"), icon: "nearby" } ] },
         { id: "display", icon: "display", name: qsTr("Display"), group: qsTr("System"),
-          desc: qsTr("Resolution, scale and night light"),
+          desc: qsTr("Resolution, scaling, refresh rate and brightness"),
           rows: [ { name: qsTr("Resolution"), icon: "resolution" }, { name: qsTr("Scale"), icon: "scale" },
                   { name: qsTr("Refresh rate"), icon: "refresh" }, { name: qsTr("Night light"), icon: "moon" } ] },
         { id: "display-sharing", icon: "cast", name: qsTr("Screen sharing"), group: "",
@@ -62,7 +62,7 @@ Window {
           rows: [ { name: qsTr("Output device"), icon: "speaker" }, { name: qsTr("Input device"), icon: "mic" },
                   { name: qsTr("System volume"), icon: "volume" }, { name: qsTr("Alert sounds"), icon: "bell" } ] },
         { id: "power", icon: "power", name: qsTr("Power & Battery"), group: "",
-          desc: qsTr("Sleep, lid and battery"),
+          desc: qsTr("Battery status and session power actions"),
           rows: [ { name: qsTr("Power mode"), icon: "gauge" }, { name: qsTr("Screen off"), icon: "clock" },
                   { name: qsTr("Suspend"), icon: "sleep" }, { name: qsTr("Battery percentage"), icon: "percent" } ] },
         { id: "appearance", icon: "appearance", name: qsTr("Appearance"), group: qsTr("Personalization"),
