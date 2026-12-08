@@ -102,7 +102,7 @@ Window {
                 }
                 Text {
                     text: qsTr("Wallpaper")
-                    color: "white"
+                    color: Theme.textColor
                     font.family: "Inter"
                     font.pixelSize: 14
                     font.weight: Font.DemiBold
@@ -196,7 +196,7 @@ Window {
         Text { text: qsTr("Accent colour"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 8 }
         RowLayout { spacing: 13
             Repeater { model: [{id:"magenta",c:"#d85bd5"},{id:"violet",c:"#9270ff"},{id:"blue",c:"#579cff"},{id:"teal",c:"#42cdb7"},{id:"rose",c:"#f078a8"}]
-                delegate: Rectangle { required property var modelData; width: 36; height: 36; radius: 18; color: modelData.c; border.width: Theme.accentName === modelData.id ? 3 : 0; border.color: "white"
+                delegate: Rectangle { required property var modelData; width: 36; height: 36; radius: 18; color: modelData.c; border.width: Theme.accentName === modelData.id ? 3 : 0; border.color: Theme.textColor
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Theme.setAccent(modelData.id) }
                 }
             }
@@ -303,7 +303,7 @@ Window {
                             anchors.leftMargin: 12
                             anchors.rightMargin: 12
                             verticalAlignment: Text.AlignVCenter
-                            color: "white"
+                            color: Theme.textColor
                             font.family: "Inter"
                             font.pixelSize: 13
                             selectByMouse: true
@@ -391,7 +391,7 @@ Window {
                                     anchors.leftMargin: 10
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: navItem.modelData.name
-                                    color: "white"
+                                    color: Theme.textColor
                                     font.family: "Inter"
                                     font.pixelSize: 13
                                 }
@@ -437,7 +437,7 @@ Window {
                         }
                         Text {
                             text: content.page.name
-                            color: "white"
+                            color: Theme.textColor
                             font.family: "Inter"
                             font.pixelSize: 26
                             font.weight: Font.DemiBold
@@ -488,7 +488,7 @@ Window {
                                 anchors.leftMargin: 14
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: row.modelData.name
-                                color: "white"
+                                color: Theme.textColor
                                 font.family: "Inter"
                                 font.pixelSize: 14
                             }
