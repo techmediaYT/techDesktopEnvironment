@@ -207,7 +207,8 @@ private:
         auto *process = new QProcess(this);
         connect(process, &QProcess::finished, this, [this, process, command, address](int code, QProcess::ExitStatus status) {
             const QString output = QString::fromUtf8(process->readAllStandardOutput()) + QString::fromUtf8(process->readAllStandardError());
-            m_operationMessage = (status == QProcess::NormalExit && code == 0)
+            const bool failed = status != QProcess::NormalExit || code != 0 || output.contains(QStringLiteral("Failed"), Qt::CaseInsensitive);
+            m_operationMessage = !failed
                 ? QStringLiteral("%1 completed for %2").arg(command, address)
                 : (output.trimmed().isEmpty() ? QStringLiteral("%1 failed for %2").arg(command, address) : output.trimmed());
             refresh();
