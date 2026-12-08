@@ -55,7 +55,7 @@ Window {
           rows: [ { name: qsTr("Resolution"), icon: "resolution" }, { name: qsTr("Scale"), icon: "scale" },
                   { name: qsTr("Refresh rate"), icon: "refresh" }, { name: qsTr("Night light"), icon: "moon" } ] },
         { id: "display-sharing", icon: "cast", name: qsTr("Screen sharing"), group: "",
-          desc: qsTr("Mirror or cast your screen"),
+          desc: qsTr("Screen sharing integration not available yet"),
           rows: [ { name: qsTr("Mirror display"), icon: "mirror" }, { name: qsTr("Cast to device"), icon: "cast" } ] },
         { id: "sound", icon: "sound", name: qsTr("Sound"), group: "",
           desc: qsTr("Output, input and volume"),
@@ -70,11 +70,11 @@ Window {
           rows: [ { name: qsTr("Theme"), icon: "theme" }, { name: qsTr("Accent colour"), icon: "accent" },
                   { name: qsTr("Wallpaper"), icon: "wallpaper" }, { name: qsTr("Blur effects"), icon: "blur" } ] },
         { id: "dock", icon: "dock", name: qsTr("Dock & Top bar"), group: "",
-          desc: qsTr("Layout and behaviour"),
+          desc: qsTr("Dock size and top bar preferences"),
           rows: [ { name: qsTr("Dock position"), icon: "dockpos" }, { name: qsTr("Icon size"), icon: "iconsize" },
                   { name: qsTr("Auto-hide"), icon: "autohide" }, { name: qsTr("Clock format"), icon: "clock" } ] },
         { id: "switch-user", icon: "user", name: qsTr("Users"), group: qsTr("Accounts"),
-          desc: qsTr("Accounts and login"),
+          desc: qsTr("User management integration not available yet"),
           rows: [ { name: qsTr("Your account"), icon: "user" }, { name: qsTr("Add user"), icon: "useradd" },
                   { name: qsTr("Automatic login"), icon: "lock" } ] },
         { id: "about", icon: "about", name: qsTr("About"), group: "tDE",
@@ -387,6 +387,27 @@ Window {
         Text { text: qsTr("Power actions follow systemd-logind authorization. Battery state is read from Linux sysfs."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
 
+    Component { id: integrationNotice; ColumnLayout {
+        spacing: 10
+        Text {
+            text: content.page.id === "display-sharing"
+                ? qsTr("Screen sharing and casting are not connected to the desktop portal yet.")
+                : qsTr("User creation and login policy require a privileged account-management service that tDE does not provide yet.")
+            color: Theme.textColor
+            font.pixelSize: 15
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
+        }
+        Text {
+            text: content.page.id === "display-sharing"
+                ? qsTr("This page is informational for now. It will need xdg-desktop-portal and compositor-specific screen-capture support before it can safely start or manage a sharing session.")
+                : qsTr("This page is informational for now. tSettings will not create users or change login policy until a proper privileged system service is available.")
+            color: Theme.mutedTextColor
+            font.pixelSize: 12
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
+        }
+    } }
     Component { id: dockControls; ColumnLayout { spacing: 14
         Text { text: qsTr("Dock icon size"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
         RowLayout { Layout.fillWidth: true
@@ -694,12 +715,13 @@ Window {
                     Loader { Layout.fillWidth: true; active: content.page.id === "sound"; visible: active; sourceComponent: soundControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "power"; visible: active; sourceComponent: powerControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "dock"; visible: active; sourceComponent: dockControls }
+                    Loader { Layout.fillWidth: true; active: content.page.id === "display-sharing" || content.page.id === "switch-user"; visible: active; sourceComponent: integrationNotice }
                     Loader { Layout.fillWidth: true; active: content.page.id === "appearance"; visible: active; sourceComponent: appearanceControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "about"; visible: active; sourceComponent: aboutPanel }
 
                     Repeater {
                         // Functional panels above replace the placeholder rows.
-                        model: ["appearance", "about", "network", "bluetooth", "display", "sound", "power", "dock"].indexOf(content.page.id) >= 0 ? [] : content.page.rows
+                        model: ["appearance", "about", "network", "bluetooth", "display", "sound", "power", "dock", "display-sharing", "switch-user"].indexOf(content.page.id) >= 0 ? [] : content.page.rows
                         delegate: Rectangle {
                             id: row
                             required property var modelData
