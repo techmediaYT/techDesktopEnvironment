@@ -209,6 +209,30 @@ signals:
     void changed();
 
 private:
+    void applyIdleActions()
+    {
+        QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
+        const qint64 oldPid = settings.value(QStringLiteral("power/swayidlePid"), 0).toLongLong();
+        if (oldPid > 1) {
+            QFile cmdline(QStringLiteral("/proc/%1/cmdline").arg(oldPid));
+            if (cmdline.open(QIODevice::ReadOnly) && cmdline.readAll().contains("swayidle"))
+                QProcess::execute(QStringLiteral("kill"), {QStringLiteral("-TERM"), QString::number(oldPid)});
+        }
+        settings.remove(QStringLiteral("power/swayidlePid"));
+        if (m_idleLockSeconds <= 0 && m_screenOffSeconds <= 0) return;
+        QStringList args{QStringLiteral("-w")};
+        if (m_idleLockSeconds > 0)
+            args << QStringLiteral("timeout") << QString::number(m_idleLockSeconds) << QStringLiteral("loginctl lock-session");
+        if (m_screenOffSeconds > 0 && m_screenOffAvailable) {
+            args << QStringLiteral("timeout") << QString::number(m_screenOffSeconds) << QStringLiteral("wlopm --off '*'")
+                 << QStringLiteral("resume") << QStringLiteral("wlopm --on '*'");
+        }
+        args << QStringLiteral("before-sleep") << QStringLiteral("loginctl lock-session");
+        qint64 pid = 0;
+        if (QProcess::startDetached(QStringLiteral("swayidle"), args, QString(), &pid))
+            settings.setValue(QStringLiteral("power/swayidlePid"), pid);
+    }
+
     void refreshCapabilities()
     {
         bool changedAny = false;
