@@ -128,6 +128,37 @@ public:
         process->start(QStringLiteral("nmcli"), {QStringLiteral("--terse"), QStringLiteral("--escape"), QStringLiteral("no"), QStringLiteral("--fields"), QStringLiteral("SSID,SIGNAL,SECURITY"), QStringLiteral("device"), QStringLiteral("wifi"), QStringLiteral("list"), QStringLiteral("--rescan"), QStringLiteral("yes")});
     }
 
+    Q_INVOKABLE void disconnectWifi()
+    {
+        if (!m_available || !m_wifiConnected) return;
+        QProcess status;
+        status.start(QStringLiteral("nmcli"), {QStringLiteral("--terse"), QStringLiteral("--escape"), QStringLiteral("no"),
+                     QStringLiteral("--fields"), QStringLiteral("DEVICE,TYPE,STATE"), QStringLiteral("device"), QStringLiteral("status")});
+        if (!status.waitForFinished(1800) || status.exitCode() != 0) {
+            m_operationMessage = QStringLiteral("Could not read NetworkManager device status.");
+            emit networksChanged();
+            return;
+        }
+        QString wifiDevice;
+        const QString output = QString::fromUtf8(status.readAllStandardOutput());
+        for (const QString &line : output.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+            const QStringList fields = line.split(QLatin1Char(':'));
+            if (fields.size() >= 3 && fields.at(1) == QStringLiteral("wifi") && fields.at(2) == QStringLiteral("connected")) {
+                wifiDevice = fields.first();
+                break;
+            }
+        }
+        if (wifiDevice.isEmpty()) {
+            m_operationMessage = QStringLiteral("No connected Wi-Fi device was found.");
+        } else if (QProcess::execute(QStringLiteral("nmcli"), {QStringLiteral("device"), QStringLiteral("disconnect"), wifiDevice}) == 0) {
+            m_operationMessage = QStringLiteral("Wi-Fi disconnected");
+            refresh();
+        } else {
+            m_operationMessage = QStringLiteral("Could not disconnect Wi-Fi.");
+        }
+        emit networksChanged();
+    }
+
     Q_INVOKABLE void connectWifi(const QString &ssid, const QString &password)
     {
         if (ssid.trimmed().isEmpty() || m_connecting) return;
