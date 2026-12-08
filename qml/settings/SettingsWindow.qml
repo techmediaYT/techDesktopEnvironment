@@ -193,6 +193,7 @@ Window {
                 Text { text: !NetworkStatus.available ? qsTr("NetworkManager unavailable") : !NetworkStatus.wifiHardwareEnabled ? qsTr("Off") : NetworkStatus.wifiConnected ? NetworkStatus.wifiSsid : qsTr("Not connected"); color: Theme.mutedTextColor; font.pixelSize: 12 }
             }
             Button { text: NetworkStatus.scanning ? qsTr("Scanning…") : qsTr("Scan networks"); enabled: NetworkStatus.available && NetworkStatus.wifiHardwareEnabled && !NetworkStatus.scanning; onClicked: NetworkStatus.scanWifi() }
+            Button { text: qsTr("Disconnect"); visible: NetworkStatus.wifiConnected; enabled: NetworkStatus.available; onClicked: NetworkStatus.disconnectWifi() }
             Switch { checked: NetworkStatus.wifiHardwareEnabled; enabled: NetworkStatus.available; onToggled: NetworkStatus.wifiHardwareEnabled = checked }
         }
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
