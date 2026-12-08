@@ -59,7 +59,7 @@ tDE depends on the following libraries:
 ```bash
 sudo apt install cmake g++ pkg-config wayland-protocols plasma-wayland-protocols \
   qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
-  qt6-wayland-dev qt6-wayland-dev-tools liblayershellqtinterface-dev
+  qt6-wayland-dev qml6-module-qtquick-effects liblayershellqtinterface-dev
 ```
 
 ### Optional runtime services and utilities
