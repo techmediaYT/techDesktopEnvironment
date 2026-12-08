@@ -7,9 +7,8 @@
 // Shared, persistent desktop preferences consumed by the native dock,
 // top bar and tSettings. The settings app writes these values; the
 // running desktop components observe them through their own QSettings
-// instances and reload on the next valueChanged notification only when
-// the same process changes a value. Cross-process changes are picked up
-// when the desktop components are restarted.
+// instances and reload from QSettings periodically, so a change made by tSettings is
+// reflected in already-running desktop components.
 class DesktopPreferences : public QObject
 {
     Q_OBJECT
