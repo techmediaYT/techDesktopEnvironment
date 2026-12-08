@@ -337,13 +337,14 @@ Window {
                         Text { text: modelData.name; color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
                         Item { Layout.fillWidth: true }
                         Text { text: modelData.enabled ? qsTr("Enabled") : qsTr("Disabled"); color: Theme.mutedTextColor; font.pixelSize: 11 }
+                        Switch { checked: modelData.enabled; onToggled: DisplaySettings.setOutputEnabled(modelData.id, checked) }
                     }
                     Text { text: qsTr("Resolution and refresh rate"); color: Theme.mutedTextColor; font.pixelSize: 12 }
                     ComboBox {
                         Layout.fillWidth: true
                         model: modelData.modes
                         currentIndex: Math.max(0, modelData.modes.indexOf(modelData.currentMode))
-                        onActivated: DisplaySettings.setMode(modelData.name, currentText)
+                        onActivated: DisplaySettings.setMode(modelData.id, currentText)
                         enabled: DisplaySettings.available && modelData.modes.length > 0
                     }
                     RowLayout { Layout.fillWidth: true
@@ -352,20 +353,20 @@ Window {
                             Layout.fillWidth: true
                             model: ["1", "1.25", "1.5", "1.75", "2"]
                             currentIndex: Math.max(0, model.indexOf(String(Number(modelData.scale))))
-                            onActivated: DisplaySettings.setScale(modelData.name, currentText)
+                            onActivated: DisplaySettings.setScale(modelData.id, currentText)
                         }
                         Text { text: qsTr("Orientation"); color: Theme.mutedTextColor; font.pixelSize: 12 }
                         ComboBox {
                             Layout.fillWidth: true
-                            model: ["normal", "90", "180", "270", "flipped"]
+                            model: DisplaySettings.backend === "kscreen" ? ["normal", "90", "180", "270"] : ["normal", "90", "180", "270", "flipped"]
                             currentIndex: Math.max(0, model.indexOf(modelData.transform))
-                            onActivated: DisplaySettings.setTransform(modelData.name, currentText)
+                            onActivated: DisplaySettings.setTransform(modelData.id, currentText)
                         }
                     }
                 }
             }
         }
-        Text { text: qsTr("Resolution, refresh rate, scale and orientation use wlr-randr on wlroots compositors. Night light uses gammastep when installed and supported by the compositor. Brightness requires brightnessctl and supported backlight hardware."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("Resolution, refresh rate, scaling, orientation and output enable/disable use wlr-randr on wlroots compositors or kscreen-doctor on KDE Plasma. Night light uses gammastep when installed and supported by the compositor. Brightness requires brightnessctl and supported backlight hardware."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Text { text: DisplaySettings.message; visible: text.length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: soundControls; ColumnLayout {
