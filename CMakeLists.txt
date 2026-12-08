@@ -338,6 +338,8 @@ qt_add_qml_module(tde-wallpaper
     VERSION 1.0
     QML_FILES
         qml/wallpaper/WallpaperSurface.qml
+    SOURCES
+        src/common/WallpaperClient.h
 )
 
 target_link_libraries(tde-wallpaper PRIVATE
@@ -345,8 +347,16 @@ target_link_libraries(tde-wallpaper PRIVATE
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
+    Qt6::DBus
     LayerShellQt::Interface
 )
+
+target_include_directories(tde-wallpaper PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/common
+)
+# Development builds find the bundled images in the source tree.
+target_compile_definitions(tde-wallpaper PRIVATE
+    TDE_WALLPAPER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/wallpapers")
 
 # -----------------------------------------------------------------------
 # tSettings (placeholder system settings app -- see
@@ -360,7 +370,7 @@ qt_add_executable(tsettings
 
 file(GLOB TSETTINGS_ICONS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/settings/*.png)
-set(TSETTINGS_QML_SOURCES src/common/Theme.h)
+set(TSETTINGS_QML_SOURCES src/common/Theme.h src/common/WallpaperClient.h)
 if(TDE_ENABLE_BLUR)
     list(APPEND TSETTINGS_QML_SOURCES src/common/PanelBlur.h)
 endif()
@@ -382,11 +392,15 @@ if(TDE_ENABLE_BLUR)
     target_compile_definitions(tsettings PRIVATE TDE_BLUR_ENABLED)
 endif()
 
+target_compile_definitions(tsettings PRIVATE
+    TDE_WALLPAPER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/wallpapers")
+
 target_link_libraries(tsettings PRIVATE
     Qt6::Core
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
+    Qt6::DBus
     ${TDE_BLUR_LIBS}
 )
 

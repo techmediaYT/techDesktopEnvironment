@@ -8,6 +8,7 @@
 #include <QFont>
 
 #include "Theme.h"
+#include "WallpaperClient.h"
 #ifdef TDE_BLUR_ENABLED
 #include "PanelBlur.h"
 #endif
@@ -41,6 +42,10 @@ int main(int argc, char *argv[])
     Theme theme;
     qmlRegisterSingletonInstance<Theme>(
         "TDEMoonlight.Settings", 1, 0, "Theme", &theme);
+
+    WallpaperClient wallpaper;
+    qmlRegisterSingletonInstance<WallpaperClient>(
+        "TDEMoonlight.Settings", 1, 0, "WallpaperClient", &wallpaper);
 
 #ifdef TDE_BLUR_ENABLED
     BackgroundEffectManager backgroundEffectManager;

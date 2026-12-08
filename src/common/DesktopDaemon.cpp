@@ -1,10 +1,12 @@
 #include "DesktopDaemon.h"
 
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QProcess>
+#include <QDebug>
 #include <QRegularExpression>
 #include <QtDBus/QDBusConnection>
 
@@ -51,6 +53,7 @@ QStringList importGnomeFavoriteApps()
 DesktopDaemon::DesktopDaemon(QObject *parent) : QObject(parent)
 {
     ensureConfigExists();
+    loadWallpaper();
 
     QDBusConnection connection = QDBusConnection::sessionBus();
     connection.registerObject(
@@ -125,6 +128,64 @@ void DesktopDaemon::savePinnedList(const QStringList &list)
         file.write(doc.toJson());
         file.close();
     }
+}
+
+bool DesktopDaemon::isValidWallpaper(const QString &id)
+{
+    static const QStringList builtin = {QStringLiteral("moonlight"), QStringLiteral("dusk"),
+                                        QStringLiteral("aurora")};
+    if (builtin.contains(id)) {
+        return true;
+    }
+    // Custom image: must be an absolute path to an existing image file.
+    // Anything else (relative paths, URLs, other file types) is refused
+    // rather than passed on to the wallpaper process.
+    static const QStringList exts = {QStringLiteral("jpg"), QStringLiteral("jpeg"),
+                                     QStringLiteral("png"), QStringLiteral("webp"),
+                                     QStringLiteral("svg")};
+    const QFileInfo info(id);
+    return QDir::isAbsolutePath(id) && info.isFile() && info.isReadable()
+           && exts.contains(info.suffix().toLower());
+}
+
+void DesktopDaemon::loadWallpaper()
+{
+    QFile file(m_wallpaperPath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return;
+    }
+    const QString id = QJsonDocument::fromJson(file.readAll())
+                           .object().value(QStringLiteral("wallpaper")).toString();
+    if (isValidWallpaper(id)) {
+        m_wallpaper = id;
+    }
+}
+
+QString DesktopDaemon::getWallpaper()
+{
+    return m_wallpaper;
+}
+
+QStringList DesktopDaemon::getWallpapers()
+{
+    return {QStringLiteral("moonlight"), QStringLiteral("dusk"), QStringLiteral("aurora")};
+}
+
+void DesktopDaemon::setWallpaper(const QString &id)
+{
+    if (!isValidWallpaper(id)) {
+        qWarning() << "tded: refusing invalid wallpaper id" << id;
+        return;
+    }
+    if (id == m_wallpaper) {
+        return;
+    }
+    m_wallpaper = id;
+    QFile file(m_wallpaperPath);
+    if (file.open(QIODevice::WriteOnly)) {
+        file.write(QJsonDocument(QJsonObject{{QStringLiteral("wallpaper"), id}}).toJson());
+    }
+    emit wallpaperChanged(id);
 }
 
 void DesktopDaemon::triggerUninstall(const QString &appId)

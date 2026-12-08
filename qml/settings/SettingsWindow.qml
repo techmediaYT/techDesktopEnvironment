@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import QtQuick.Layouts
 import QtQuick.Controls
+import QtQuick.Effects
 import TDEMoonlight.Settings
 
 // tSettings main window: sidebar (search + page list) and a content pane.
@@ -81,6 +82,104 @@ Window {
           rows: [ { name: qsTr("tDE version"), icon: "tag" }, { name: qsTr("Device name"), icon: "laptop" },
                   { name: qsTr("Check for updates"), icon: "update" } ] }
     ]
+
+    // Wallpaper picker shown at the top of Appearance. Talks to
+    // tde-daemon through WallpaperClient; tde-wallpaper reacts and
+    // crossfades to the new image.
+    Component {
+        id: wallpaperPicker
+        ColumnLayout {
+            spacing: 10
+
+            RowLayout {
+                spacing: 10
+                Image {
+                    Layout.preferredWidth: 22
+                    Layout.preferredHeight: 22
+                    source: root.iconBase + "wallpaper.png"
+                    sourceSize: Qt.size(44, 44)
+                    smooth: true
+                }
+                Text {
+                    text: qsTr("Wallpaper")
+                    color: "white"
+                    font.family: "Inter"
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+
+                Repeater {
+                    model: WallpaperClient.builtin
+
+                    delegate: Item {
+                        id: card
+                        required property string modelData
+                        readonly property bool selected: WallpaperClient.current === modelData
+
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 142
+
+                        Item {
+                            id: maskItem
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            height: 112
+                            visible: false
+                            layer.enabled: true
+                            Rectangle { anchors.fill: parent; radius: Theme.cornerRadius }
+                        }
+                        Image {
+                            id: thumb
+                            anchors.fill: maskItem
+                            source: WallpaperClient.sourceFor(card.modelData)
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            sourceSize: Qt.size(480, 270)
+                            smooth: true
+                            visible: false
+                        }
+                        MultiEffect {
+                            anchors.fill: maskItem
+                            source: thumb
+                            maskEnabled: true
+                            maskSource: maskItem
+                            opacity: thumbMouse.containsMouse || card.selected ? 1 : 0.8
+                        }
+                        Rectangle {
+                            anchors.fill: maskItem
+                            radius: Theme.cornerRadius
+                            color: "transparent"
+                            border.width: card.selected ? 2 : 0
+                            border.color: "#E070D0"
+                        }
+                        Text {
+                            anchors.top: maskItem.bottom
+                            anchors.topMargin: 8
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: WallpaperClient.displayName(card.modelData)
+                            color: card.selected ? "white" : Qt.rgba(1, 1, 1, 0.65)
+                            font.family: "Inter"
+                            font.pixelSize: 12
+                            font.weight: card.selected ? Font.DemiBold : Font.Normal
+                        }
+                        MouseArea {
+                            id: thumbMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: WallpaperClient.set(card.modelData)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     function openPage(id) {
         for (let p of pages) {
@@ -300,8 +399,19 @@ Window {
                         Layout.bottomMargin: 14
                     }
 
+                    Loader {
+                        Layout.fillWidth: true
+                        Layout.bottomMargin: 12
+                        active: content.page.id === "appearance"
+                        visible: active
+                        sourceComponent: wallpaperPicker
+                    }
+
                     Repeater {
-                        model: content.page.rows
+                        // The picker above replaces the plain Wallpaper row.
+                        model: content.page.id === "appearance"
+                               ? content.page.rows.filter(r => r.icon !== "wallpaper")
+                               : content.page.rows
                         delegate: Rectangle {
                             id: row
                             required property var modelData

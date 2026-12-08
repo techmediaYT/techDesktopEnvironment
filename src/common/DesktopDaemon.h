@@ -40,13 +40,25 @@ public slots:
 
     void triggerSystemPowerAction(int actionCode);
 
+    // Wallpaper: "moonlight" | "dusk" | "aurora" | absolute path to an
+    // image file. Persisted to ~/.config/tde/wallpaper.json. tde-wallpaper
+    // draws it, tsettings changes it (both via WallpaperClient.h).
+    QString getWallpaper();
+    QStringList getWallpapers();
+    void setWallpaper(const QString &id);
+
 signals:
     void dockConfigurationChanged();
     void systemNotificationBroadcast(const QString &title, const QString &message);
     void uninstallNotSupported(const QString &appId);
+    void wallpaperChanged(const QString &id);
 
 private:
     const QString m_configPath = QDir::homePath() + QStringLiteral("/.config/tde/dock.json");
+    const QString m_wallpaperPath = QDir::homePath() + QStringLiteral("/.config/tde/wallpaper.json");
+    QString m_wallpaper = QStringLiteral("moonlight");
+    void loadWallpaper();
+    static bool isValidWallpaper(const QString &id);
     void ensureConfigExists();
     void savePinnedList(const QStringList &list);
 };

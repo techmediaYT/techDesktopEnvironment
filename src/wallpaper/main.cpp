@@ -3,13 +3,23 @@
 #include <QQuickWindow>
 #include <QScreen>
 
+#include <QQmlEngine>
+
 #include <LayerShellQt/Window>
+
+#include "WallpaperClient.h"
 
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("tde-moonlight-wallpaper"));
     app.setOrganizationName(QStringLiteral("tDE"));
+
+    // Wallpaper choice comes from tde-daemon over D-Bus (changed in
+    // tSettings -> Appearance); see WallpaperClient.h.
+    WallpaperClient wallpaper;
+    qmlRegisterSingletonInstance<WallpaperClient>(
+        "TDEMoonlight.Wallpaper", 1, 0, "WallpaperClient", &wallpaper);
 
     QQmlApplicationEngine engine;
 

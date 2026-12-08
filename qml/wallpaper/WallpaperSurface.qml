@@ -1,12 +1,100 @@
 import QtQuick
 
-// Background-layer surface, covers the whole screen. Currently just a
-// flat fill -- real wallpaper support (loading a user-chosen image,
-// scaling modes, per-monitor wallpapers) is a separate follow-up
-// feature, not implemented here yet. This exists mainly so
-// isDarkBackground-driven acrylic tinting elsewhere in the DE has an
-// actual background layer to sit on top of.
+// Background-layer surface covering the whole screen. Shows the wallpaper
+// chosen in tSettings (Appearance): tde-daemon holds the choice and
+// WallpaperClient relays it here over D-Bus. Changing it crossfades from
+// the old image to the new one; the old image is only dropped once the
+// new one is fully opaque, so the screen never dips to the fill colour.
+//
+// The dark fill shows while the first image is still loading, and stays
+// if no wallpaper file can be found. isDarkBackground-driven acrylic
+// tinting elsewhere in the DE samples the real screen, so it follows the
+// wallpaper automatically.
 Rectangle {
+    id: root
     anchors.fill: parent
-    color: "#101010"
+    color: "#060607"
+
+    property Item front: imgA   // fully visible image
+    property Item back: imgB    // image fading in
+    property url pending
+
+    function show(url) {
+        if (url.toString() === "")
+            return
+        if (front.source.toString() === "") {        // first image: no fade
+            front.opacity = 1
+            front.source = url
+            return
+        }
+        if (fade.running)
+            fade.complete()                           // finish the previous change first
+        if (url.toString() === front.source.toString())
+            return
+        pending = url
+        back.opacity = 0
+        back.z = 1
+        front.z = 0
+        back.source = url
+        if (back.status === Image.Ready)
+            fade.restart()
+    }
+
+    function refresh() {
+        show(WallpaperClient.sourceFor(WallpaperClient.current))
+    }
+
+    Component.onCompleted: refresh()
+
+    Connections {
+        target: WallpaperClient
+        function onCurrentChanged() { root.refresh() }
+    }
+
+    Image {
+        id: imgA
+        anchors.fill: parent
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        smooth: true
+        mipmap: true
+        opacity: 0
+    }
+
+    Image {
+        id: imgB
+        anchors.fill: parent
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        smooth: true
+        mipmap: true
+        opacity: 0
+    }
+
+    Connections {
+        target: root.back
+        function onStatusChanged() {
+            if (root.back.status === Image.Ready
+                    && root.back.source.toString() === root.pending.toString()
+                    && !fade.running)
+                fade.restart()
+        }
+    }
+
+    NumberAnimation {
+        id: fade
+        target: root.back
+        property: "opacity"
+        from: 0
+        to: 1
+        duration: 1300
+        easing.type: Easing.InOutQuad
+        onFinished: {
+            const old = root.front
+            root.front = root.back
+            root.back = old
+            old.opacity = 0
+            old.source = ""
+        }
+    }
 }
