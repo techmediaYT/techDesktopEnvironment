@@ -324,6 +324,24 @@ Window {
         Text { text: qsTr("Power actions follow systemd-logind authorization. Battery state is read from Linux sysfs."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
 
+    Component { id: dockControls; ColumnLayout { spacing: 14
+        Text { text: qsTr("Dock icon size"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true
+            Slider { id: dockSizeSlider; Layout.fillWidth: true; from: 36; to: 64; stepSize: 1; value: DesktopPreferences.dockIconSize; onMoved: DesktopPreferences.dockIconSize = Math.round(value) }
+            Text { text: DesktopPreferences.dockIconSize + " px"; color: Theme.mutedTextColor; font.pixelSize: 12; Layout.preferredWidth: 48 }
+        }
+        Text { text: qsTr("The dock reads this saved size when it starts. Restart the dock to apply changes to an already-running session."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
+        Text { text: qsTr("Top bar clock"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        ComboBox {
+            Layout.fillWidth: true
+            model: [{value:"12h",label:qsTr("12-hour clock")},{value:"24h",label:qsTr("24-hour clock")}]
+            textRole: "label"
+            currentIndex: DesktopPreferences.clockFormat === "24h" ? 1 : 0
+            onActivated: DesktopPreferences.clockFormat = model[index].value
+        }
+        Text { text: qsTr("The clock format is shared with the top bar and updates as soon as the top bar reads the preference."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+    } }
     Component { id: appearanceControls; ColumnLayout { spacing: 14
         Text { text: qsTr("Colour theme"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
         RowLayout { Layout.fillWidth: true; spacing: 8
@@ -607,12 +625,13 @@ Window {
                     Loader { Layout.fillWidth: true; active: content.page.id === "display"; visible: active; sourceComponent: displayControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "sound"; visible: active; sourceComponent: soundControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "power"; visible: active; sourceComponent: powerControls }
+                    Loader { Layout.fillWidth: true; active: content.page.id === "dock"; visible: active; sourceComponent: dockControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "appearance"; visible: active; sourceComponent: appearanceControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "about"; visible: active; sourceComponent: aboutPanel }
 
                     Repeater {
                         // Functional panels above replace the placeholder rows.
-                        model: ["appearance", "about", "network", "bluetooth", "display", "sound", "power"].indexOf(content.page.id) >= 0 ? [] : content.page.rows
+                        model: ["appearance", "about", "network", "bluetooth", "display", "sound", "power", "dock"].indexOf(content.page.id) >= 0 ? [] : content.page.rows
                         delegate: Rectangle {
                             id: row
                             required property var modelData
