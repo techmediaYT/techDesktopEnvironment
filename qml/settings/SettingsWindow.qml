@@ -227,8 +227,36 @@ Window {
             }
         }
         Text { text: NetworkStatus.operationMessage; visible: text.length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-        Text { text: NetworkStatus.ethernetConnected ? qsTr("Ethernet · Connected") : qsTr("Ethernet · Disconnected"); color: Theme.textColor; font.pixelSize: 14 }
-        Text { text: qsTr("Wi-Fi scanning and connection use NetworkManager's nmcli utility. VPN and hotspot setup still need dedicated configuration support."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: NetworkStatus.ethernetConnected ? qsTr("Ethernet · Connected") : qsTr("Ethernet · Disconnected"); color: Theme.textColor; Layout.fillWidth: true }
+            Button { text: NetworkStatus.ethernetConnected ? qsTr("Disconnect") : qsTr("Connect"); enabled: NetworkStatus.available && NetworkStatus.ethernetDevice.length > 0; onClicked: NetworkStatus.toggleEthernet() }
+        }
+        Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
+        Text { text: qsTr("VPN connections"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+        Repeater {
+            model: NetworkStatus.vpnConnections
+            delegate: RowLayout {
+                required property var modelData
+                Layout.fillWidth: true
+                Text { text: modelData.name; color: Theme.textColor; Layout.fillWidth: true; elide: Text.ElideRight }
+                Button { text: modelData.active ? qsTr("Disconnect") : qsTr("Connect"); onClicked: modelData.active ? NetworkStatus.deactivateVpn(modelData.name) : NetworkStatus.activateVpn(modelData.name) }
+            }
+        }
+        Text { visible: NetworkStatus.vpnConnections.length === 0; text: qsTr("No saved VPN profiles. Add VPN connections in your network manager; they will appear here."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Button { text: qsTr("Refresh network profiles"); onClicked: NetworkStatus.refreshConnections() }
+        Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
+        Text { text: qsTr("Wi-Fi hotspot"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+        RowLayout {
+            Layout.fillWidth: true
+            TextField { id: hotspotSsid; Layout.fillWidth: true; placeholderText: qsTr("Network name"); text: "tDE-Hotspot" }
+            TextField { id: hotspotPassword; Layout.fillWidth: true; placeholderText: qsTr("Password (8+ characters)"); echoMode: TextInput.Password }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Button { text: NetworkStatus.hotspotActive ? qsTr("Stop hotspot") : qsTr("Start hotspot"); enabled: NetworkStatus.available && (NetworkStatus.hotspotActive || hotspotPassword.text.length >= 8); onClicked: NetworkStatus.hotspotActive ? NetworkStatus.stopHotspot() : NetworkStatus.startHotspot(hotspotSsid.text, hotspotPassword.text) }
+        }
+        Text { text: qsTr("VPN and hotspot actions use NetworkManager. Your system may ask for authorization or may not support simultaneous Wi-Fi client and hotspot mode."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: bluetoothControls; ColumnLayout { spacing: 12
         RowLayout { Layout.fillWidth: true
