@@ -76,7 +76,7 @@ public:
         QVariantMap current;
         QStringList modes;
         const QString output = QString::fromUtf8(process.readAllStandardOutput());
-        const QStringList lines = output.split(QLatin1Char('\\n'));
+        const QStringList lines = output.split(QLatin1Char('\n'));
         const QRegularExpression modeRe(QStringLiteral("^\\s+(\\d+x\\d+) px,\\s*([0-9.]+) Hz(.*)$"));
         auto commitOutput = [&]() {
             if (current.isEmpty()) return;
