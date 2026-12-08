@@ -9,6 +9,11 @@
 
 #include "Theme.h"
 #include "WallpaperClient.h"
+#include "NetworkStatusModel.h"
+#include "BluetoothStatusModel.h"
+#include "VolumeModel.h"
+#include "PowerManager.h"
+#include "BatteryMonitor.h"
 #ifdef TDE_BLUR_ENABLED
 #include "PanelBlur.h"
 #endif
@@ -42,6 +47,17 @@ int main(int argc, char *argv[])
     WallpaperClient wallpaper;
     qmlRegisterSingletonInstance<WallpaperClient>(
         "TDEMoonlight.Settings", 1, 0, "WallpaperClient", &wallpaper);
+
+    NetworkStatusModel networkStatus;
+    qmlRegisterSingletonInstance<NetworkStatusModel>("TDEMoonlight.Settings", 1, 0, "NetworkStatus", &networkStatus);
+    BluetoothStatusModel bluetoothStatus;
+    qmlRegisterSingletonInstance<BluetoothStatusModel>("TDEMoonlight.Settings", 1, 0, "BluetoothStatus", &bluetoothStatus);
+    VolumeModel volume;
+    qmlRegisterSingletonInstance<VolumeModel>("TDEMoonlight.Settings", 1, 0, "Volume", &volume);
+    PowerManager powerManager;
+    qmlRegisterSingletonInstance<PowerManager>("TDEMoonlight.Settings", 1, 0, "PowerManager", &powerManager);
+    BatteryMonitor batteryMonitor;
+    qmlRegisterSingletonInstance<BatteryMonitor>("TDEMoonlight.Settings", 1, 0, "BatteryMonitor", &batteryMonitor);
 
 #ifdef TDE_BLUR_ENABLED
     BackgroundEffectManager backgroundEffectManager;
