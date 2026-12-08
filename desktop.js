@@ -185,6 +185,21 @@ function syncQuickTile(button, key, enabled) {
   if (copy) copy.textContent = states[key];
 }
 
+function showPowerScreen(title, subtitle) {
+  let screen = byId('tde-power-screen');
+  if (!screen) {
+    screen = document.createElement('div');
+    screen.id = 'tde-power-screen';
+    Object.assign(screen.style, { position:'fixed', inset:'0', zIndex:'99999', display:'grid', placeContent:'center', gap:'12px', textAlign:'center', background:'#090611', color:'#fff', fontFamily:'system-ui,sans-serif', cursor:'pointer', padding:'24px' });
+    screen.addEventListener('click', () => { screen.remove(); windows.forEach(win => { win.hidden = true; }); openWindow('about'); });
+    document.body.append(screen);
+  }
+  screen.innerHTML = '';
+  const heading = document.createElement('h1'); heading.textContent = title;
+  const detail = document.createElement('p'); detail.textContent = subtitle;
+  screen.append(heading, detail);
+}
+
 document.addEventListener('click', event => {
   const openTarget = event.target.closest('[data-open]');
   if (openTarget) {
@@ -199,10 +214,31 @@ document.addEventListener('click', event => {
   if (event.target.closest('#power-button') || event.target.closest('[data-open-power]')) { if (!byId('power-menu').hidden) closeOverlays(); else openOverlay('power-menu'); return; }
   if (event.target.closest('#app-menu-close') || event.target.closest('[data-close-overlay]') || event.target === scrim) { closeOverlays(); return; }
   if (event.target.closest('[data-power-back]')) { byId('power-logout').hidden = true; byId('power-main').hidden = false; return; }
-  if (event.target.closest('[data-power-action="Log out"]') && !byId('power-logout').hidden) { closeOverlays(); showToast('Log out selected · demo only'); return; }
+  if (event.target.closest('[data-power-action="Log out"]') && !byId('power-logout').hidden) {
+    closeOverlays();
+    windows.forEach(win => { win.hidden = true; win.classList.remove('minimized', 'maximized'); });
+    openWindow('about');
+    showToast('Signed out of the current tDE session');
+    return;
+  }
   if (event.target.closest('[data-power-action="Log out"]')) { byId('power-main').hidden = true; byId('power-logout').hidden = false; return; }
   const powerAction = event.target.closest('[data-power-action]');
-  if (powerAction) { const action = powerAction.dataset.powerAction; closeOverlays(); showToast(`${action} selected · demo only`); return; }
+  if (powerAction) {
+    const action = powerAction.dataset.powerAction;
+    closeOverlays();
+    windows.forEach(win => { win.hidden = true; win.classList.remove('minimized', 'maximized'); });
+    if (action === 'Restart') { showToast('Restarting tDE…'); setTimeout(() => window.location.reload(), 250); return; }
+    if (action === 'Shutdown') {
+      if (window.tDEAndroid && typeof window.tDEAndroid.exitApp === 'function') { window.tDEAndroid.exitApp(); return; }
+      showPowerScreen('tDE is shut down', 'Tap anywhere to start the desktop again.');
+      return;
+    }
+    if (action === 'Suspend' || action === 'Hibernate') {
+      showPowerScreen(action === 'Suspend' ? 'Suspended' : 'Hibernating', 'Tap anywhere to wake tDE.');
+      return;
+    }
+    return;
+  }
   const tile = event.target.closest('[data-toggle-tile]');
   if (tile) {
     const key = tile.dataset.toggleTile;
