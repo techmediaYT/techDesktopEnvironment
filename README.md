@@ -54,6 +54,8 @@ tDE depends on the following libraries:
 - `dbus`
 
 ### Build dependencies (Debian/Ubuntu package names, verify on your distro)
+
+**Qt 6.5 or newer is required** because the UI uses `QtQuick.Effects`. Ubuntu 24.04's stock Qt 6.4 packages are too old; use Ubuntu 26.04 packages or a newer Qt distribution.
 ```bash
 sudo apt install cmake g++ pkg-config wayland-protocols \
   qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
