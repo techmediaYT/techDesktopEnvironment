@@ -18,7 +18,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake g++ pkg-config wayland-protocols \
             qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
-            qt6-wayland-dev qt6-wayland-dev-tools qml6-module-qtquick-effects \
+            qt6-wayland-dev qml6-module-qtquick-effects \
             liblayershellqtinterface-dev
       - name: Configure
         run: |
