@@ -168,7 +168,7 @@ Window {
                     StatusIcon {
                         visible: BatteryMonitor.present
                         iconName: BatteryMonitor.iconName
-                        label: BatteryMonitor.percentage + "%"
+                        label: DesktopPreferences.showBatteryPercentage ? BatteryMonitor.percentage + "%" : ""
                         textColor: root.foregroundColor
                     }
 
