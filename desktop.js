@@ -185,19 +185,67 @@ function syncQuickTile(button, key, enabled) {
   if (copy) copy.textContent = states[key];
 }
 
-function showPowerScreen(title, subtitle) {
-  let screen = byId('tde-power-screen');
+function showLockScreen() {
+  let screen = byId('tde-lock-screen');
   if (!screen) {
-    screen = document.createElement('div');
-    screen.id = 'tde-power-screen';
-    Object.assign(screen.style, { position:'fixed', inset:'0', zIndex:'99999', display:'grid', placeContent:'center', gap:'12px', textAlign:'center', background:'#090611', color:'#fff', fontFamily:'system-ui,sans-serif', cursor:'pointer', padding:'24px' });
-    screen.addEventListener('click', () => { screen.remove(); windows.forEach(win => { win.hidden = true; }); openWindow('about'); });
+    screen = document.createElement('section');
+    screen.id = 'tde-lock-screen';
+    screen.className = 'tde-lock-screen';
+    screen.setAttribute('role', 'dialog');
+    screen.setAttribute('aria-label', 'Locked tDE session');
+    screen.innerHTML = `
+      <div class="lock-wallpaper" aria-hidden="true"></div>
+      <div class="lock-top"><span class="lock-brand"><i></i><b>tDE</b></span><span class="lock-status">● &nbsp; SESSION LOCKED</span></div>
+      <div class="lock-center">
+        <div class="lock-orb" aria-hidden="true"><span></span></div>
+        <div class="lock-time" id="lock-time">--:--</div>
+        <div class="lock-date" id="lock-date"></div>
+        <div class="lock-user"><span class="lock-avatar">T</span><span><b>Tech Entertainment</b><small>tDE Moonlight session</small></span></div>
+        <button class="lock-unlock" id="lock-unlock"><span>Unlock desktop</span><b>↗</b></button>
+        <p class="lock-hint">Your apps are still open, right where you left them.</p>
+      </div>
+      <div class="lock-bottom"><span>techDesktopEnvironment</span><span>Moonlight edition</span></div>`;
     document.body.append(screen);
+    screen.querySelector('#lock-unlock').addEventListener('click', unlock);
+    screen.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); unlock(); } });
   }
-  screen.innerHTML = '';
-  const heading = document.createElement('h1'); heading.textContent = title;
-  const detail = document.createElement('p'); detail.textContent = subtitle;
-  screen.append(heading, detail);
+  screen.hidden = false;
+  screen.classList.remove('unlocking');
+  updateLockClock();
+  if (window.tDELockClock) clearInterval(window.tDELockClock);
+  window.tDELockClock = setInterval(updateLockClock, 15000);
+  screen.querySelector('#lock-unlock').focus();
+}
+function updateLockClock() {
+  const time = byId('lock-time'), date = byId('lock-date');
+  if (!time || !date) return;
+  const now = new Date();
+  time.textContent = new Intl.DateTimeFormat(undefined, {hour:'2-digit', minute:'2-digit', hour12:false}).format(now);
+  date.textContent = new Intl.DateTimeFormat(undefined, {weekday:'long', month:'long', day:'numeric'}).format(now);
+}
+function unlock() {
+  const screen = byId('tde-lock-screen');
+  if (!screen) return;
+  screen.classList.add('unlocking');
+  if (window.tDELockClock) clearInterval(window.tDELockClock);
+  setTimeout(() => { screen.hidden = true; screen.classList.remove('unlocking'); }, 220);
+}
+function closeAllApps() {
+  windows.forEach(win => { win.hidden = true; win.classList.remove('minimized', 'maximized', 'active'); win.style.zIndex = ''; });
+  closeOverlays();
+  showToast('All tDE app windows closed');
+}
+function shutdownApp() {
+  closeAllApps();
+  if (window.tDEAndroid && typeof window.tDEAndroid.exitApp === 'function') {
+    window.tDEAndroid.exitApp();
+    return;
+  }
+  const screen = document.createElement('section');
+  screen.className = 'tde-exit-screen';
+  screen.innerHTML = '<div class="exit-mark"><i></i><b>tDE</b></div><h1>tDE is closed</h1><p>You can leave this page or return to the desktop.</p><button id="exit-return">Return to desktop</button>';
+  screen.querySelector('#exit-return').addEventListener('click', () => { screen.remove(); openWindow('about'); });
+  document.body.append(screen);
 }
 
 document.addEventListener('click', event => {
@@ -215,8 +263,7 @@ document.addEventListener('click', event => {
   if (event.target.closest('#app-menu-close') || event.target.closest('[data-close-overlay]') || event.target === scrim) { closeOverlays(); return; }
   if (event.target.closest('[data-power-back]')) { byId('power-logout').hidden = true; byId('power-main').hidden = false; return; }
   if (event.target.closest('[data-power-action="Log out"]') && !byId('power-logout').hidden) {
-    closeOverlays();
-    windows.forEach(win => { win.hidden = true; win.classList.remove('minimized', 'maximized'); });
+    closeAllApps();
     openWindow('about');
     showToast('Signed out of the current tDE session');
     return;
@@ -226,17 +273,10 @@ document.addEventListener('click', event => {
   if (powerAction) {
     const action = powerAction.dataset.powerAction;
     closeOverlays();
-    windows.forEach(win => { win.hidden = true; win.classList.remove('minimized', 'maximized'); });
-    if (action === 'Restart') { showToast('Restarting tDE…'); setTimeout(() => window.location.reload(), 250); return; }
-    if (action === 'Shutdown') {
-      if (window.tDEAndroid && typeof window.tDEAndroid.exitApp === 'function') { window.tDEAndroid.exitApp(); return; }
-      showPowerScreen('tDE is shut down', 'Tap anywhere to start the desktop again.');
-      return;
-    }
-    if (action === 'Suspend' || action === 'Hibernate') {
-      showPowerScreen(action === 'Suspend' ? 'Suspended' : 'Hibernating', 'Tap anywhere to wake tDE.');
-      return;
-    }
+    if (action === 'Restart') { closeAllApps(); showToast('Restarting tDE…'); setTimeout(() => window.location.reload(), 250); return; }
+    if (action === 'Shutdown') { shutdownApp(); return; }
+    if (action === 'Lock screen' || action === 'Suspend') { showLockScreen(); return; }
+    if (action === 'Close all apps' || action === 'Hibernate') { closeAllApps(); return; }
     return;
   }
   const tile = event.target.closest('[data-toggle-tile]');
