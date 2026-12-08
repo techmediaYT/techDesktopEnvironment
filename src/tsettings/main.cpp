@@ -58,6 +58,8 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance<PowerManager>("TDEMoonlight.Settings", 1, 0, "PowerManager", &powerManager);
     BatteryMonitor batteryMonitor;
     qmlRegisterSingletonInstance<BatteryMonitor>("TDEMoonlight.Settings", 1, 0, "BatteryMonitor", &batteryMonitor);
+    DisplaySettingsModel displaySettings;
+    qmlRegisterSingletonInstance<DisplaySettingsModel>("TDEMoonlight.Settings", 1, 0, "DisplaySettings", &displaySettings);
 
 #ifdef TDE_BLUR_ENABLED
     BackgroundEffectManager backgroundEffectManager;
