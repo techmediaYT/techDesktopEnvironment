@@ -42,10 +42,16 @@ public:
         if (!m_brightnessAvailable) return;
         QProcess process;
         process.start(QStringLiteral("brightnessctl"), {QStringLiteral("-m")});
-        if (!process.waitForFinished(1200) || process.exitCode() != 0) return;
+        if (!process.waitForFinished(1200) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+            if (m_brightnessAvailable) { m_brightnessAvailable = false; emit changed(); }
+            return;
+        }
         const QString line = QString::fromUtf8(process.readAllStandardOutput()).trimmed();
         const QStringList fields = line.split(QLatin1Char(','));
-        if (fields.size() < 5) return;
+        if (fields.size() < 5) {
+            if (m_brightnessAvailable) { m_brightnessAvailable = false; emit changed(); }
+            return;
+        }
         QString percentage = fields.at(4).trimmed();
         percentage.remove(QLatin1Char('%'));
         bool ok = false;
