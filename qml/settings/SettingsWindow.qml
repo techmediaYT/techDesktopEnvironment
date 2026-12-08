@@ -306,7 +306,7 @@ Window {
                         ComboBox {
                             Layout.fillWidth: true
                             model: ["1", "1.25", "1.5", "1.75", "2"]
-                            currentIndex: Math.max(0, model.indexOf(modelData.scale))
+                            currentIndex: Math.max(0, model.indexOf(String(Number(modelData.scale))))
                             onActivated: DisplaySettings.setScale(modelData.name, currentText)
                         }
                         Text { text: qsTr("Orientation"); color: Theme.mutedTextColor; font.pixelSize: 12 }
