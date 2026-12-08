@@ -60,9 +60,11 @@ sudo apt install cmake g++ pkg-config wayland-protocols \
   qt6-wayland-dev qt6-wayland-dev-tools liblayershellqtinterface-dev
 ```
 
-### Optional runtime services (status tiles)
-- `wpctl` (PipeWire) for volume
-- NetworkManager for Wi-Fi/Ethernet, BlueZ for Bluetooth
+### Optional runtime services and utilities
+- `wpctl` (WirePlumber / PipeWire) for volume and audio device selection
+- NetworkManager and `nmcli` for Wi-Fi/Ethernet and network connection management
+- BlueZ and `bluetoothctl` for Bluetooth discovery, pairing and connections
+- `wlr-randr` for display mode controls on compatible wlroots compositors
 - any MPRIS media player for the media card
 
 ---
@@ -84,7 +86,7 @@ tDE is composed of several core components:
   Wallpaper renderer and background engine.
 
 - **tsettings**  
-  Settings application (placeholder pages for now).
+  Native settings application with appearance and wallpaper controls, Wi-Fi scanning/connection, Bluetooth discovery/pairing, audio device selection, power actions, battery reporting, and wlroots display mode controls.
 
 - **about-tde**  
   "About tDE" window.
