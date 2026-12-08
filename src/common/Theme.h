@@ -3,6 +3,12 @@
 #include <QObject>
 #include <QColor>
 #include <QSettings>
+#include <QGuiApplication>
+#include <QPalette>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusVariant>
+#include <QTimer>
 
 // Shared visual design tokens used across every surface (topbar, dock,
 // app menu, control panel, power menu). A single QObject singleton
@@ -55,12 +61,17 @@ class Theme : public QObject
     Q_PROPERTY(QColor surfaceColor READ surfaceColor NOTIFY appearanceChanged)
     Q_PROPERTY(QColor textColor READ textColor NOTIFY appearanceChanged)
     Q_PROPERTY(QColor mutedTextColor READ mutedTextColor NOTIFY appearanceChanged)
+    Q_PROPERTY(bool effectiveLight READ effectiveLight NOTIFY appearanceChanged)
 
 public:
     explicit Theme(QObject *parent = nullptr) : QObject(parent) {
         QSettings s(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
         m_theme = s.value("appearance/theme", "dark").toString();
         m_accent = s.value("appearance/accent", "magenta").toString();
+        m_systemTimer.setInterval(3000);
+        connect(&m_systemTimer, &QTimer::timeout, this, &Theme::refreshPreferences);
+        m_systemTimer.start();
+        if (m_theme == "system") refreshSystemAppearance();
     }
     qreal cornerRadius() const { return 9.0; }
     QString themeName() const { return m_theme; }
@@ -72,12 +83,13 @@ public:
         if (m_accent == "rose") return QColor("#f078a8");
         return QColor("#d85bd5");
     }
-    QColor surfaceColor() const { return m_theme == "light" ? QColor("#f2f1f6") : QColor("#202026"); }
-    QColor textColor() const { return m_theme == "light" ? QColor("#202027") : QColor("#ffffff"); }
-    QColor mutedTextColor() const { return m_theme == "light" ? QColor("#686875") : QColor("#aaaab5"); }
+    bool effectiveLight() const { return m_theme == "light" || (m_theme == "system" && m_systemLight); }
+    QColor surfaceColor() const { return effectiveLight() ? QColor("#f2f1f6") : QColor("#202026"); }
+    QColor textColor() const { return effectiveLight() ? QColor("#202027") : QColor("#ffffff"); }
+    QColor mutedTextColor() const { return effectiveLight() ? QColor("#686875") : QColor("#aaaab5"); }
     Q_INVOKABLE void setTheme(const QString &v) {
         if (v != "dark" && v != "light" && v != "system") return;
-        if (m_theme == v) return; m_theme = v; QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue("appearance/theme", m_theme); emit appearanceChanged();
+        if (m_theme == v) return; m_theme = v; QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue("appearance/theme", m_theme); if (m_theme == "system") refreshSystemAppearance(); emit appearanceChanged();
     }
     Q_INVOKABLE void setAccent(const QString &v) {
         if (v != "magenta" && v != "violet" && v != "blue" && v != "teal" && v != "rose") return;
@@ -86,6 +98,38 @@ public:
 signals:
     void appearanceChanged();
 private:
+    void refreshPreferences()
+    {
+        QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
+        const QString theme = settings.value(QStringLiteral("appearance/theme"), QStringLiteral("dark")).toString();
+        const QString accent = settings.value(QStringLiteral("appearance/accent"), QStringLiteral("magenta")).toString();
+        bool any = false;
+        if ((theme == "dark" || theme == "light" || theme == "system") && theme != m_theme) { m_theme = theme; any = true; }
+        if (accent != m_accent) { m_accent = accent; any = true; }
+        if (m_theme == "system") refreshSystemAppearance();
+        if (any) emit appearanceChanged();
+    }
+
+    void refreshSystemAppearance()
+    {
+        bool light = QGuiApplication::palette().color(QPalette::Window).lightness() > 127;
+        QDBusMessage message = QDBusMessage::createMethodCall(
+            QStringLiteral("org.freedesktop.portal.Desktop"),
+            QStringLiteral("/org/freedesktop/portal/desktop"),
+            QStringLiteral("org.freedesktop.portal.Settings"),
+            QStringLiteral("Read"));
+        message << QStringLiteral("org.freedesktop.appearance") << QStringLiteral("color-scheme");
+        const QDBusMessage reply = QDBusConnection::sessionBus().call(message, QDBus::Block, 1000);
+        if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty()) {
+            const uint scheme = reply.arguments().first().value<QDBusVariant>().variant().toUInt();
+            if (scheme == 1) light = false;
+            else if (scheme == 2) light = true;
+        }
+        if (light != m_systemLight) { m_systemLight = light; emit appearanceChanged(); }
+    }
+
     QString m_theme = "dark";
     QString m_accent = "magenta";
+    bool m_systemLight = false;
+    QTimer m_systemTimer;
 };
