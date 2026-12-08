@@ -14,6 +14,7 @@ class DesktopPreferences : public QObject
     Q_OBJECT
     Q_PROPERTY(int dockIconSize READ dockIconSize WRITE setDockIconSize NOTIFY changed)
     Q_PROPERTY(QString clockFormat READ clockFormat WRITE setClockFormat NOTIFY changed)
+    Q_PROPERTY(bool showBatteryPercentage READ showBatteryPercentage WRITE setShowBatteryPercentage NOTIFY changed)
 
 public:
     explicit DesktopPreferences(QObject *parent = nullptr) : QObject(parent)
@@ -21,6 +22,7 @@ public:
         QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
         m_dockIconSize = settings.value(QStringLiteral("desktop/dockIconSize"), 56).toInt();
         m_clockFormat = settings.value(QStringLiteral("desktop/clockFormat"), QStringLiteral("12h")).toString();
+        m_showBatteryPercentage = settings.value(QStringLiteral("desktop/showBatteryPercentage"), true).toBool();
         if (m_clockFormat != QStringLiteral("12h") && m_clockFormat != QStringLiteral("24h"))
             m_clockFormat = QStringLiteral("12h");
         m_dockIconSize = qBound(36, m_dockIconSize, 64);
@@ -31,6 +33,15 @@ public:
 
     int dockIconSize() const { return m_dockIconSize; }
     QString clockFormat() const { return m_clockFormat; }
+    bool showBatteryPercentage() const { return m_showBatteryPercentage; }
+
+    void setShowBatteryPercentage(bool value)
+    {
+        if (value == m_showBatteryPercentage) return;
+        m_showBatteryPercentage = value;
+        QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue(QStringLiteral("desktop/showBatteryPercentage"), value);
+        emit changed();
+    }
 
     void setDockIconSize(int value)
     {
@@ -59,14 +70,17 @@ private:
         QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
         const int size = qBound(36, settings.value(QStringLiteral("desktop/dockIconSize"), 56).toInt(), 64);
         const QString format = settings.value(QStringLiteral("desktop/clockFormat"), QStringLiteral("12h")).toString();
+        const bool showBattery = settings.value(QStringLiteral("desktop/showBatteryPercentage"), true).toBool();
         bool any = false;
         if (size != m_dockIconSize) { m_dockIconSize = size; any = true; }
         if ((format == QStringLiteral("12h") || format == QStringLiteral("24h")) && format != m_clockFormat) { m_clockFormat = format; any = true; }
+        if (showBattery != m_showBatteryPercentage) { m_showBatteryPercentage = showBattery; any = true; }
         if (any) emit changed();
     }
 
 
     int m_dockIconSize = 56;
     QString m_clockFormat = QStringLiteral("12h");
+    bool m_showBatteryPercentage = true;
     QTimer m_reloadTimer;
 };
