@@ -8,6 +8,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <QRegularExpression>
+#include <QProcessEnvironment>
 #include <QDebug>
 
 // User account listing and management through AccountsService. Creation,
@@ -56,6 +57,7 @@ public:
             item.insert(QStringLiteral("accountType"), user.property("AccountType").toUInt());
             item.insert(QStringLiteral("locked"), user.property("Locked").toBool());
             item.insert(QStringLiteral("systemAccount"), user.property("SystemAccount").toBool());
+            item.insert(QStringLiteral("current"), item.value(QStringLiteral("name")).toString() == QProcessEnvironment::systemEnvironment().value(QStringLiteral("USER")));
             result.append(item);
         }
         m_users = result;
