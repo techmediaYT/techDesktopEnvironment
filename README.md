@@ -64,7 +64,8 @@ sudo apt install cmake g++ pkg-config wayland-protocols \
 - `wpctl` (WirePlumber / PipeWire) for volume and audio device selection
 - NetworkManager and `nmcli` for Wi-Fi/Ethernet and network connection management
 - BlueZ and `bluetoothctl` for Bluetooth discovery, pairing and connections
-- `wlr-randr` for display mode controls on compatible wlroots compositors
+- `wlr-randr` for display mode, scale and orientation controls on compatible wlroots compositors
+- `brightnessctl` plus supported backlight hardware for screen brightness
 - any MPRIS media player for the media card
 
 ---
