@@ -8,6 +8,7 @@
 #include <QFont>
 
 #include "Theme.h"
+#include "DesktopPreferences.h"
 #include "WallpaperClient.h"
 #include "NetworkStatusModel.h"
 #include "BluetoothStatusModel.h"
@@ -42,8 +43,10 @@ int main(int argc, char *argv[])
     parser.process(app);
 
     Theme theme;
+    DesktopPreferences desktopPreferences;
     qmlRegisterSingletonInstance<Theme>(
         "TDEMoonlight.Settings", 1, 0, "Theme", &theme);
+    qmlRegisterSingletonInstance<DesktopPreferences>("TDEMoonlight.Settings", 1, 0, "DesktopPreferences", &desktopPreferences);
 
     WallpaperClient wallpaper;
     qmlRegisterSingletonInstance<WallpaperClient>(
