@@ -384,8 +384,31 @@ Window {
             enabled: Volume.inputDevices.length > 0
             onActivated: Volume.setDefaultInput(Volume.inputDevices[index].id)
         }
-        Button { text: qsTr("Refresh devices"); enabled: Volume.available; onClicked: Volume.refreshDevices() }
-        Text { text: qsTr("Volume, mute and default PipeWire devices are controlled through WirePlumber wpctl. Microphone gain and per-application audio controls are not yet exposed."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("Microphone input · %1%").arg(Volume.inputVolumePercent); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+        Slider { Layout.fillWidth: true; from: 0; to: 100; stepSize: 1; enabled: Volume.available; value: Volume.inputVolumePercent; onMoved: Volume.setInputVolumePercent(Math.round(value)) }
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: Volume.inputMuted ? qsTr("Microphone muted") : qsTr("Microphone active"); color: Theme.mutedTextColor; Layout.fillWidth: true }
+            Button { text: Volume.inputMuted ? qsTr("Unmute mic") : qsTr("Mute mic"); enabled: Volume.available; onClicked: Volume.setInputMuted(!Volume.inputMuted) }
+        }
+        Text { text: qsTr("Application audio"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+        Repeater {
+            model: Volume.appStreams
+            delegate: ColumnLayout {
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: 3
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text { text: modelData.name; color: Theme.textColor; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Button { text: modelData.isMuted ? qsTr("Unmute") : qsTr("Mute"); onClicked: Volume.setApplicationMuted(modelData.id, !modelData.isMuted) }
+                }
+                Slider { Layout.fillWidth: true; from: 0; to: 150; stepSize: 1; value: modelData.volumePercent === undefined ? 100 : modelData.volumePercent; onMoved: Volume.setApplicationVolume(modelData.id, Math.round(value)) }
+            }
+        }
+        Text { visible: Volume.appStreams.length === 0; text: qsTr("No active application audio streams."); color: Theme.mutedTextColor; font.pixelSize: 12 }
+        Button { text: qsTr("Refresh audio devices and apps"); enabled: Volume.available; onClicked: Volume.refreshDevices() }
+        Text { text: qsTr("Audio controls use WirePlumber wpctl. Application stream controls appear while apps are playing audio."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: powerControls; ColumnLayout { spacing: 12
         ColumnLayout {
