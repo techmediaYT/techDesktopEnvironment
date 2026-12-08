@@ -130,3 +130,34 @@
 .settings-row b{font-size:calc(11px * var(--ui-scale,1))}
 .settings-nav{font-size:calc(11px * var(--ui-scale,1))}
 .desktop-toast,.setting-select,.tile-more,.control-power,.window-control,.browser-toolbar button,.files-toolbar>button,.settings-nav,.media-controls button{backdrop-filter:blur(var(--acrylic-blur,30px)) saturate(135%);-webkit-backdrop-filter:blur(var(--acrylic-blur,30px)) saturate(135%)}
+
+
+/* Moonlight lock screen */
+.tde-lock-screen,.tde-exit-screen{position:fixed;inset:0;z-index:20000;overflow:hidden;color:#fff;background:#090612;font-family:Inter,system-ui,sans-serif}
+.tde-lock-screen{display:flex;flex-direction:column;justify-content:space-between;padding:clamp(22px,5vw,58px);isolation:isolate;animation:lock-in .35s ease both}
+.lock-wallpaper{position:absolute;inset:-22px;z-index:-2;background:linear-gradient(135deg,rgba(8,5,20,.62),rgba(22,8,28,.38)),url("assets/tde-moonlight-wallpaper.svg") center/cover no-repeat;filter:blur(8px) saturate(.9);transform:scale(1.04)}
+.tde-lock-screen:after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 42%,rgba(190,71,197,.16),transparent 36%),linear-gradient(180deg,rgba(5,3,14,.2),rgba(5,3,14,.48))}
+.lock-top,.lock-bottom{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.lock-brand{display:flex;align-items:center;gap:10px;font-size:15px;letter-spacing:.13em;font-weight:700}
+.lock-brand i,.exit-mark i{width:28px;height:28px;border-radius:9px;background:linear-gradient(145deg,#f3a5d6,#a23acb);box-shadow:0 0 24px #d532e866;display:block;position:relative}
+.lock-brand i:after,.exit-mark i:after{content:"";position:absolute;width:9px;height:9px;border-radius:50%;right:5px;top:5px;background:#1a1025;box-shadow:-4px 4px 0 1px #fff}
+.lock-status{font-size:10px;letter-spacing:.18em;color:#e8c9ef;border:1px solid #ffffff25;background:#ffffff0d;padding:9px 13px;border-radius:30px}
+.lock-center{width:min(440px,100%);margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center}
+.lock-orb{width:86px;height:86px;border-radius:50%;display:grid;place-items:center;margin-bottom:20px;background:radial-gradient(circle at 35% 28%,#f6b6e2,#b34bc8 48%,#40205f 75%);box-shadow:0 0 0 1px #ffffff38,0 0 55px #c34fdc55,inset 0 4px 18px #fff5}
+.lock-orb span{width:38px;height:38px;border-radius:50%;background:#170d25;box-shadow:12px -7px 0 -2px #fff}
+.lock-time{font-size:clamp(66px,13vw,112px);font-weight:300;letter-spacing:-.075em;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 5px 35px #0005}
+.lock-date{margin-top:12px;color:#f0dff2;font-size:clamp(14px,2vw,18px);letter-spacing:.02em}
+.lock-user{display:flex;align-items:center;gap:12px;text-align:left;margin:32px 0 20px;padding:12px 18px;border:1px solid #ffffff22;border-radius:16px;background:#ffffff10;backdrop-filter:blur(22px);min-width:240px}
+.lock-avatar{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;font-size:18px;font-weight:600;background:linear-gradient(145deg,#df78c8,#7452b7)}
+.lock-user b,.lock-user small{display:block}.lock-user b{font-size:13px;font-weight:600}.lock-user small{margin-top:4px;color:#d9c9e2;font-size:10px}
+.lock-unlock{width:min(270px,100%);height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-radius:13px;color:#24102b;background:linear-gradient(105deg,#f3b4e1,#c58af0);font-weight:650;box-shadow:0 10px 35px #b54ecb40;transition:transform .2s,filter .2s}
+.lock-unlock:hover{transform:translateY(-2px);filter:brightness(1.08)}.lock-unlock b{font-size:20px}
+.lock-hint{margin:14px 0 0;color:#e0d2e8;font-size:11px}
+.lock-bottom{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#d7c8e0a8}
+.tde-lock-screen.unlocking{animation:lock-out .22s ease forwards}
+.tde-exit-screen{display:grid;align-content:center;justify-items:center;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 38%,#40204d 0,#130d20 43%,#08060e 100%)}
+.exit-mark{display:flex;align-items:center;gap:10px;font-size:21px;letter-spacing:.12em;font-weight:700}.exit-mark i{width:40px;height:40px}
+.tde-exit-screen h1{font-size:clamp(28px,6vw,46px);font-weight:400;margin:28px 0 8px}.tde-exit-screen p{color:#d7c8df;font-size:14px}.tde-exit-screen button{margin-top:24px;padding:13px 22px;border-radius:12px;background:linear-gradient(100deg,#efb1dd,#c08af0);color:#24102b;font-weight:650}
+@keyframes lock-in{from{opacity:0;transform:scale(1.015)}to{opacity:1;transform:scale(1)}}@keyframes lock-out{to{opacity:0;transform:scale(1.015)}}
+@media(max-width:520px){.tde-lock-screen{padding:20px}.lock-status{font-size:8px;padding:8px 10px}.lock-orb{width:68px;height:68px;margin-bottom:15px}.lock-orb span{transform:scale(.8)}.lock-user{margin:25px 0 16px}.lock-bottom{font-size:8px}}
+@media(prefers-reduced-motion:reduce){.tde-lock-screen,.tde-lock-screen.unlocking{animation:none}}
