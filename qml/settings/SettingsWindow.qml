@@ -392,7 +392,7 @@ Window {
             Slider { id: dockSizeSlider; Layout.fillWidth: true; from: 36; to: 64; stepSize: 1; value: DesktopPreferences.dockIconSize; onMoved: DesktopPreferences.dockIconSize = Math.round(value) }
             Text { text: DesktopPreferences.dockIconSize + " px"; color: Theme.mutedTextColor; font.pixelSize: 12; Layout.preferredWidth: 48 }
         }
-        Text { text: qsTr("The dock reads this saved size when it starts. Restart the dock to apply changes to an already-running session."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("The dock icon size is shared with the running dock and updates automatically."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
         Text { text: qsTr("Top bar clock"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
         ComboBox {
