@@ -5,6 +5,8 @@
 #include <QTimer>
 #include <QRegularExpression>
 #include <QDebug>
+#include <QVariantList>
+#include <QVariantMap>
 
 // Real system volume/mute state via `wpctl` (WirePlumber's CLI, part of
 // PipeWire) -- PipeWire has replaced PulseAudio as the default audio
@@ -27,6 +29,8 @@ class VolumeModel : public QObject
     Q_PROPERTY(bool available READ available NOTIFY changed)
     Q_PROPERTY(int volumePercent READ volumePercent WRITE setVolumePercent NOTIFY changed)
     Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY changed)
+    Q_PROPERTY(QVariantList outputDevices READ outputDevices NOTIFY devicesChanged)
+    Q_PROPERTY(QVariantList inputDevices READ inputDevices NOTIFY devicesChanged)
 
 public:
     explicit VolumeModel(QObject *parent = nullptr) : QObject(parent)
@@ -47,6 +51,7 @@ public:
         }
 
         refresh();
+        refreshDevices();
 
         // wpctl has no push/subscribe mode -- poll instead. 1s is
         // frequent enough that external changes (media keys, another
@@ -60,6 +65,50 @@ public:
     bool available() const { return m_available; }
     int volumePercent() const { return m_volumePercent; }
     bool muted() const { return m_muted; }
+    QVariantList outputDevices() const { return m_outputDevices; }
+    QVariantList inputDevices() const { return m_inputDevices; }
+
+    Q_INVOKABLE void refreshDevices()
+    {
+        if (!m_available) return;
+        QProcess process;
+        process.start(QStringLiteral("wpctl"), {QStringLiteral("status"), QStringLiteral("-n")});
+        if (!process.waitForFinished(1800) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) return;
+        QVariantList outputs;
+        QVariantList inputs;
+        QString section;
+        const QString output = QString::fromUtf8(process.readAllStandardOutput());
+        const QRegularExpression rowRe(QStringLiteral("^\\\\s*[*]?\\\\s*(\\\\d+)\\\\.\\\\s+(.+?)(?:\\\\s+\\\\[vol:.*)?$"));
+        for (const QString &line : output.split(QLatin1Char('\\n'))) {
+            if (line.contains(QStringLiteral("Sinks:"))) { section = QStringLiteral("sink"); continue; }
+            if (line.contains(QStringLiteral("Sources:"))) { section = QStringLiteral("source"); continue; }
+            if (line.contains(QStringLiteral("Filters:")) || line.contains(QStringLiteral("Streams:"))) { section.clear(); continue; }
+            if (section.isEmpty()) continue;
+            const auto match = rowRe.match(line);
+            if (!match.hasMatch()) continue;
+            QVariantMap item;
+            item.insert(QStringLiteral("id"), match.captured(1));
+            item.insert(QStringLiteral("name"), match.captured(2).trimmed());
+            item.insert(QStringLiteral("isDefault"), line.contains(QLatin1Char('*')));
+            if (section == QStringLiteral("sink")) outputs.append(item); else inputs.append(item);
+        }
+        if (outputs != m_outputDevices || inputs != m_inputDevices) {
+            m_outputDevices = outputs;
+            m_inputDevices = inputs;
+            emit devicesChanged();
+        }
+    }
+
+    Q_INVOKABLE void setDefaultOutput(const QString &id)
+    {
+        if (!m_available || id.isEmpty()) return;
+        if (QProcess::execute(QStringLiteral("wpctl"), {QStringLiteral("set-default"), id}) == 0) refreshDevices();
+    }
+    Q_INVOKABLE void setDefaultInput(const QString &id)
+    {
+        if (!m_available || id.isEmpty()) return;
+        if (QProcess::execute(QStringLiteral("wpctl"), {QStringLiteral("set-default"), id}) == 0) refreshDevices();
+    }
 
     void setVolumePercent(int percent)
     {
@@ -95,6 +144,7 @@ public slots:
 
 signals:
     void changed();
+    void devicesChanged();
 
 private:
     void refresh()
@@ -130,4 +180,6 @@ private:
     int m_volumePercent = 0;
     bool m_muted = false;
     QTimer m_pollTimer;
+    QVariantList m_outputDevices;
+    QVariantList m_inputDevices;
 };
