@@ -174,15 +174,19 @@ public:
             QStringLiteral("--fields"), QStringLiteral("NAME,TYPE,DEVICE"), QStringLiteral("connection"), QStringLiteral("show")});
         if (!process.waitForFinished(2500) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) return;
         QVariantList vpns;
+        bool hotspot = false;
         for (const QString &line : QString::fromUtf8(process.readAllStandardOutput()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
             const QStringList fields = line.split(QLatin1Char(':'));
-            if (fields.size() < 2 || !fields.at(fields.size() - 2).contains(QStringLiteral("vpn"), Qt::CaseInsensitive)) continue;
+            if (fields.size() < 2) continue;
+            const QString type = fields.at(fields.size() - 2);
+            if (type.contains(QStringLiteral("wireless"), Qt::CaseInsensitive) && fields.last() != QStringLiteral("--")) hotspot = true;
+            if (!type.contains(QStringLiteral("vpn"), Qt::CaseInsensitive)) continue;
             QVariantMap item;
             item.insert(QStringLiteral("name"), fields.mid(0, fields.size() - 2).join(QLatin1Char(':')));
             item.insert(QStringLiteral("active"), fields.last() != QStringLiteral("--") && !fields.last().isEmpty());
             vpns.append(item);
         }
-        if (vpns != m_vpnConnections) { m_vpnConnections = vpns; emit networksChanged(); }
+        if (vpns != m_vpnConnections || hotspot != m_hotspotActive) { m_vpnConnections = vpns; m_hotspotActive = hotspot; emit networksChanged(); }
     }
 
     Q_INVOKABLE void activateVpn(const QString &name)
@@ -211,7 +215,7 @@ public:
             return;
         }
         const int result = QProcess::execute(QStringLiteral("nmcli"), {QStringLiteral("device"), QStringLiteral("wifi"), QStringLiteral("hotspot"),
-            QStringLiteral("ifname"), QStringLiteral("*"), QStringLiteral("ssid"), ssid, QStringLiteral("password"), password});
+            QStringLiteral("ifname"), m_wifiDevice, QStringLiteral("ssid"), ssid, QStringLiteral("password"), password});
         m_hotspotActive = result == 0;
         m_operationMessage = result == 0 ? QStringLiteral("Wi-Fi hotspot started") : QStringLiteral("Could not start hotspot. Check Wi-Fi hardware and NetworkManager.");
         emit networksChanged();
@@ -326,6 +330,7 @@ private:
         bool newEthConnected = false;
         QString newSsid;
         QString newEthernetDevice;
+        QString newWifiDevice;
 
         QDBusReply<QList<QDBusObjectPath>> devicesReply = m_iface->call(QStringLiteral("GetDevices"));
         if (devicesReply.isValid()) {
@@ -343,7 +348,9 @@ private:
                 const uint deviceState = deviceProps.property("State").toUInt();
                 const bool isActivated = (deviceState == 100); // NM_DEVICE_STATE_ACTIVATED
 
-                if (deviceType == 2 && isActivated) { // Wi-Fi
+                if (deviceType == 2) {
+                    if (newWifiDevice.isEmpty()) newWifiDevice = devicePath.path().section(QLatin1Char(47), -1);
+                    if (isActivated) { // Wi-Fi
                     newWifiConnected = true;
                     QDBusInterface wifiIface(
                         QStringLiteral("org.freedesktop.NetworkManager"),
@@ -365,6 +372,7 @@ private:
                             }
                         }
                     }
+                    }
                 } else if (deviceType == 1) { // Ethernet
                     if (isActivated) newEthConnected = true;
                     if (newEthernetDevice.isEmpty()) newEthernetDevice = devicePath.path().section(QLatin1Char(47), -1);
@@ -376,6 +384,7 @@ private:
         if (newEthConnected != m_ethernetConnected) { m_ethernetConnected = newEthConnected; changedAny = true; }
         if (newSsid != m_wifiSsid) { m_wifiSsid = newSsid; changedAny = true; }
         if (newEthernetDevice != m_ethernetDevice) { m_ethernetDevice = newEthernetDevice; changedAny = true; }
+        if (newWifiDevice != m_wifiDevice) { m_wifiDevice = newWifiDevice; changedAny = true; }
 
         if (changedAny) {
             emit changed();
@@ -395,4 +404,5 @@ private:
     QVariantList m_vpnConnections;
     bool m_hotspotActive = false;
     QString m_ethernetDevice;
+    QString m_wifiDevice;
 };
