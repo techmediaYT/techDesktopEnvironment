@@ -200,6 +200,7 @@ qt_add_executable(tde-topbar
 )
 
 set(TOPBAR_QML_SOURCES
+    src/common/DesktopPreferences.h
     src/common/Theme.h
     src/common/BatteryMonitor.h
     src/common/IconThemeProvider.h
@@ -266,6 +267,7 @@ qt_add_executable(tde-dock
 )
 
 set(DOCK_QML_SOURCES
+    src/common/DesktopPreferences.h
     src/common/Theme.h
     src/common/IconThemeProvider.h
     src/common/LayerShellHelper.h
@@ -371,6 +373,7 @@ qt_add_executable(tsettings
 file(GLOB TSETTINGS_ICONS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/settings/*.png)
 set(TSETTINGS_QML_SOURCES
+    src/common/DesktopPreferences.h
     src/common/Theme.h
     src/common/WallpaperClient.h
     src/common/NetworkStatusModel.h
