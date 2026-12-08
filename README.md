@@ -69,6 +69,9 @@ sudo apt install cmake g++ pkg-config wayland-protocols plasma-wayland-protocols
 - `wlr-randr` for display mode, scale and orientation controls on compatible wlroots compositors
 - `brightnessctl` plus supported backlight hardware for screen brightness
 - `power-profiles-daemon` (`powerprofilesctl`) for balanced/performance/power-saver modes
+- `accountsservice` for listing, creating, locking and deleting user accounts (polkit authorization may be required)
+- `gammastep` for manual night-light color temperature on supported Wayland/X11 compositors
+- `krfb`, `gnome-network-displays` or `obs` for launching installed desktop-sharing and wireless-display tools
 - any MPRIS media player for the media card
 
 ---
