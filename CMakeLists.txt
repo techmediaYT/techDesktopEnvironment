@@ -167,6 +167,7 @@ add_library(tde_common OBJECT
 # deliberately not produced by the disabled protocol target.
 if(TDE_ENABLE_TOPLEVEL_TRACKING)
     target_sources(tde_common PRIVATE src/common/ToplevelTracker.h)
+    add_dependencies(tde_common tde_wayland_protocols)
 endif()
 
 target_include_directories(tde_common PUBLIC
