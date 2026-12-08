@@ -13,6 +13,10 @@ Window {
 
     color: "transparent"
     flags: Qt.FramelessWindowHint
+    property bool pointerNearDock: false
+    readonly property bool dockShown: !DesktopPreferences.dockAutoHide || pointerNearDock
+
+    HoverHandler { onHoveredChanged: dockRoot.pointerNearDock = hovered }
 
     // Layer-shell anchors Bottom only (see dock/main.cpp) -> the surface is
     // centered at this width; height comes from main.cpp (exclusive zone).
