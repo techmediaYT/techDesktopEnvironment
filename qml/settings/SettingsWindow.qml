@@ -533,6 +533,12 @@ Window {
             Text { text: DesktopPreferences.dockIconSize + " px"; color: Theme.mutedTextColor; font.pixelSize: 12; Layout.preferredWidth: 48 }
         }
         Text { text: qsTr("The dock icon size is shared with the running dock and updates automatically."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        CheckBox {
+            text: qsTr("Automatically hide the dock")
+            checked: DesktopPreferences.dockAutoHide
+            onToggled: DesktopPreferences.dockAutoHide = checked
+        }
+        Text { text: qsTr("Move the pointer to the dock edge to reveal it. Position and multi-monitor placement still depend on the active Wayland compositor."); color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
         Text { text: qsTr("Top bar clock"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
         ComboBox {
