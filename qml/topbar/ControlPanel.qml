@@ -263,7 +263,7 @@ Window {
                         // clicking this looks identical whether it
                         // worked or not.
                         text: comingSoonTimer.running
-                            ? qsTr("tSettings \u2014 coming soon")
+                            ? qsTr("tSettings unavailable")
                             : qsTr("All settings..")
                         color: panelRoot.foregroundColor
                         font.family: "Inter"
