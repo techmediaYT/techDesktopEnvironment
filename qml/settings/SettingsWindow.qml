@@ -450,25 +450,64 @@ Window {
         Text { text: qsTr("Power actions use systemd-logind; power modes use power-profiles-daemon when installed. Battery state is read from Linux sysfs."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
 
-    Component { id: integrationNotice; ColumnLayout {
+    Component { id: displaySharingNotice; ColumnLayout {
         spacing: 10
-        Text {
-            text: content.page.id === "display-sharing"
-                ? qsTr("Screen sharing and casting are not connected to the desktop portal yet.")
-                : qsTr("User creation and login policy require a privileged account-management service that tDE does not provide yet.")
-            color: Theme.textColor
-            font.pixelSize: 15
-            wrapMode: Text.WordWrap
-            Layout.fillWidth: true
+        Text { text: qsTr("Screen sharing and wireless display"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        Text { text: qsTr("Screen capture is provided by xdg-desktop-portal and the compositor. Applications such as OBS or a remote-desktop server can request access through the portal."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("tSettings does not start an untrusted capture stream itself. Install and configure a portal-compatible sharing application for your compositor."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Button { text: qsTr("Open screen-sharing settings"); onClicked: Qt.openUrlExternally("settings://sharing") }
+    } }
+    Component { id: accountsControls; ColumnLayout {
+        spacing: 12
+        Text { text: Accounts.available ? qsTr("User accounts") : qsTr("AccountsService unavailable"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        Repeater {
+            model: Accounts.users.filter(function(user) { return !user.systemAccount })
+            delegate: Rectangle {
+                required property var modelData
+                Layout.fillWidth: true
+                implicitHeight: 66
+                radius: Theme.cornerRadius
+                color: Qt.rgba(1,1,1,0.06)
+                RowLayout {
+                    anchors.fill: parent; anchors.margins: 10; spacing: 8
+                    ColumnLayout {
+                        Layout.fillWidth: true; spacing: 2
+                        Text { text: modelData.realName.length ? modelData.realName : modelData.name; color: Theme.textColor; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        Text { text: modelData.name + (modelData.accountType === 1 ? qsTr(" · Administrator") : qsTr(" · Standard")) + (modelData.locked ? qsTr(" · Locked") : ""); color: Theme.mutedTextColor; font.pixelSize: 11 }
+                    }
+                    Button { text: modelData.locked ? qsTr("Unlock") : qsTr("Lock"); enabled: Accounts.available && !modelData.current; onClicked: Accounts.setLocked(modelData.path, !modelData.locked) }
+                    Button { text: qsTr("Delete"); enabled: Accounts.available && !modelData.current; onClicked: { deleteAccountDialog.targetPath = modelData.path; deleteAccountDialog.open() } }
+                }
+            }
         }
-        Text {
-            text: content.page.id === "display-sharing"
-                ? qsTr("This page is informational for now. It will need xdg-desktop-portal and compositor-specific screen-capture support before it can safely start or manage a sharing session.")
-                : qsTr("This page is informational for now. tSettings will not create users or change login policy until a proper privileged system service is available.")
-            color: Theme.mutedTextColor
-            font.pixelSize: 12
-            wrapMode: Text.WordWrap
+        Text { text: qsTr("Create an account"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+        TextField { id: newUserName; Layout.fillWidth: true; placeholderText: qsTr("Username (lowercase)") }
+        TextField { id: newUserRealName; Layout.fillWidth: true; placeholderText: qsTr("Full name") }
+        TextField { id: newUserPassword; Layout.fillWidth: true; placeholderText: qsTr("Temporary password (8+ characters)"); echoMode: TextInput.Password }
+        CheckBox { id: newUserAdmin; text: qsTr("Administrator account") }
+        Button {
+            text: qsTr("Create user")
+            enabled: Accounts.available && newUserName.text.length > 0 && newUserPassword.text.length >= 8
+            onClicked: {
+                Accounts.createUser(newUserName.text, newUserRealName.text, newUserPassword.text, newUserAdmin.checked)
+                newUserPassword.text = ""
+                Accounts.refresh()
+            }
+        }
+        RowLayout {
             Layout.fillWidth: true
+            Text { text: Accounts.message; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            Button { text: qsTr("Refresh"); enabled: Accounts.available; onClicked: Accounts.refresh() }
+        }
+        Text { text: qsTr("Account creation, locking and deletion use AccountsService and system authorization. The current account cannot be locked or deleted here. Deleting a user preserves their home folder."); color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Dialog {
+            id: deleteAccountDialog
+            property string targetPath: ""
+            title: qsTr("Delete user account?")
+            modal: true
+            standardButtons: Dialog.Ok | Dialog.Cancel
+            onAccepted: Accounts.deleteUser(targetPath, false)
+            Text { text: qsTr("This removes the account but keeps its home directory and personal files."); color: Theme.textColor; wrapMode: Text.WordWrap }
         }
     } }
     Component { id: dockControls; ColumnLayout { spacing: 14
@@ -778,7 +817,8 @@ Window {
                     Loader { Layout.fillWidth: true; active: content.page.id === "sound"; visible: active; sourceComponent: soundControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "power"; visible: active; sourceComponent: powerControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "dock"; visible: active; sourceComponent: dockControls }
-                    Loader { Layout.fillWidth: true; active: content.page.id === "display-sharing" || content.page.id === "switch-user"; visible: active; sourceComponent: integrationNotice }
+                    Loader { Layout.fillWidth: true; active: content.page.id === "display-sharing"; visible: active; sourceComponent: displaySharingNotice }
+                    Loader { Layout.fillWidth: true; active: content.page.id === "switch-user"; visible: active; sourceComponent: accountsControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "appearance"; visible: active; sourceComponent: appearanceControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "about"; visible: active; sourceComponent: aboutPanel }
 
