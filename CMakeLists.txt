@@ -384,6 +384,7 @@ qt_add_qml_module(tsettings
         qml/decoration/TitleBarControlButton.qml
     RESOURCES
         assets/icons/tsettings.png
+        assets/icons/about-tde.png
         ${TSETTINGS_ICONS}
     SOURCES
         ${TSETTINGS_QML_SOURCES}
