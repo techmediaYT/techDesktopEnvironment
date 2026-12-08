@@ -22,7 +22,7 @@ Window {
     color: "transparent"
     flags: Qt.Window | Qt.FramelessWindowHint
 
-    readonly property color frameColor: Qt.rgba(0.12, 0.12, 0.12, 0.6)
+    readonly property color frameColor: Qt.rgba(Theme.surfaceColor.r, Theme.surfaceColor.g, Theme.surfaceColor.b, 0.92)
     readonly property string iconBase: "qrc:/qt/qml/TDEMoonlight/Settings/assets/icons/settings/"
 
     // Same floating-window black-void workaround as AboutWindow.qml.
@@ -156,7 +156,7 @@ Window {
                             radius: Theme.cornerRadius
                             color: "transparent"
                             border.width: card.selected ? 2 : 0
-                            border.color: "#E070D0"
+                            border.color: Theme.accentColor
                         }
                         Text {
                             anchors.top: maskItem.bottom
@@ -180,6 +180,58 @@ Window {
             }
         }
     }
+
+    Component { id: appearanceControls; ColumnLayout { spacing: 14
+        Text { text: qsTr("Colour theme"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true; spacing: 8
+            Repeater { model: [{id:"dark",label:qsTr("Dark")},{id:"light",label:qsTr("Light")},{id:"system",label:qsTr("System")}]
+                delegate: Rectangle { required property var modelData; Layout.fillWidth: true; height: 48; radius: Theme.cornerRadius
+                    color: Theme.themeName === modelData.id ? Qt.rgba(Theme.accentColor.r,Theme.accentColor.g,Theme.accentColor.b,0.22) : Qt.rgba(1,1,1,0.07)
+                    border.width: Theme.themeName === modelData.id ? 2 : 1; border.color: Theme.themeName === modelData.id ? Theme.accentColor : Qt.rgba(1,1,1,0.08)
+                    Text { anchors.centerIn: parent; text: modelData.label; color: Theme.textColor; font.pixelSize: 13 }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Theme.setTheme(modelData.id) }
+                }
+            }
+        }
+        Text { text: qsTr("Accent colour"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 8 }
+        RowLayout { spacing: 13
+            Repeater { model: [{id:"magenta",c:"#d85bd5"},{id:"violet",c:"#9270ff"},{id:"blue",c:"#579cff"},{id:"teal",c:"#42cdb7"},{id:"rose",c:"#f078a8"}]
+                delegate: Rectangle { required property var modelData; width: 36; height: 36; radius: 18; color: modelData.c; border.width: Theme.accentName === modelData.id ? 3 : 0; border.color: "white"
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Theme.setAccent(modelData.id) }
+                }
+            }
+        }
+        Text { text: qsTr("Your choices are saved automatically."); color: Theme.mutedTextColor; font.pixelSize: 12 }
+    } }
+
+    Component { id: aboutPanel; ColumnLayout { spacing: 12
+        Rectangle { Layout.fillWidth: true; implicitHeight: 174; radius: Theme.cornerRadius
+            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#54208d" }; GradientStop { position: 0.55; color: "#a52cae" }; GradientStop { position: 1; color: "#e06bc8" } }
+            RowLayout { anchors.fill: parent; anchors.margins: 20; spacing: 18
+                Image { Layout.preferredWidth: 82; Layout.preferredHeight: 82; source: "qrc:/qt/qml/TDEMoonlight/Settings/assets/icons/about-tde.png"; fillMode: Image.PreserveAspectFit; smooth: true }
+                ColumnLayout { Layout.fillWidth: true; spacing: 5
+                    Text { text: "techDesktopEnvironment"; color: "white"; font.pixelSize: 23; font.weight: Font.DemiBold; wrapMode: Text.Wrap }
+                    Text { text: qsTr("Moonlight · Linux desktop environment"); color: "#f5dff5"; font.pixelSize: 13 }
+                    Text { text: qsTr("Developed by tCorporation"); color: "#f5dff5"; font.pixelSize: 12 }
+                }
+            }
+        }
+        Text { text: qsTr("System information"); color: Theme.textColor; font.pixelSize: 17; font.weight: Font.DemiBold }
+        GridLayout { Layout.fillWidth: true; columns: 2; columnSpacing: 9; rowSpacing: 9
+            Repeater { model: [{k:qsTr("Operating system"),v:Qt.platform.os},{k:qsTr("Qt framework"),v:"Qt 6"},{k:qsTr("Desktop"),v:"tDE Moonlight"},{k:qsTr("Display"),v:Screen.width + " × " + Screen.height},{k:qsTr("Theme"),v:Theme.themeName},{k:qsTr("Accent"),v:Theme.accentName},{k:qsTr("Window system"),v:"Wayland-first"},{k:qsTr("Project status"),v:qsTr("Early development")}]
+                delegate: Rectangle { required property var modelData; Layout.fillWidth: true; Layout.preferredHeight: 62; radius: Theme.cornerRadius; color: Qt.rgba(1,1,1,0.07)
+                    ColumnLayout { anchors.fill: parent; anchors.margins: 9; spacing: 3
+                        Text { text: modelData.k; color: Theme.mutedTextColor; font.pixelSize: 11 }
+                        Text { text: modelData.v; color: Theme.textColor; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    }
+                }
+            }
+        }
+        Text { text: qsTr("About the project"); color: Theme.textColor; font.pixelSize: 17; font.weight: Font.DemiBold }
+        Text { Layout.fillWidth: true; text: qsTr("tDE is a modular, Wayland-first Linux desktop environment built with Qt 6 and Qt Quick. Moonlight is its visual edition. This project is in early development, so some hardware integrations and session controls are still being implemented."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap }
+        Text { text: "GPL-3.0 · Qt 6 · Wayland-first"; color: Theme.mutedTextColor; font.pixelSize: 11 }
+        Text { text: "github.com/techmediaYT/techDesktopEnvironment"; color: Theme.accentColor; font.pixelSize: 12 }
+    } }
 
     function openPage(id) {
         for (let p of pages) {
@@ -243,7 +295,7 @@ Window {
                         radius: Theme.cornerRadius
                         color: Qt.rgba(1, 1, 1, 0.08)
                         border.width: search.activeFocus ? 1 : 0
-                        border.color: Qt.rgba(0.85, 0.35, 0.8, 0.9)
+                        border.color: Theme.accentColor
 
                         TextInput {
                             id: search
@@ -407,11 +459,12 @@ Window {
                         sourceComponent: wallpaperPicker
                     }
 
+                    Loader { Layout.fillWidth: true; active: content.page.id === "appearance"; visible: active; sourceComponent: appearanceControls }
+                    Loader { Layout.fillWidth: true; active: content.page.id === "about"; visible: active; sourceComponent: aboutPanel }
+
                     Repeater {
                         // The picker above replaces the plain Wallpaper row.
-                        model: content.page.id === "appearance"
-                               ? content.page.rows.filter(r => r.icon !== "wallpaper")
-                               : content.page.rows
+                        model: (content.page.id === "appearance" || content.page.id === "about") ? [] : content.page.rows
                         delegate: Rectangle {
                             id: row
                             required property var modelData
