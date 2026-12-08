@@ -10,6 +10,7 @@
 #include <LayerShellQt/Window>
 
 #include "Theme.h"
+#include "DesktopPreferences.h"
 #include "AppModel.h"
 #include "IconThemeProvider.h"
 #include "DockController.h"
@@ -42,6 +43,7 @@ int main(int argc, char *argv[])
     QIcon::setThemeName(QStringLiteral("Adwaita"));
 
     Theme theme;
+    DesktopPreferences desktopPreferences;
     AppModel appModel;
     DockController dockController;
 #ifdef TDE_TOPLEVEL_TRACKING_ENABLED
@@ -84,6 +86,7 @@ int main(int argc, char *argv[])
 
     qmlRegisterSingletonInstance<Theme>(
         "TDEMoonlight.Dock", 1, 0, "Theme", &theme);
+    qmlRegisterSingletonInstance<DesktopPreferences>("TDEMoonlight.Dock", 1, 0, "DesktopPreferences", &desktopPreferences);
     qmlRegisterSingletonInstance<AppModel>(
         "TDEMoonlight.Dock", 1, 0, "AppSystemModel", &appModel);
     qmlRegisterSingletonInstance<DockController>(
