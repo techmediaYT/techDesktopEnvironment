@@ -1,0 +1,29 @@
+name: Build native Linux desktop
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ pkg-config wayland-protocols \
+            qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
+            qt6-wayland-dev qt6-wayland-dev-tools liblayershellqtinterface-dev
+      - name: Configure
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DTDE_ENABLE_BLUR=OFF \
+            -DTDE_ENABLE_BACKGROUND_SAMPLING=OFF \
+            -DTDE_ENABLE_TOPLEVEL_TRACKING=OFF
+      - name: Build all native components
+        run: cmake --build build --parallel 2
