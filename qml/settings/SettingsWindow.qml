@@ -308,6 +308,22 @@ Window {
             }
             Slider { Layout.fillWidth: true; from: 1; to: 100; stepSize: 1; value: DisplaySettings.brightnessPercent; onMoved: DisplaySettings.setBrightnessPercent(Math.round(value)) }
         }
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: DisplaySettings.nightLightAvailable
+            spacing: 6
+            RowLayout {
+                Layout.fillWidth: true
+                Text { text: qsTr("Night light"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                Switch { checked: DisplaySettings.nightLightEnabled; onToggled: DisplaySettings.setNightLightEnabled(checked) }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Text { text: qsTr("Warmer"); color: Theme.mutedTextColor; font.pixelSize: 12 }
+                Slider { Layout.fillWidth: true; from: 2700; to: 6500; stepSize: 100; value: DisplaySettings.nightLightTemperature; enabled: DisplaySettings.nightLightEnabled; onMoved: DisplaySettings.setNightLightTemperature(Math.round(value / 100) * 100) }
+                Text { text: DisplaySettings.nightLightTemperature + " K"; color: Theme.mutedTextColor; font.pixelSize: 12 }
+            }
+        }
         Repeater {
             model: DisplaySettings.outputs
             delegate: Rectangle {
@@ -349,7 +365,7 @@ Window {
                 }
             }
         }
-        Text { text: qsTr("Resolution and refresh-rate changes use wlr-randr and are available on compatible wlroots Wayland compositors. Advanced fractional scaling, multi-monitor layout and night-light controls are not yet exposed. Brightness requires brightnessctl and supported backlight hardware."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("Resolution, refresh rate, scale and orientation use wlr-randr on wlroots compositors. Night light uses gammastep when installed and supported by the compositor. Brightness requires brightnessctl and supported backlight hardware."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Text { text: DisplaySettings.message; visible: text.length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: soundControls; ColumnLayout {
