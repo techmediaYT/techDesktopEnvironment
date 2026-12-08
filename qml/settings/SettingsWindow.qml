@@ -184,6 +184,7 @@ Window {
 
     Component { id: networkControls; ColumnLayout {
         spacing: 12
+        id: networkPanel
         property string selectedSsid: ""
         property string selectedSecurity: ""
         RowLayout { Layout.fillWidth: true
@@ -203,15 +204,14 @@ Window {
                 Layout.fillWidth: true
                 implicitHeight: 48
                 radius: Theme.cornerRadius
-                color: networkMouse.containsMouse ? Qt.rgba(1,1,1,0.10) : Qt.rgba(1,1,1,0.05)
+                color: Qt.rgba(1,1,1,0.06)
                 RowLayout { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 10
                     ColumnLayout { Layout.fillWidth: true; spacing: 2
                         Text { text: modelData.ssid; color: Theme.textColor; font.pixelSize: 13; elide: Text.ElideRight }
                         Text { text: (modelData.security.length ? modelData.security : qsTr("Open network")) + " · " + modelData.signal + "%"; color: Theme.mutedTextColor; font.pixelSize: 11 }
                     }
-                    Button { text: qsTr("Select"); onClicked: { networkControls.selectedSsid = modelData.ssid; networkControls.selectedSecurity = modelData.security } }
+                    Button { text: qsTr("Select"); onClicked: { networkPanel.selectedSsid = modelData.ssid; networkPanel.selectedSecurity = modelData.security } }
                 }
-                MouseArea { id: networkMouse; anchors.fill: parent; hoverEnabled: true; z: -1 }
             }
         }
         ColumnLayout {
