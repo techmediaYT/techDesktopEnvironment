@@ -17,16 +17,48 @@ class DisplaySettingsModel : public QObject
     Q_PROPERTY(bool available READ available NOTIFY changed)
     Q_PROPERTY(QVariantList outputs READ outputs NOTIFY changed)
     Q_PROPERTY(QString message READ message NOTIFY changed)
+    Q_PROPERTY(bool brightnessAvailable READ brightnessAvailable NOTIFY changed)
+    Q_PROPERTY(int brightnessPercent READ brightnessPercent NOTIFY changed)
 
 public:
     explicit DisplaySettingsModel(QObject *parent = nullptr) : QObject(parent)
     {
         refresh();
+        QProcess which;
+        which.start(QStringLiteral("which"), {QStringLiteral("brightnessctl")});
+        which.waitForFinished(1000);
+        m_brightnessAvailable = which.exitCode() == 0;
+        if (m_brightnessAvailable) refreshBrightness();
     }
 
     bool available() const { return m_available; }
     QVariantList outputs() const { return m_outputs; }
     QString message() const { return m_message; }
+    bool brightnessAvailable() const { return m_brightnessAvailable; }
+    int brightnessPercent() const { return m_brightnessPercent; }
+
+    Q_INVOKABLE void refreshBrightness()
+    {
+        if (!m_brightnessAvailable) return;
+        QProcess process;
+        process.start(QStringLiteral("brightnessctl"), {QStringLiteral("-m")});
+        if (!process.waitForFinished(1200) || process.exitCode() != 0) return;
+        const QString line = QString::fromUtf8(process.readAllStandardOutput()).trimmed();
+        const QStringList fields = line.split(QLatin1Char(','));
+        if (fields.size() < 5) return;
+        QString percentage = fields.at(4).trimmed();
+        percentage.remove(QLatin1Char('%'));
+        bool ok = false;
+        const int value = percentage.toInt(&ok);
+        if (ok && value != m_brightnessPercent) { m_brightnessPercent = qBound(0, value, 100); emit changed(); }
+    }
+
+    Q_INVOKABLE void setBrightnessPercent(int percent)
+    {
+        if (!m_brightnessAvailable) return;
+        const int value = qBound(1, percent, 100);
+        if (QProcess::execute(QStringLiteral("brightnessctl"), {QStringLiteral("set"), QStringLiteral("%1%").arg(value)}) == 0) refreshBrightness();
+    }
 
     Q_INVOKABLE void refresh()
     {
@@ -143,6 +175,8 @@ signals:
 
 private:
     bool m_available = false;
+    bool m_brightnessAvailable = false;
+    int m_brightnessPercent = 100;
     QVariantList m_outputs;
     QString m_message;
 };
