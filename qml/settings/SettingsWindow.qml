@@ -182,16 +182,52 @@ Window {
     }
 
 
-    Component { id: networkControls; ColumnLayout { spacing: 12
+    Component { id: networkControls; ColumnLayout {
+        spacing: 12
+        property string selectedSsid: ""
+        property string selectedSecurity: ""
         RowLayout { Layout.fillWidth: true
             ColumnLayout { Layout.fillWidth: true
                 Text { text: qsTr("Wi-Fi"); color: Theme.textColor; font.pixelSize: 15 }
                 Text { text: !NetworkStatus.available ? qsTr("NetworkManager unavailable") : !NetworkStatus.wifiHardwareEnabled ? qsTr("Off") : NetworkStatus.wifiConnected ? NetworkStatus.wifiSsid : qsTr("Not connected"); color: Theme.mutedTextColor; font.pixelSize: 12 }
             }
+            Button { text: NetworkStatus.scanning ? qsTr("Scanning…") : qsTr("Scan networks"); enabled: NetworkStatus.available && NetworkStatus.wifiHardwareEnabled && !NetworkStatus.scanning; onClicked: NetworkStatus.scanWifi() }
             Switch { checked: NetworkStatus.wifiHardwareEnabled; enabled: NetworkStatus.available; onToggled: NetworkStatus.wifiHardwareEnabled = checked }
         }
+        Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
+        Text { text: qsTr("Available networks"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+        Repeater {
+            model: NetworkStatus.wifiNetworks
+            delegate: Rectangle {
+                required property var modelData
+                Layout.fillWidth: true
+                implicitHeight: 48
+                radius: Theme.cornerRadius
+                color: networkMouse.containsMouse ? Qt.rgba(1,1,1,0.10) : Qt.rgba(1,1,1,0.05)
+                RowLayout { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 10
+                    ColumnLayout { Layout.fillWidth: true; spacing: 2
+                        Text { text: modelData.ssid; color: Theme.textColor; font.pixelSize: 13; elide: Text.ElideRight }
+                        Text { text: (modelData.security.length ? modelData.security : qsTr("Open network")) + " · " + modelData.signal + "%"; color: Theme.mutedTextColor; font.pixelSize: 11 }
+                    }
+                    Button { text: qsTr("Select"); onClicked: { networkControls.selectedSsid = modelData.ssid; networkControls.selectedSecurity = modelData.security } }
+                }
+                MouseArea { id: networkMouse; anchors.fill: parent; hoverEnabled: true; z: -1 }
+            }
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: networkControls.selectedSsid.length > 0
+            spacing: 7
+            Text { text: qsTr("Connect to %1").arg(networkControls.selectedSsid); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+            TextField { id: wifiPassword; Layout.fillWidth: true; visible: networkControls.selectedSecurity.length > 0; placeholderText: qsTr("Network password"); echoMode: TextInput.Password }
+            RowLayout { Layout.fillWidth: true
+                Button { text: qsTr("Connect"); enabled: NetworkStatus.available; onClicked: { NetworkStatus.connectWifi(networkControls.selectedSsid, wifiPassword.text); wifiPassword.text = "" } }
+                Button { text: qsTr("Cancel"); onClicked: networkControls.selectedSsid = "" }
+            }
+        }
+        Text { text: NetworkStatus.operationMessage; visible: text.length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Text { text: NetworkStatus.ethernetConnected ? qsTr("Ethernet · Connected") : qsTr("Ethernet · Disconnected"); color: Theme.textColor; font.pixelSize: 14 }
-        Text { text: qsTr("Wi-Fi power and Ethernet status use NetworkManager. Joining networks, VPN and hotspot controls are not yet available."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("Wi-Fi scanning and connection use NetworkManager's nmcli utility. VPN and hotspot setup still need dedicated configuration support."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: bluetoothControls; ColumnLayout { spacing: 12
         RowLayout { Layout.fillWidth: true
