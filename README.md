@@ -68,6 +68,7 @@ sudo apt install cmake g++ pkg-config wayland-protocols plasma-wayland-protocols
 - BlueZ and `bluetoothctl` for Bluetooth discovery, pairing and connections
 - `wlr-randr` for display mode, scale and orientation controls on compatible wlroots compositors
 - `brightnessctl` plus supported backlight hardware for screen brightness
+- `power-profiles-daemon` (`powerprofilesctl`) for balanced/performance/power-saver modes
 - any MPRIS media player for the media card
 
 ---
