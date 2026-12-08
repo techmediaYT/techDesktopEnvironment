@@ -213,6 +213,7 @@ signals:
     void changed();
 
 private:
+    int applyNightLight() { return QProcess::execute(QStringLiteral("gammastep"), {QStringLiteral("-O"), QString::number(m_nightLightTemperature)}); }
     bool m_available = false;
     bool m_brightnessAvailable = false;
     int m_brightnessPercent = 100;
