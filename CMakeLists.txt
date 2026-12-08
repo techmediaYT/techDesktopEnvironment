@@ -478,6 +478,7 @@ target_link_libraries(about-tde PRIVATE
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
+    Qt6::DBus
     ${TDE_BLUR_LIBS}
 )
 
