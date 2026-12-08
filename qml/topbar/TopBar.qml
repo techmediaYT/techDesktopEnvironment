@@ -59,7 +59,7 @@ Window {
             Layout.alignment: Qt.AlignVCenter
 
             NotifPill {
-                label: Qt.formatTime(clock.currentTime, "h:mm")
+                label: Qt.formatTime(clock.currentTime, DesktopPreferences.clockFormat === "24h" ? "HH:mm" : "h:mm")
                 pillRadius: 28
                 fontPixelSize: 18
                 textColor: root.foregroundColor
