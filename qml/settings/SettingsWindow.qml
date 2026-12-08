@@ -402,7 +402,12 @@ Window {
             currentIndex: DesktopPreferences.clockFormat === "24h" ? 1 : 0
             onActivated: DesktopPreferences.clockFormat = model[index].value
         }
-        Text { text: qsTr("The clock format is shared with the top bar and updates as soon as the top bar reads the preference."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        CheckBox {
+            text: qsTr("Show battery percentage in the top bar")
+            checked: DesktopPreferences.showBatteryPercentage
+            onToggled: DesktopPreferences.showBatteryPercentage = checked
+        }
+        Text { text: qsTr("Clock and battery indicator preferences are shared with the running top bar and synchronize automatically."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: appearanceControls; ColumnLayout { spacing: 14
         Text { text: qsTr("Colour theme"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
