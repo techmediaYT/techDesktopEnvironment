@@ -31,6 +31,9 @@ class VolumeModel : public QObject
     Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY changed)
     Q_PROPERTY(QVariantList outputDevices READ outputDevices NOTIFY devicesChanged)
     Q_PROPERTY(QVariantList inputDevices READ inputDevices NOTIFY devicesChanged)
+    Q_PROPERTY(int inputVolumePercent READ inputVolumePercent NOTIFY changed)
+    Q_PROPERTY(bool inputMuted READ inputMuted NOTIFY changed)
+    Q_PROPERTY(QVariantList appStreams READ appStreams NOTIFY devicesChanged)
 
 public:
     explicit VolumeModel(QObject *parent = nullptr) : QObject(parent)
@@ -67,6 +70,9 @@ public:
     bool muted() const { return m_muted; }
     QVariantList outputDevices() const { return m_outputDevices; }
     QVariantList inputDevices() const { return m_inputDevices; }
+    int inputVolumePercent() const { return m_inputVolumePercent; }
+    bool inputMuted() const { return m_inputMuted; }
+    QVariantList appStreams() const { return m_appStreams; }
 
     Q_INVOKABLE void refreshDevices()
     {
@@ -76,13 +82,15 @@ public:
         if (!process.waitForFinished(1800) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) return;
         QVariantList outputs;
         QVariantList inputs;
+        QVariantList streams;
         QString section;
         const QString output = QString::fromUtf8(process.readAllStandardOutput());
         const QRegularExpression rowRe(QStringLiteral("^\\s*[*]?\\s*(\\d+)\\.\\s+(.+?)(?:\\s+\\[vol:.*)?$"));
         for (const QString &line : output.split(QLatin1Char('\n'))) {
             if (line.contains(QStringLiteral("Sinks:"))) { section = QStringLiteral("sink"); continue; }
             if (line.contains(QStringLiteral("Sources:"))) { section = QStringLiteral("source"); continue; }
-            if (line.contains(QStringLiteral("Filters:")) || line.contains(QStringLiteral("Streams:"))) { section.clear(); continue; }
+            if (line.contains(QStringLiteral("Streams:"))) { section = QStringLiteral("stream"); continue; }
+            if (line.contains(QStringLiteral("Filters:"))) { section.clear(); continue; }
             if (section.isEmpty()) continue;
             QString normalized = line;
             normalized.remove(QRegularExpression(QStringLiteral("[│├└─]")));
@@ -92,11 +100,14 @@ public:
             item.insert(QStringLiteral("id"), match.captured(1));
             item.insert(QStringLiteral("name"), match.captured(2).trimmed());
             item.insert(QStringLiteral("isDefault"), line.contains(QLatin1Char('*')));
-            if (section == QStringLiteral("sink")) outputs.append(item); else inputs.append(item);
+            if (section == QStringLiteral("sink")) outputs.append(item);
+            else if (section == QStringLiteral("source")) inputs.append(item);
+            else streams.append(item);
         }
-        if (outputs != m_outputDevices || inputs != m_inputDevices) {
+        if (outputs != m_outputDevices || inputs != m_inputDevices || streams != m_appStreams) {
             m_outputDevices = outputs;
             m_inputDevices = inputs;
+            m_appStreams = streams;
             emit devicesChanged();
         }
     }
@@ -110,6 +121,36 @@ public:
     {
         if (!m_available || id.isEmpty()) return;
         if (QProcess::execute(QStringLiteral("wpctl"), {QStringLiteral("set-default"), id}) == 0) refreshDevices();
+    }
+
+    Q_INVOKABLE void setInputVolumePercent(int percent)
+    {
+        if (!m_available) return;
+        const QString fraction = QString::number(qBound(0, percent, 100) / 100.0, 'f', 2);
+        QProcess::execute(QStringLiteral("wpctl"), {QStringLiteral("set-volume"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@"), fraction});
+        refresh();
+    }
+
+    Q_INVOKABLE void setInputMuted(bool muted)
+    {
+        if (!m_available) return;
+        QProcess::execute(QStringLiteral("wpctl"), {QStringLiteral("set-mute"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@"), muted ? QStringLiteral("1") : QStringLiteral("0")});
+        refresh();
+    }
+
+    Q_INVOKABLE void setApplicationVolume(const QString &id, int percent)
+    {
+        if (!m_available || id.isEmpty()) return;
+        const QString fraction = QString::number(qBound(0, percent, 150) / 100.0, 'f', 2);
+        QProcess::execute(QStringLiteral("wpctl"), {QStringLiteral("set-volume"), id, fraction});
+        refreshDevices();
+    }
+
+    Q_INVOKABLE void setApplicationMuted(const QString &id, bool muted)
+    {
+        if (!m_available || id.isEmpty()) return;
+        QProcess::execute(QStringLiteral("wpctl"), {QStringLiteral("set-mute"), id, muted ? QStringLiteral("1") : QStringLiteral("0")});
+        refreshDevices();
     }
 
     void setVolumePercent(int percent)
@@ -170,6 +211,18 @@ private:
             if (newPercent != m_volumePercent) { m_volumePercent = newPercent; changedAny = true; }
         }
 
+        QProcess getInput;
+        getInput.start(QStringLiteral("wpctl"), {QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@")});
+        if (getInput.waitForFinished(1000) && getInput.exitStatus() == QProcess::NormalExit && getInput.exitCode() == 0) {
+            const QString inputOutput = QString::fromUtf8(getInput.readAllStandardOutput());
+            const auto inputMatch = re.match(inputOutput);
+            if (inputMatch.hasMatch()) {
+                const int nextInput = qRound(inputMatch.captured(1).toDouble() * 100.0);
+                if (nextInput != m_inputVolumePercent) { m_inputVolumePercent = nextInput; changedAny = true; }
+            }
+            const bool nextInputMuted = inputOutput.contains(QStringLiteral("[MUTED]"));
+            if (nextInputMuted != m_inputMuted) { m_inputMuted = nextInputMuted; changedAny = true; }
+        }
         const bool newMuted = output.contains(QStringLiteral("[MUTED]"));
         if (newMuted != m_muted) { m_muted = newMuted; changedAny = true; }
 
@@ -181,7 +234,10 @@ private:
     bool m_available = false;
     int m_volumePercent = 0;
     bool m_muted = false;
+    int m_inputVolumePercent = 0;
+    bool m_inputMuted = false;
     QTimer m_pollTimer;
     QVariantList m_outputDevices;
     QVariantList m_inputDevices;
+    QVariantList m_appStreams;
 };
