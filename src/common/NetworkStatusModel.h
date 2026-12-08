@@ -96,11 +96,13 @@ public:
                 const QStringList lines = output.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
                 for (const QString &line : lines) {
                     const QStringList fields = line.split(QLatin1Char(':'));
-                    if (fields.isEmpty() || fields.first().trimmed().isEmpty()) continue;
+                    if (fields.size() < 3) continue;
+                    const QString ssid = fields.mid(0, fields.size() - 2).join(QLatin1Char(':')).trimmed();
+                    if (ssid.isEmpty()) continue;
                     QVariantMap item;
-                    item.insert(QStringLiteral("ssid"), fields.value(0).trimmed());
-                    item.insert(QStringLiteral("signal"), fields.value(1).trimmed().toInt());
-                    item.insert(QStringLiteral("security"), fields.value(2).trimmed());
+                    item.insert(QStringLiteral("ssid"), ssid);
+                    item.insert(QStringLiteral("signal"), fields.at(fields.size() - 2).trimmed().toInt());
+                    item.insert(QStringLiteral("security"), fields.last().trimmed());
                     bool duplicate = false;
                     for (const QVariant &existing : found) {
                         if (existing.toMap().value(QStringLiteral("ssid")).toString() == item.value(QStringLiteral("ssid")).toString()) { duplicate = true; break; }
