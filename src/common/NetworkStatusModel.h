@@ -118,6 +118,13 @@ public:
             emit networksChanged();
             process->deleteLater();
         });
+        connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
+            if (error != QProcess::FailedToStart) return;
+            m_scanning = false;
+            m_operationMessage = QStringLiteral("nmcli is not installed or could not be started.");
+            emit networksChanged();
+            process->deleteLater();
+        });
         process->start(QStringLiteral("nmcli"), {QStringLiteral("--terse"), QStringLiteral("--escape"), QStringLiteral("no"), QStringLiteral("--fields"), QStringLiteral("SSID,SIGNAL,SECURITY"), QStringLiteral("device"), QStringLiteral("wifi"), QStringLiteral("list"), QStringLiteral("--rescan"), QStringLiteral("yes")});
     }
 
@@ -137,6 +144,13 @@ public:
                 ? QStringLiteral("Connected to %1").arg(ssid)
                 : (output.trimmed().isEmpty() ? QStringLiteral("Could not connect to %1").arg(ssid) : output.trimmed());
             refresh();
+            emit networksChanged();
+            process->deleteLater();
+        });
+        connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
+            if (error != QProcess::FailedToStart) return;
+            m_connecting = false;
+            m_operationMessage = QStringLiteral("nmcli is not installed or could not be started.");
             emit networksChanged();
             process->deleteLater();
         });
