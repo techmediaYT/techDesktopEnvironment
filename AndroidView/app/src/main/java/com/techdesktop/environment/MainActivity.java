@@ -7,6 +7,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
 import android.content.Intent;
 import android.net.Uri;
 
@@ -18,6 +19,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         webView = new WebView(this);
         setContentView(webView);
+        webView.addJavascriptInterface(new AppBridge(), "tDEAndroid");
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -35,6 +37,12 @@ public class MainActivity extends Activity {
             }
         });
         if (state == null) webView.loadUrl(HOME); else webView.restoreState(state);
+    }
+
+    private class AppBridge {
+        @JavascriptInterface public void exitApp() {
+            runOnUiThread(() -> finishAndRemoveTask());
+        }
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
