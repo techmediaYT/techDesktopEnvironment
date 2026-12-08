@@ -6,6 +6,9 @@
 #include <QDBusInterface>
 #include <QDBusReply>
 #include <QDebug>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QStringList>
 
 // Real power/session actions via org.freedesktop.login1 (systemd-
 // logind, system bus) -- the standard way every logind-based desktop
@@ -33,10 +36,14 @@ class PowerManager : public QObject
     Q_PROPERTY(bool canSuspend READ canSuspend NOTIFY changed)
     Q_PROPERTY(bool canHibernate READ canHibernate NOTIFY changed)
     Q_PROPERTY(bool canLock READ canLock NOTIFY changed)
+    Q_PROPERTY(bool profilesAvailable READ profilesAvailable NOTIFY changed)
+    Q_PROPERTY(QStringList powerProfiles READ powerProfiles NOTIFY changed)
+    Q_PROPERTY(QString activeProfile READ activeProfile NOTIFY changed)
 
 public:
     explicit PowerManager(QObject *parent = nullptr) : QObject(parent)
     {
+        refreshProfiles();
         m_managerIface = new QDBusInterface(
             QStringLiteral("org.freedesktop.login1"),
             QStringLiteral("/org/freedesktop/login1"),
@@ -75,6 +82,44 @@ public:
     bool canSuspend() const { return m_canSuspend; }
     bool canHibernate() const { return m_canHibernate; }
     bool canLock() const { return !m_sessionPath.isEmpty(); }
+    bool profilesAvailable() const { return m_profilesAvailable; }
+    QStringList powerProfiles() const { return m_powerProfiles; }
+    QString activeProfile() const { return m_activeProfile; }
+
+    Q_INVOKABLE void refreshProfiles()
+    {
+        QProcess list;
+        list.start(QStringLiteral("powerprofilesctl"), {QStringLiteral("list")});
+        if (!list.waitForFinished(1500) || list.exitStatus() != QProcess::NormalExit || list.exitCode() != 0) {
+            if (m_profilesAvailable) { m_profilesAvailable = false; m_powerProfiles.clear(); m_activeProfile.clear(); emit changed(); }
+            return;
+        }
+        QStringList profiles;
+        const QRegularExpression profileRe(QStringLiteral("^\\\\s*[*]?\\\\s*([A-Za-z0-9_-]+):\\\\s*$"));
+        const QString output = QString::fromUtf8(list.readAllStandardOutput());
+        for (const QString &line : output.split(QLatin1Char('\\n'), Qt::SkipEmptyParts)) {
+            const auto match = profileRe.match(line);
+            if (match.hasMatch()) profiles.append(match.captured(1));
+        }
+        QProcess get;
+        get.start(QStringLiteral("powerprofilesctl"), {QStringLiteral("get")});
+        QString active;
+        if (get.waitForFinished(1000) && get.exitStatus() == QProcess::NormalExit && get.exitCode() == 0)
+            active = QString::fromUtf8(get.readAllStandardOutput()).trimmed();
+        if (profiles != m_powerProfiles || active != m_activeProfile || !m_profilesAvailable) {
+            m_powerProfiles = profiles;
+            m_activeProfile = active;
+            m_profilesAvailable = !profiles.isEmpty();
+            emit changed();
+        }
+    }
+
+    Q_INVOKABLE void setPowerProfile(const QString &profile)
+    {
+        if (!m_profilesAvailable || !m_powerProfiles.contains(profile)) return;
+        if (QProcess::execute(QStringLiteral("powerprofilesctl"), {QStringLiteral("set"), profile}) == 0)
+            refreshProfiles();
+    }
 
 public slots:
     // interactive=true (the "true" arguments below) lets logind/polkit
@@ -176,4 +221,7 @@ private:
     bool m_canReboot = false;
     bool m_canSuspend = false;
     bool m_canHibernate = false;
+    bool m_profilesAvailable = false;
+    QStringList m_powerProfiles;
+    QString m_activeProfile;
 };
