@@ -158,11 +158,16 @@ endif()
 add_library(tde_common OBJECT
     src/common/AppModel.cpp
     src/common/AppModel.h
-    # Header-only QObject (Q_OBJECT): AUTOMOC only runs on headers that are
-    # listed as target sources, otherwise its vtable/staticMetaObject never
-    # get generated -> "undefined reference to vtable for ToplevelTracker".
-    src/common/ToplevelTracker.h
 )
+
+# Header-only QObject (Q_OBJECT): AUTOMOC only runs on headers that are
+# listed as target sources, otherwise its vtable/staticMetaObject never
+# get generated. Only add the header when its protocol backend is enabled;
+# otherwise moc would try to include generated Wayland headers that were
+# deliberately not produced by the disabled protocol target.
+if(TDE_ENABLE_TOPLEVEL_TRACKING)
+    target_sources(tde_common PRIVATE src/common/ToplevelTracker.h)
+endif()
 
 target_include_directories(tde_common PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common
