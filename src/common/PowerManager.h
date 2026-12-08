@@ -9,6 +9,9 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStringList>
+#include <QSettings>
+#include <QFile>
+#include <QStandardPaths>
 
 // Real power/session actions via org.freedesktop.login1 (systemd-
 // logind, system bus) -- the standard way every logind-based desktop
@@ -39,11 +42,21 @@ class PowerManager : public QObject
     Q_PROPERTY(bool profilesAvailable READ profilesAvailable NOTIFY changed)
     Q_PROPERTY(QStringList powerProfiles READ powerProfiles NOTIFY changed)
     Q_PROPERTY(QString activeProfile READ activeProfile NOTIFY changed)
+    Q_PROPERTY(bool idleActionsAvailable READ idleActionsAvailable NOTIFY changed)
+    Q_PROPERTY(bool screenOffAvailable READ screenOffAvailable NOTIFY changed)
+    Q_PROPERTY(int idleLockSeconds READ idleLockSeconds NOTIFY changed)
+    Q_PROPERTY(int screenOffSeconds READ screenOffSeconds NOTIFY changed)
 
 public:
     explicit PowerManager(QObject *parent = nullptr) : QObject(parent)
     {
         refreshProfiles();
+        m_idleActionsAvailable = !QStandardPaths::findExecutable(QStringLiteral("swayidle")).isEmpty();
+        m_screenOffAvailable = !QStandardPaths::findExecutable(QStringLiteral("wlopm")).isEmpty();
+        QSettings idleSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
+        m_idleLockSeconds = idleSettings.value(QStringLiteral("power/idleLockSeconds"), 0).toInt();
+        m_screenOffSeconds = idleSettings.value(QStringLiteral("power/screenOffSeconds"), 0).toInt();
+        if (m_idleActionsAvailable && (m_idleLockSeconds > 0 || m_screenOffSeconds > 0)) applyIdleActions();
         m_managerIface = new QDBusInterface(
             QStringLiteral("org.freedesktop.login1"),
             QStringLiteral("/org/freedesktop/login1"),
@@ -85,6 +98,22 @@ public:
     bool profilesAvailable() const { return m_profilesAvailable; }
     QStringList powerProfiles() const { return m_powerProfiles; }
     QString activeProfile() const { return m_activeProfile; }
+    bool idleActionsAvailable() const { return m_idleActionsAvailable; }
+    bool screenOffAvailable() const { return m_screenOffAvailable; }
+    int idleLockSeconds() const { return m_idleLockSeconds; }
+    int screenOffSeconds() const { return m_screenOffSeconds; }
+
+    Q_INVOKABLE void setIdleTimeouts(int lockSeconds, int screenSeconds)
+    {
+        if (!m_idleActionsAvailable) return;
+        m_idleLockSeconds = qBound(0, lockSeconds, 7200);
+        m_screenOffSeconds = m_screenOffAvailable ? qBound(0, screenSeconds, 7200) : 0;
+        QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
+        settings.setValue(QStringLiteral("power/idleLockSeconds"), m_idleLockSeconds);
+        settings.setValue(QStringLiteral("power/screenOffSeconds"), m_screenOffSeconds);
+        applyIdleActions();
+        emit changed();
+    }
 
     Q_INVOKABLE void refreshProfiles()
     {
@@ -224,4 +253,8 @@ private:
     bool m_profilesAvailable = false;
     QStringList m_powerProfiles;
     QString m_activeProfile;
+    bool m_idleActionsAvailable = false;
+    bool m_screenOffAvailable = false;
+    int m_idleLockSeconds = 0;
+    int m_screenOffSeconds = 0;
 };
