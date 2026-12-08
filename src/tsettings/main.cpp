@@ -13,14 +13,10 @@
 #include "PanelBlur.h"
 #endif
 
-// tSettings -- the full system settings app referenced from
-// ControlPanel.qml's "All settings.." row. Not implemented yet: this is
-// a real, buildable placeholder (not a dangling reference to a binary
-// that doesn't exist) that shows a single "coming soon" window and
-// accepts the --page flag SettingsLauncher already passes, so wiring
-// deep-links from other panels (Wi-Fi tile's "..." button, for example)
-// doesn't need to change again once the real panels land -- only
-// SettingsWindow.qml's content does.
+// tSettings -- native Qt Quick settings application. Appearance preferences
+// are persisted through QSettings; wallpaper selection is handled by the
+// desktop daemon over D-Bus. Hardware/session controls are progressively
+// connected to their respective Linux services.
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
@@ -34,7 +30,7 @@ int main(int argc, char *argv[])
     parser.addHelpOption();
     QCommandLineOption pageOption(
         QStringLiteral("page"),
-        QStringLiteral("Open directly to a specific settings page (not implemented yet)."),
+        QStringLiteral("Open directly to a specific settings page."),
         QStringLiteral("page"));
     parser.addOption(pageOption);
     parser.process(app);
