@@ -14,6 +14,7 @@
 #include "VolumeModel.h"
 #include "PowerManager.h"
 #include "BatteryMonitor.h"
+#include "DisplaySettingsModel.h"
 #ifdef TDE_BLUR_ENABLED
 #include "PanelBlur.h"
 #endif
