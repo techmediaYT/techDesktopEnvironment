@@ -6,6 +6,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <QStringList>
+#include <QSettings>
 
 // Display configuration through wlr-randr. This is the standard output
 // configuration utility for wlroots-based Wayland compositors (including
@@ -19,6 +20,9 @@ class DisplaySettingsModel : public QObject
     Q_PROPERTY(QString message READ message NOTIFY changed)
     Q_PROPERTY(bool brightnessAvailable READ brightnessAvailable NOTIFY changed)
     Q_PROPERTY(int brightnessPercent READ brightnessPercent NOTIFY changed)
+    Q_PROPERTY(bool nightLightAvailable READ nightLightAvailable NOTIFY changed)
+    Q_PROPERTY(bool nightLightEnabled READ nightLightEnabled NOTIFY changed)
+    Q_PROPERTY(int nightLightTemperature READ nightLightTemperature NOTIFY changed)
 
 public:
     explicit DisplaySettingsModel(QObject *parent = nullptr) : QObject(parent)
@@ -29,6 +33,14 @@ public:
         which.waitForFinished(1000);
         m_brightnessAvailable = which.exitCode() == 0;
         if (m_brightnessAvailable) refreshBrightness();
+        QProcess night;
+        night.start(QStringLiteral("which"), {QStringLiteral("gammastep")});
+        night.waitForFinished(1000);
+        m_nightLightAvailable = night.exitCode() == 0;
+        QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
+        m_nightLightEnabled = settings.value(QStringLiteral("display/nightLightEnabled"), false).toBool();
+        m_nightLightTemperature = qBound(2700, settings.value(QStringLiteral("display/nightLightTemperature"), 4500).toInt(), 6500);
+        if (m_nightLightAvailable && m_nightLightEnabled) applyNightLight();
     }
 
     bool available() const { return m_available; }
@@ -36,6 +48,27 @@ public:
     QString message() const { return m_message; }
     bool brightnessAvailable() const { return m_brightnessAvailable; }
     int brightnessPercent() const { return m_brightnessPercent; }
+    bool nightLightAvailable() const { return m_nightLightAvailable; }
+    bool nightLightEnabled() const { return m_nightLightEnabled; }
+    int nightLightTemperature() const { return m_nightLightTemperature; }
+
+    Q_INVOKABLE void setNightLightEnabled(bool enabled)
+    {
+        if (!m_nightLightAvailable) return;
+        const int result = enabled ? applyNightLight() : QProcess::execute(QStringLiteral("gammastep"), {QStringLiteral("-x")});
+        if (result != 0) { m_message = QStringLiteral("Could not change night-light state. Check compositor gamma-control support."); emit changed(); return; }
+        m_nightLightEnabled = enabled;
+        QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue(QStringLiteral("display/nightLightEnabled"), enabled);
+        emit changed();
+    }
+
+    Q_INVOKABLE void setNightLightTemperature(int temperature)
+    {
+        m_nightLightTemperature = qBound(2700, temperature, 6500);
+        QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue(QStringLiteral("display/nightLightTemperature"), m_nightLightTemperature);
+        if (m_nightLightEnabled) applyNightLight();
+        emit changed();
+    }
 
     Q_INVOKABLE void refreshBrightness()
     {
@@ -183,6 +216,9 @@ private:
     bool m_available = false;
     bool m_brightnessAvailable = false;
     int m_brightnessPercent = 100;
+    bool m_nightLightAvailable = false;
+    bool m_nightLightEnabled = false;
+    int m_nightLightTemperature = 4500;
     QVariantList m_outputs;
     QString m_message;
 };
