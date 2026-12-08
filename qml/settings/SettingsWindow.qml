@@ -268,6 +268,17 @@ Window {
             }
             Button { text: qsTr("Refresh"); onClicked: DisplaySettings.refresh() }
         }
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: DisplaySettings.brightnessAvailable
+            spacing: 6
+            RowLayout { Layout.fillWidth: true
+                Text { text: qsTr("Screen brightness"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+                Item { Layout.fillWidth: true }
+                Text { text: DisplaySettings.brightnessPercent + "%"; color: Theme.mutedTextColor; font.pixelSize: 12 }
+            }
+            Slider { Layout.fillWidth: true; from: 1; to: 100; stepSize: 1; value: DisplaySettings.brightnessPercent; onMoved: DisplaySettings.setBrightnessPercent(Math.round(value)) }
+        }
         Repeater {
             model: DisplaySettings.outputs
             delegate: Rectangle {
@@ -309,7 +320,7 @@ Window {
                 }
             }
         }
-        Text { text: qsTr("Resolution and refresh-rate changes use wlr-randr and are available on compatible wlroots Wayland compositors. Advanced fractional scaling, multi-monitor layout and night-light controls are not yet exposed."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("Resolution and refresh-rate changes use wlr-randr and are available on compatible wlroots Wayland compositors. Advanced fractional scaling, multi-monitor layout and night-light controls are not yet exposed. Brightness requires brightnessctl and supported backlight hardware."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Text { text: DisplaySettings.message; visible: text.length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: soundControls; ColumnLayout {
