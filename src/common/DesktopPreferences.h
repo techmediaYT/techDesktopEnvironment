@@ -15,6 +15,7 @@ class DesktopPreferences : public QObject
     Q_PROPERTY(int dockIconSize READ dockIconSize WRITE setDockIconSize NOTIFY changed)
     Q_PROPERTY(QString clockFormat READ clockFormat WRITE setClockFormat NOTIFY changed)
     Q_PROPERTY(bool showBatteryPercentage READ showBatteryPercentage WRITE setShowBatteryPercentage NOTIFY changed)
+    Q_PROPERTY(bool dockAutoHide READ dockAutoHide WRITE setDockAutoHide NOTIFY changed)
 
 public:
     explicit DesktopPreferences(QObject *parent = nullptr) : QObject(parent)
@@ -23,6 +24,7 @@ public:
         m_dockIconSize = settings.value(QStringLiteral("desktop/dockIconSize"), 56).toInt();
         m_clockFormat = settings.value(QStringLiteral("desktop/clockFormat"), QStringLiteral("12h")).toString();
         m_showBatteryPercentage = settings.value(QStringLiteral("desktop/showBatteryPercentage"), true).toBool();
+        m_dockAutoHide = settings.value(QStringLiteral("desktop/dockAutoHide"), false).toBool();
         if (m_clockFormat != QStringLiteral("12h") && m_clockFormat != QStringLiteral("24h"))
             m_clockFormat = QStringLiteral("12h");
         m_dockIconSize = qBound(36, m_dockIconSize, 64);
@@ -34,6 +36,15 @@ public:
     int dockIconSize() const { return m_dockIconSize; }
     QString clockFormat() const { return m_clockFormat; }
     bool showBatteryPercentage() const { return m_showBatteryPercentage; }
+    bool dockAutoHide() const { return m_dockAutoHide; }
+
+    void setDockAutoHide(bool value)
+    {
+        if (value == m_dockAutoHide) return;
+        m_dockAutoHide = value;
+        QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue(QStringLiteral("desktop/dockAutoHide"), value);
+        emit changed();
+    }
 
     void setShowBatteryPercentage(bool value)
     {
@@ -71,10 +82,12 @@ private:
         const int size = qBound(36, settings.value(QStringLiteral("desktop/dockIconSize"), 56).toInt(), 64);
         const QString format = settings.value(QStringLiteral("desktop/clockFormat"), QStringLiteral("12h")).toString();
         const bool showBattery = settings.value(QStringLiteral("desktop/showBatteryPercentage"), true).toBool();
+        const bool autoHide = settings.value(QStringLiteral("desktop/dockAutoHide"), false).toBool();
         bool any = false;
         if (size != m_dockIconSize) { m_dockIconSize = size; any = true; }
         if ((format == QStringLiteral("12h") || format == QStringLiteral("24h")) && format != m_clockFormat) { m_clockFormat = format; any = true; }
         if (showBattery != m_showBatteryPercentage) { m_showBatteryPercentage = showBattery; any = true; }
+        if (autoHide != m_dockAutoHide) { m_dockAutoHide = autoHide; any = true; }
         if (any) emit changed();
     }
 
@@ -82,5 +95,6 @@ private:
     int m_dockIconSize = 56;
     QString m_clockFormat = QStringLiteral("12h");
     bool m_showBatteryPercentage = true;
+    bool m_dockAutoHide = false;
     QTimer m_reloadTimer;
 };
