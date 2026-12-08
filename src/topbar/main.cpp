@@ -8,6 +8,7 @@
 #include <LayerShellQt/Window>
 
 #include "Theme.h"
+#include "DesktopPreferences.h"
 #include "BatteryMonitor.h"
 #include "IconThemeProvider.h"
 #include "LayerShellHelper.h"
@@ -53,6 +54,7 @@ int main(int argc, char *argv[])
     // Lives for the duration of main() -- the QML singleton registration
     // below stores a pointer to it, so it must outlive the QML engine.
     Theme theme;
+    DesktopPreferences desktopPreferences;
     BatteryMonitor batteryMonitor;
     NetworkStatusModel networkStatus;
     BluetoothStatusModel bluetoothStatus;
@@ -96,6 +98,7 @@ int main(int argc, char *argv[])
 
     qmlRegisterSingletonInstance<Theme>(
         "TDEMoonlight.TopBar", 1, 0, "Theme", &theme);
+    qmlRegisterSingletonInstance<DesktopPreferences>("TDEMoonlight.TopBar", 1, 0, "DesktopPreferences", &desktopPreferences);
     qmlRegisterSingletonInstance<BatteryMonitor>(
         "TDEMoonlight.TopBar", 1, 0, "BatteryMonitor", &batteryMonitor);
     qmlRegisterSingletonInstance<LayerShellHelper>(
