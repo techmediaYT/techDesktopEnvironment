@@ -260,6 +260,42 @@ Window {
         Text { text: BluetoothStatus.operationMessage; visible: text.length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Text { text: qsTr("Bluetooth discovery and pairing use bluetoothctl and BlueZ. Some devices require confirmation or a PIN through the system Bluetooth agent."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
+    Component { id: displayControls; ColumnLayout { spacing: 12
+        RowLayout { Layout.fillWidth: true
+            ColumnLayout { Layout.fillWidth: true
+                Text { text: qsTr("Connected displays"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+                Text { text: DisplaySettings.available ? DisplaySettings.message : qsTr("Display configuration backend unavailable"); color: Theme.mutedTextColor; font.pixelSize: 12 }
+            }
+            Button { text: qsTr("Refresh"); onClicked: DisplaySettings.refresh() }
+        }
+        Repeater {
+            model: DisplaySettings.outputs
+            delegate: Rectangle {
+                required property var modelData
+                Layout.fillWidth: true
+                implicitHeight: 116
+                radius: Theme.cornerRadius
+                color: Qt.rgba(1,1,1,0.06)
+                ColumnLayout { anchors.fill: parent; anchors.margins: 12; spacing: 8
+                    RowLayout { Layout.fillWidth: true
+                        Text { text: modelData.name; color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+                        Item { Layout.fillWidth: true }
+                        Text { text: modelData.enabled ? qsTr("Enabled") : qsTr("Disabled"); color: Theme.mutedTextColor; font.pixelSize: 11 }
+                    }
+                    Text { text: qsTr("Resolution and refresh rate"); color: Theme.mutedTextColor; font.pixelSize: 12 }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        model: modelData.modes
+                        currentIndex: Math.max(0, modelData.modes.indexOf(modelData.currentMode))
+                        onActivated: DisplaySettings.setMode(modelData.name, currentText)
+                        enabled: DisplaySettings.available && modelData.modes.length > 0
+                    }
+                }
+            }
+        }
+        Text { text: qsTr("Resolution and refresh-rate changes use wlr-randr and are available on compatible wlroots Wayland compositors. Scaling, rotation, multi-monitor layout and night-light controls are not yet exposed."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: DisplaySettings.message; visible: text.length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+    } }
     Component { id: soundControls; ColumnLayout { spacing: 12
         Text { text: Volume.available ? qsTr("Output volume · %1%").arg(Volume.volumePercent) : qsTr("PipeWire / wpctl unavailable"); color: Theme.textColor; font.pixelSize: 15 }
         Slider { Layout.fillWidth: true; from: 0; to: 100; stepSize: 1; enabled: Volume.available; value: Volume.volumePercent; onMoved: Volume.volumePercent = Math.round(value) }
@@ -568,6 +604,7 @@ Window {
 
                     Loader { Layout.fillWidth: true; active: content.page.id === "network"; visible: active; sourceComponent: networkControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "bluetooth"; visible: active; sourceComponent: bluetoothControls }
+                    Loader { Layout.fillWidth: true; active: content.page.id === "display"; visible: active; sourceComponent: displayControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "sound"; visible: active; sourceComponent: soundControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "power"; visible: active; sourceComponent: powerControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "appearance"; visible: active; sourceComponent: appearanceControls }
@@ -575,7 +612,7 @@ Window {
 
                     Repeater {
                         // Functional panels above replace the placeholder rows.
-                        model: ["appearance", "about", "network", "bluetooth", "sound", "power"].indexOf(content.page.id) >= 0 ? [] : content.page.rows
+                        model: ["appearance", "about", "network", "bluetooth", "display", "sound", "power"].indexOf(content.page.id) >= 0 ? [] : content.page.rows
                         delegate: Rectangle {
                             id: row
                             required property var modelData
