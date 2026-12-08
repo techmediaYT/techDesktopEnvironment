@@ -362,12 +362,26 @@ Window {
         Text { visible: BatteryMonitor.present; text: BatteryMonitor.charging ? qsTr("Battery · %1% · Charging").arg(BatteryMonitor.percentage) : qsTr("Battery · %1%").arg(BatteryMonitor.percentage); color: Theme.textColor; font.pixelSize: 15 }
         Text { text: PowerManager.available ? qsTr("Power actions") : qsTr("systemd-logind unavailable"); color: Theme.textColor; font.pixelSize: 15 }
         GridLayout { Layout.fillWidth: true; columns: 2
-            Button { Layout.fillWidth: true; text: qsTr("Suspend"); enabled: PowerManager.canSuspend; onClicked: PowerManager.suspend() }
-            Button { Layout.fillWidth: true; text: qsTr("Hibernate"); enabled: PowerManager.canHibernate; onClicked: PowerManager.hibernate() }
-            Button { Layout.fillWidth: true; text: qsTr("Restart"); enabled: PowerManager.canReboot; onClicked: PowerManager.reboot() }
-            Button { Layout.fillWidth: true; text: qsTr("Shut down"); enabled: PowerManager.canPowerOff; onClicked: PowerManager.powerOff() }
-            Button { Layout.fillWidth: true; text: qsTr("Log out"); enabled: PowerManager.canLock; onClicked: PowerManager.logOut() }
-            Button { Layout.fillWidth: true; text: qsTr("Lock session"); enabled: PowerManager.canLock; onClicked: PowerManager.lockSession() }
+            Button { Layout.fillWidth: true; text: qsTr("Suspend"); enabled: PowerManager.canSuspend; onClicked: { confirmPower.action = "suspend"; confirmPower.title = qsTr("Suspend this session?"); confirmPower.open() } }
+            Button { Layout.fillWidth: true; text: qsTr("Hibernate"); enabled: PowerManager.canHibernate; onClicked: { confirmPower.action = "hibernate"; confirmPower.title = qsTr("Hibernate this system?"); confirmPower.open() } }
+            Button { Layout.fillWidth: true; text: qsTr("Restart"); enabled: PowerManager.canReboot; onClicked: { confirmPower.action = "reboot"; confirmPower.title = qsTr("Restart this system?"); confirmPower.open() } }
+            Button { Layout.fillWidth: true; text: qsTr("Shut down"); enabled: PowerManager.canPowerOff; onClicked: { confirmPower.action = "poweroff"; confirmPower.title = qsTr("Shut down this system?"); confirmPower.open() } }
+            Button { Layout.fillWidth: true; text: qsTr("Log out"); enabled: PowerManager.canLock; onClicked: { confirmPower.action = "logout"; confirmPower.title = qsTr("Log out of this session?"); confirmPower.open() } }
+            Button { Layout.fillWidth: true; text: qsTr("Lock session"); enabled: PowerManager.canLock; onClicked: { confirmPower.action = "lock"; confirmPower.title = qsTr("Lock this session?"); confirmPower.open() } }
+        }
+        Dialog {
+            id: confirmPower
+            property string action: ""
+            modal: true
+            standardButtons: Dialog.Yes | Dialog.No
+            onAccepted: {
+                if (action === "suspend") PowerManager.suspend()
+                else if (action === "hibernate") PowerManager.hibernate()
+                else if (action === "reboot") PowerManager.reboot()
+                else if (action === "poweroff") PowerManager.powerOff()
+                else if (action === "logout") PowerManager.logOut()
+                else if (action === "lock") PowerManager.lockSession()
+            }
         }
         Text { text: qsTr("Power actions follow systemd-logind authorization. Battery state is read from Linux sysfs."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
