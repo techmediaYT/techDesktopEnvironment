@@ -100,7 +100,7 @@ Window {
                         iconSource: "image://icontheme/" + slot.appIcon
                         appName: slot.appName
                         appRunning: slot.appRunning
-                        dockHeight: dockCapsule.height
+                        dockHeight: DesktopPreferences.dockIconSize + 12
                         onClicked: AppSystemModel.launchApplication(slot.appId)
                     }
                 }
