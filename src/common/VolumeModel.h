@@ -84,7 +84,9 @@ public:
             if (line.contains(QStringLiteral("Sources:"))) { section = QStringLiteral("source"); continue; }
             if (line.contains(QStringLiteral("Filters:")) || line.contains(QStringLiteral("Streams:"))) { section.clear(); continue; }
             if (section.isEmpty()) continue;
-            const auto match = rowRe.match(line);
+            QString normalized = line;
+            normalized.remove(QRegularExpression(QStringLiteral("[│├└─]")));
+            const auto match = rowRe.match(normalized);
             if (!match.hasMatch()) continue;
             QVariantMap item;
             item.insert(QStringLiteral("id"), match.captured(1));
