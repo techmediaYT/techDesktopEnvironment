@@ -58,7 +58,7 @@ class Theme : public QObject
 
 public:
     explicit Theme(QObject *parent = nullptr) : QObject(parent) {
-        QSettings s;
+        QSettings s(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
         m_theme = s.value("appearance/theme", "dark").toString();
         m_accent = s.value("appearance/accent", "magenta").toString();
     }
@@ -77,11 +77,11 @@ public:
     QColor mutedTextColor() const { return m_theme == "light" ? QColor("#686875") : QColor("#aaaab5"); }
     Q_INVOKABLE void setTheme(const QString &v) {
         if (v != "dark" && v != "light" && v != "system") return;
-        if (m_theme == v) return; m_theme = v; QSettings().setValue("appearance/theme", m_theme); emit appearanceChanged();
+        if (m_theme == v) return; m_theme = v; QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue("appearance/theme", m_theme); emit appearanceChanged();
     }
     Q_INVOKABLE void setAccent(const QString &v) {
         if (v != "magenta" && v != "violet" && v != "blue" && v != "teal" && v != "rose") return;
-        if (m_accent == v) return; m_accent = v; QSettings().setValue("appearance/accent", m_accent); emit appearanceChanged();
+        if (m_accent == v) return; m_accent = v; QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue("appearance/accent", m_accent); emit appearanceChanged();
     }
 signals:
     void appearanceChanged();
