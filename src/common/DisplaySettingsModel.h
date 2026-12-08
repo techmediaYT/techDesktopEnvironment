@@ -128,7 +128,7 @@ public:
                 currentOutput.clear();
                 kdeModes.clear();
             };
-            for (const QString &line : kdeText.split(QLatin1Char('\\n'))) {
+            for (const QString &line : kdeText.split(QLatin1Char('\n'))) {
                 const auto header = headerRe.match(line);
                 if (header.hasMatch()) {
                     commitKdeOutput();
