@@ -378,6 +378,7 @@ set(TSETTINGS_QML_SOURCES
     src/common/VolumeModel.h
     src/common/PowerManager.h
     src/common/BatteryMonitor.h
+    src/common/DisplaySettingsModel.h
 )
 if(TDE_ENABLE_BLUR)
     list(APPEND TSETTINGS_QML_SOURCES src/common/PanelBlur.h)
