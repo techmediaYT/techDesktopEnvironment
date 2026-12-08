@@ -78,8 +78,8 @@ public:
         QVariantList inputs;
         QString section;
         const QString output = QString::fromUtf8(process.readAllStandardOutput());
-        const QRegularExpression rowRe(QStringLiteral("^\\\\s*[*]?\\\\s*(\\\\d+)\\\\.\\\\s+(.+?)(?:\\\\s+\\\\[vol:.*)?$"));
-        for (const QString &line : output.split(QLatin1Char('\\n'))) {
+        const QRegularExpression rowRe(QStringLiteral("^\\s*[*]?\\s*(\\d+)\\.\\s+(.+?)(?:\\s+\\[vol:.*)?$"));
+        for (const QString &line : output.split(QLatin1Char('\n'))) {
             if (line.contains(QStringLiteral("Sinks:"))) { section = QStringLiteral("sink"); continue; }
             if (line.contains(QStringLiteral("Sources:"))) { section = QStringLiteral("source"); continue; }
             if (line.contains(QStringLiteral("Filters:")) || line.contains(QStringLiteral("Streams:"))) { section.clear(); continue; }
