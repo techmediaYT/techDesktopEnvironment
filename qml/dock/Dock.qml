@@ -22,7 +22,7 @@ Window {
     // the fuller explanation. Currently hardcoded; wiring both to a
     // shared source (real wallpaper luminance) is a follow-up once
     // that exists.
-    property bool isDarkBackground: true
+    property bool isDarkBackground: !Theme.effectiveLight
     property color foregroundColor: isDarkBackground ? "white" : "#1a1a1a"
 
     AppMenu {
