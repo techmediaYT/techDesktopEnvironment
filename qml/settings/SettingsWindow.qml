@@ -181,6 +181,56 @@ Window {
         }
     }
 
+
+    Component { id: networkControls; ColumnLayout { spacing: 12
+        RowLayout { Layout.fillWidth: true
+            ColumnLayout { Layout.fillWidth: true
+                Text { text: qsTr("Wi-Fi"); color: Theme.textColor; font.pixelSize: 15 }
+                Text { text: !NetworkStatus.available ? qsTr("NetworkManager unavailable") : !NetworkStatus.wifiHardwareEnabled ? qsTr("Off") : NetworkStatus.wifiConnected ? NetworkStatus.wifiSsid : qsTr("Not connected"); color: Theme.mutedTextColor; font.pixelSize: 12 }
+            }
+            Switch { checked: NetworkStatus.wifiHardwareEnabled; enabled: NetworkStatus.available; onToggled: NetworkStatus.wifiHardwareEnabled = checked }
+        }
+        Text { text: NetworkStatus.ethernetConnected ? qsTr("Ethernet · Connected") : qsTr("Ethernet · Disconnected"); color: Theme.textColor; font.pixelSize: 14 }
+        Text { text: qsTr("Wi-Fi power and Ethernet status use NetworkManager. Joining networks, VPN and hotspot controls are not yet available."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+    } }
+    Component { id: bluetoothControls; ColumnLayout { spacing: 12
+        RowLayout { Layout.fillWidth: true
+            ColumnLayout { Layout.fillWidth: true
+                Text { text: qsTr("Bluetooth"); color: Theme.textColor; font.pixelSize: 15 }
+                Text { text: !BluetoothStatus.available ? qsTr("BlueZ unavailable") : BluetoothStatus.deviceConnected ? BluetoothStatus.connectedDeviceName : BluetoothStatus.powered ? qsTr("On · no connected device") : qsTr("Off"); color: Theme.mutedTextColor; font.pixelSize: 12 }
+            }
+            Switch { checked: BluetoothStatus.powered; enabled: BluetoothStatus.available; onToggled: BluetoothStatus.powered = checked }
+        }
+        Text { text: qsTr("Adapter power and connected-device status are live. Device discovery and pairing need additional backend support."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+    } }
+    Component { id: soundControls; ColumnLayout { spacing: 12
+        Text { text: Volume.available ? qsTr("Output volume · %1%").arg(Volume.volumePercent) : qsTr("PipeWire / wpctl unavailable"); color: Theme.textColor; font.pixelSize: 15 }
+        Slider { Layout.fillWidth: true; from: 0; to: 100; stepSize: 1; enabled: Volume.available; value: Volume.volumePercent; onMoved: Volume.volumePercent = Math.round(value) }
+        RowLayout { Layout.fillWidth: true
+            Text { text: Volume.muted ? qsTr("Muted") : qsTr("Sound on"); color: Theme.mutedTextColor }
+            Item { Layout.fillWidth: true }
+            Button { text: Volume.muted ? qsTr("Unmute") : qsTr("Mute"); enabled: Volume.available; onClicked: Volume.toggleMute() }
+        }
+        RowLayout { Layout.fillWidth: true
+            Button { Layout.fillWidth: true; text: qsTr("− 5%"); enabled: Volume.available; onClicked: Volume.decreaseVolume() }
+            Button { Layout.fillWidth: true; text: qsTr("+ 5%"); enabled: Volume.available; onClicked: Volume.increaseVolume() }
+        }
+        Text { text: qsTr("Volume and mute use WirePlumber wpctl. Device selection and microphone controls are not yet exposed."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+    } }
+    Component { id: powerControls; ColumnLayout { spacing: 12
+        Text { visible: BatteryMonitor.present; text: BatteryMonitor.charging ? qsTr("Battery · %1% · Charging").arg(BatteryMonitor.percentage) : qsTr("Battery · %1%").arg(BatteryMonitor.percentage); color: Theme.textColor; font.pixelSize: 15 }
+        Text { text: PowerManager.available ? qsTr("Power actions") : qsTr("systemd-logind unavailable"); color: Theme.textColor; font.pixelSize: 15 }
+        GridLayout { Layout.fillWidth: true; columns: 2
+            Button { Layout.fillWidth: true; text: qsTr("Suspend"); enabled: PowerManager.canSuspend; onClicked: PowerManager.suspend() }
+            Button { Layout.fillWidth: true; text: qsTr("Hibernate"); enabled: PowerManager.canHibernate; onClicked: PowerManager.hibernate() }
+            Button { Layout.fillWidth: true; text: qsTr("Restart"); enabled: PowerManager.canReboot; onClicked: PowerManager.reboot() }
+            Button { Layout.fillWidth: true; text: qsTr("Shut down"); enabled: PowerManager.canPowerOff; onClicked: PowerManager.powerOff() }
+            Button { Layout.fillWidth: true; text: qsTr("Log out"); enabled: PowerManager.canLock; onClicked: PowerManager.logOut() }
+            Button { Layout.fillWidth: true; text: qsTr("Lock session"); enabled: PowerManager.canLock; onClicked: PowerManager.lockSession() }
+        }
+        Text { text: qsTr("Power actions follow systemd-logind authorization. Battery state is read from Linux sysfs."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+    } }
+
     Component { id: appearanceControls; ColumnLayout { spacing: 14
         Text { text: qsTr("Colour theme"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
         RowLayout { Layout.fillWidth: true; spacing: 8
@@ -459,12 +509,16 @@ Window {
                         sourceComponent: wallpaperPicker
                     }
 
+                    Loader { Layout.fillWidth: true; active: content.page.id === "network"; visible: active; sourceComponent: networkControls }
+                    Loader { Layout.fillWidth: true; active: content.page.id === "bluetooth"; visible: active; sourceComponent: bluetoothControls }
+                    Loader { Layout.fillWidth: true; active: content.page.id === "sound"; visible: active; sourceComponent: soundControls }
+                    Loader { Layout.fillWidth: true; active: content.page.id === "power"; visible: active; sourceComponent: powerControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "appearance"; visible: active; sourceComponent: appearanceControls }
                     Loader { Layout.fillWidth: true; active: content.page.id === "about"; visible: active; sourceComponent: aboutPanel }
 
                     Repeater {
-                        // The picker above replaces the plain Wallpaper row.
-                        model: (content.page.id === "appearance" || content.page.id === "about") ? [] : content.page.rows
+                        // Functional panels above replace the placeholder rows.
+                        model: ["appearance", "about", "network", "bluetooth", "sound", "power"].indexOf(content.page.id) >= 0 ? [] : content.page.rows
                         delegate: Rectangle {
                             id: row
                             required property var modelData
