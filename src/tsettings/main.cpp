@@ -17,6 +17,7 @@
 #include "BatteryMonitor.h"
 #include "DisplaySettingsModel.h"
 #include "AccountsModel.h"
+#include "ScreenSharingModel.h"
 #ifdef TDE_BLUR_ENABLED
 #include "PanelBlur.h"
 #endif
@@ -67,6 +68,8 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance<DisplaySettingsModel>("TDEMoonlight.Settings", 1, 0, "DisplaySettings", &displaySettings);
     AccountsModel accounts;
     qmlRegisterSingletonInstance<AccountsModel>("TDEMoonlight.Settings", 1, 0, "Accounts", &accounts);
+    ScreenSharingModel screenSharing;
+    qmlRegisterSingletonInstance<ScreenSharingModel>("TDEMoonlight.Settings", 1, 0, "ScreenSharing", &screenSharing);
 
 #ifdef TDE_BLUR_ENABLED
     BackgroundEffectManager backgroundEffectManager;
