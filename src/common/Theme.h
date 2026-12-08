@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QObject>
+#include <QColor>
+#include <QSettings>
 
 // Shared visual design tokens used across every surface (topbar, dock,
 // app menu, control panel, power menu). A single QObject singleton
@@ -47,9 +49,43 @@ class Theme : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(qreal cornerRadius READ cornerRadius CONSTANT)
+    Q_PROPERTY(QString themeName READ themeName NOTIFY appearanceChanged)
+    Q_PROPERTY(QString accentName READ accentName NOTIFY appearanceChanged)
+    Q_PROPERTY(QColor accentColor READ accentColor NOTIFY appearanceChanged)
+    Q_PROPERTY(QColor surfaceColor READ surfaceColor NOTIFY appearanceChanged)
+    Q_PROPERTY(QColor textColor READ textColor NOTIFY appearanceChanged)
+    Q_PROPERTY(QColor mutedTextColor READ mutedTextColor NOTIFY appearanceChanged)
 
 public:
-    explicit Theme(QObject *parent = nullptr) : QObject(parent) {}
-
+    explicit Theme(QObject *parent = nullptr) : QObject(parent) {
+        QSettings s;
+        m_theme = s.value("appearance/theme", "dark").toString();
+        m_accent = s.value("appearance/accent", "magenta").toString();
+    }
     qreal cornerRadius() const { return 9.0; }
+    QString themeName() const { return m_theme; }
+    QString accentName() const { return m_accent; }
+    QColor accentColor() const {
+        if (m_accent == "violet") return QColor("#9270ff");
+        if (m_accent == "blue") return QColor("#579cff");
+        if (m_accent == "teal") return QColor("#42cdb7");
+        if (m_accent == "rose") return QColor("#f078a8");
+        return QColor("#d85bd5");
+    }
+    QColor surfaceColor() const { return m_theme == "light" ? QColor("#f2f1f6") : QColor("#202026"); }
+    QColor textColor() const { return m_theme == "light" ? QColor("#202027") : QColor("#ffffff"); }
+    QColor mutedTextColor() const { return m_theme == "light" ? QColor("#686875") : QColor("#aaaab5"); }
+    Q_INVOKABLE void setTheme(const QString &v) {
+        if (v != "dark" && v != "light" && v != "system") return;
+        if (m_theme == v) return; m_theme = v; QSettings().setValue("appearance/theme", m_theme); emit appearanceChanged();
+    }
+    Q_INVOKABLE void setAccent(const QString &v) {
+        if (v != "magenta" && v != "violet" && v != "blue" && v != "teal" && v != "rose") return;
+        if (m_accent == v) return; m_accent = v; QSettings().setValue("appearance/accent", m_accent); emit appearanceChanged();
+    }
+signals:
+    void appearanceChanged();
+private:
+    QString m_theme = "dark";
+    QString m_accent = "magenta";
 };
