@@ -389,6 +389,7 @@ set(TSETTINGS_QML_SOURCES
     src/common/BatteryMonitor.h
     src/common/DisplaySettingsModel.h
     src/common/AccountsModel.h
+    src/common/ScreenSharingModel.h
 )
 if(TDE_ENABLE_BLUR)
     list(APPEND TSETTINGS_QML_SOURCES src/common/PanelBlur.h)
