@@ -360,6 +360,18 @@ Window {
         Text { text: qsTr("Volume, mute and default PipeWire devices are controlled through WirePlumber wpctl. Microphone gain and per-application audio controls are not yet exposed."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: powerControls; ColumnLayout { spacing: 12
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: PowerManager.profilesAvailable
+            spacing: 6
+            Text { text: qsTr("Power mode"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+            ComboBox {
+                Layout.fillWidth: true
+                model: PowerManager.powerProfiles
+                currentIndex: Math.max(0, PowerManager.powerProfiles.indexOf(PowerManager.activeProfile))
+                onActivated: PowerManager.setPowerProfile(currentText)
+            }
+        }
         Text { visible: BatteryMonitor.present; text: BatteryMonitor.charging ? qsTr("Battery · %1% · Charging").arg(BatteryMonitor.percentage) : qsTr("Battery · %1%").arg(BatteryMonitor.percentage); color: Theme.textColor; font.pixelSize: 15 }
         Text { text: PowerManager.available ? qsTr("Power actions") : qsTr("systemd-logind unavailable"); color: Theme.textColor; font.pixelSize: 15 }
         GridLayout { Layout.fillWidth: true; columns: 2
@@ -384,7 +396,7 @@ Window {
                 else if (action === "lock") PowerManager.lockSession()
             }
         }
-        Text { text: qsTr("Power actions follow systemd-logind authorization. Battery state is read from Linux sysfs."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("Power actions use systemd-logind; power modes use power-profiles-daemon when installed. Battery state is read from Linux sysfs."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
 
     Component { id: integrationNotice; ColumnLayout {
