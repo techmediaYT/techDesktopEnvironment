@@ -273,7 +273,7 @@ Window {
             delegate: Rectangle {
                 required property var modelData
                 Layout.fillWidth: true
-                implicitHeight: 116
+                implicitHeight: 202
                 radius: Theme.cornerRadius
                 color: Qt.rgba(1,1,1,0.06)
                 ColumnLayout { anchors.fill: parent; anchors.margins: 12; spacing: 8
@@ -290,10 +290,26 @@ Window {
                         onActivated: DisplaySettings.setMode(modelData.name, currentText)
                         enabled: DisplaySettings.available && modelData.modes.length > 0
                     }
+                    RowLayout { Layout.fillWidth: true
+                        Text { text: qsTr("Scale"); color: Theme.mutedTextColor; font.pixelSize: 12 }
+                        ComboBox {
+                            Layout.fillWidth: true
+                            model: ["1", "1.25", "1.5", "1.75", "2"]
+                            currentIndex: Math.max(0, model.indexOf(modelData.scale))
+                            onActivated: DisplaySettings.setScale(modelData.name, currentText)
+                        }
+                        Text { text: qsTr("Orientation"); color: Theme.mutedTextColor; font.pixelSize: 12 }
+                        ComboBox {
+                            Layout.fillWidth: true
+                            model: ["normal", "90", "180", "270", "flipped"]
+                            currentIndex: Math.max(0, model.indexOf(modelData.transform))
+                            onActivated: DisplaySettings.setTransform(modelData.name, currentText)
+                        }
+                    }
                 }
             }
         }
-        Text { text: qsTr("Resolution and refresh-rate changes use wlr-randr and are available on compatible wlroots Wayland compositors. Scaling, rotation, multi-monitor layout and night-light controls are not yet exposed."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("Resolution and refresh-rate changes use wlr-randr and are available on compatible wlroots Wayland compositors. Advanced fractional scaling, multi-monitor layout and night-light controls are not yet exposed."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Text { text: DisplaySettings.message; visible: text.length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: soundControls; ColumnLayout {
