@@ -2,6 +2,20 @@
 # Start a complete tDE Moonlight Wayland session.
 set -eu
 
+# Native tDE currently runs Wayland clients only; XWayland is not implemented.
+export QT_QPA_PLATFORM=wayland
+unset DISPLAY
+
+# vmwgfx guests can fail on the QtWayland DMA-BUF import path. Prefer the
+# software renderer/cursor and disable DRM modifiers unless explicitly set.
+if [ -d /sys/module/vmwgfx ]; then
+    : "${WLR_RENDERER:=pixman}"
+    : "${WLR_NO_HARDWARE_CURSORS:=1}"
+    : "${WLR_DRM_NO_MODIFIERS:=1}"
+    export WLR_RENDERER WLR_NO_HARDWARE_CURSORS WLR_DRM_NO_MODIFIERS
+    echo "techcompositor-session: vmwgfx detected; using ${WLR_RENDERER} and compatibility flags" >&2
+fi
+
 if ! command -v techCompositor >/dev/null 2>&1; then
     echo "techcompositor-session: techCompositor is not installed or not on PATH" >&2
     exit 127
