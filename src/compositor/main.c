@@ -695,10 +695,13 @@ static struct wlr_surface *surface_at(struct tc_server *server,
     if (hit_node) {
         *hit_node = node;
     }
-    if (!node || node->type != WLR_SCENE_NODE_SURFACE) {
+    if (!node || node->type != WLR_SCENE_NODE_BUFFER) {
         return NULL;
     }
-    return wlr_scene_surface_from_node(node)->surface;
+    struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
+    struct wlr_scene_surface *scene_surface =
+        wlr_scene_surface_try_from_buffer(buffer);
+    return scene_surface ? scene_surface->surface : NULL;
 }
 
 static void process_cursor_motion(struct tc_server *server, uint32_t time)
