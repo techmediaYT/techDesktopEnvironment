@@ -208,7 +208,9 @@ request surface-local blur regions through the same protocol.
 techBlur is enabled by default with `-DTDE_ENABLE_BLUR=ON`. Its renderer uses
 wlroots 0.19 scene-output state building and texture readback, then composites
 a blurred buffer between application windows and the top/overlay panel layers.
-It is designed to work with the compositor's Pixman and GPU renderer backends.
+The current `techCompositor` implementation applies the effect to mapped
+layer-shell surfaces (the tDE topbar, dock, and overlays); blur for ordinary
+XDG application windows is not implemented yet.
 
 For client-side diagnostics, run a component with:
 
