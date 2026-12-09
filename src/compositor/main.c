@@ -949,11 +949,14 @@ static void new_keyboard(struct tc_server *server,
         .variant = getenv("XKB_DEFAULT_VARIANT"),
         .options = getenv("XKB_DEFAULT_OPTIONS")
     };
-    struct xkb_keymap *keymap =
-        xkb_keymap_new_from_names(context, &rules, XKB_KEYMAP_COMPILE_NO_FLAGS);
+    struct xkb_keymap *keymap = context
+        ? xkb_keymap_new_from_names(context, &rules, XKB_KEYMAP_COMPILE_NO_FLAGS)
+        : NULL;
     if (keymap) {
         wlr_keyboard_set_keymap(keyboard->wlr_keyboard, keymap);
         xkb_keymap_unref(keymap);
+    } else {
+        wlr_log(WLR_ERROR, "techCompositor: could not create XKB keymap");
     }
     if (context) {
         xkb_context_unref(context);
