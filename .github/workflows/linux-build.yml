@@ -100,25 +100,45 @@ jobs:
           bash -n scripts/tde-session
           sh -n scripts/techcompositor-session
           bash -c 'source <(sed -n "/^is_crash_exit() {/,/^}/p" scripts/tde-session); is_crash_exit 255; ! is_crash_exit 0'
-      - name: Smoke-test techCompositor with a headless output
+      - name: Smoke-test techCompositor startup and graceful backend shutdown
         run: |
           runtime_dir="$(mktemp -d)"
           chmod 700 "$runtime_dir"
           log_file="$(mktemp)"
-          set +e
-          XDG_RUNTIME_DIR="$runtime_dir" timeout --signal=TERM --kill-after=2s 4s \
+          XDG_RUNTIME_DIR="$runtime_dir" \
             env WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
-            ./build/techCompositor >"$log_file" 2>&1
-          status=$?
-          set -e
-          cat "$log_file"
-          if [ "$status" -ne 124 ]; then
-            echo "techCompositor did not remain running for the smoke-test window (exit $status)." >&2
+            ./build/techCompositor >"$log_file" 2>&1 &
+          compositor_pid=$!
+
+          started=0
+          for _ in $(seq 1 50); do
+            if grep -q 'running on WAYLAND_DISPLAY=' "$log_file"; then
+              started=1
+              break
+            fi
+            if ! kill -0 "$compositor_pid" 2>/dev/null; then
+              break
+            fi
+            sleep 0.1
+          done
+
+          if [ "$started" -ne 1 ]; then
+            echo "techCompositor failed to create its Wayland socket." >&2
+            cat "$log_file"
+            kill -KILL "$compositor_pid" 2>/dev/null || true
+            wait "$compositor_pid" 2>/dev/null || true
             rm -rf "$runtime_dir" "$log_file"
             exit 1
           fi
-          if ! grep -q 'running on WAYLAND_DISPLAY=' "$log_file"; then
-            echo "techCompositor never announced a Wayland display socket." >&2
+
+          kill -TERM "$compositor_pid"
+          set +e
+          wait "$compositor_pid"
+          status=$?
+          set -e
+          cat "$log_file"
+          if [ "$status" -ne 0 ]; then
+            echo "techCompositor did not shut down cleanly (exit $status)." >&2
             rm -rf "$runtime_dir" "$log_file"
             exit 1
           fi
