@@ -17,7 +17,7 @@ struct AppItem {
     QString execPath;    // Exec= with field codes (%f, %u, etc) stripped
     bool isPinned = false;
     bool isRunning = false;
-    bool isSystemApp = false; // see checkRunningProcesses() below for what this actually tracks
+    bool isSystemApp = false; // derived from the desktop entry Categories= key for what this actually tracks
 };
 
 // Real application list sourced from XDG .desktop files under the
@@ -95,8 +95,9 @@ private:
 };
 
 // App-menu-only filtered view. The dock continues to use AppModel so pinned
-// system tools are never hidden from the dock itself. The launcher defaults to
-// hiding administrative/system entries and exposes a simple opt-in toggle.
+// system tools are never hidden from the dock itself. Administrative/system
+// entries are hidden by default. The programmatic override is intentionally
+// not exposed as a visible launcher control.
 class AppLauncherModel : public QSortFilterProxyModel
 {
     Q_OBJECT
