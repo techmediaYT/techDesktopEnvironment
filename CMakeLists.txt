@@ -42,6 +42,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(WLROOTS REQUIRED IMPORTED_TARGET wlroots-0.19)
 pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
 pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
+pkg_check_modules(PIXMAN REQUIRED IMPORTED_TARGET pixman-1)
 
 # QTP0004 (NEW, Qt 6.8+): makes every QML file in a module see every
 # other QML file in that same module regardless of which subdirectory
@@ -600,6 +601,7 @@ target_link_libraries(techCompositor PRIVATE
     PkgConfig::WLROOTS
     PkgConfig::WAYLAND_SERVER
     PkgConfig::XKBCOMMON
+    PkgConfig::PIXMAN
 )
 install(TARGETS techCompositor RUNTIME DESTINATION bin)
 
