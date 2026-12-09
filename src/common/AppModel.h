@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QSortFilterProxyModel>
 #include <QStringList>
 #include <QMap>
 #include <QTimer>
@@ -15,7 +16,8 @@ struct AppItem {
     QString iconName;    // Icon= from the desktop entry (theme icon name or path)
     QString execPath;    // Exec= with field codes (%f, %u, etc) stripped
     bool isPinned = false;
-    bool isRunning = false; // see checkRunningProcesses() below for what this actually tracks
+    bool isRunning = false;
+    bool isSystemApp = false; // see checkRunningProcesses() below for what this actually tracks
 };
 
 // Real application list sourced from XDG .desktop files under the
@@ -34,7 +36,8 @@ public:
         IconNameRole,
         ExecRole,
         PinnedRole,
-        RunningRole
+        RunningRole,
+        SystemRole
     };
 
     explicit AppModel(QObject *parent = nullptr);
@@ -89,4 +92,30 @@ private:
 #ifdef TDE_TOPLEVEL_TRACKING_ENABLED
     ToplevelTracker *m_toplevelTracker = nullptr;
 #endif
+};
+
+// App-menu-only filtered view. The dock continues to use AppModel so pinned
+// system tools are never hidden from the dock itself. The launcher defaults to
+// hiding administrative/system entries and exposes a simple opt-in toggle.
+class AppLauncherModel : public QSortFilterProxyModel
+{
+    Q_OBJECT
+    Q_PROPERTY(bool showSystemApps READ showSystemApps WRITE setShowSystemApps
+               NOTIFY showSystemAppsChanged)
+
+public:
+    explicit AppLauncherModel(AppModel *source, QObject *parent = nullptr);
+
+    bool showSystemApps() const { return m_showSystemApps; }
+    void setShowSystemApps(bool show);
+
+signals:
+    void showSystemAppsChanged();
+
+protected:
+    bool filterAcceptsRow(int sourceRow,
+                          const QModelIndex &sourceParent) const override;
+
+private:
+    bool m_showSystemApps = false;
 };
