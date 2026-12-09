@@ -169,11 +169,14 @@ tDE uses **CMake**. Binaries are placed in the `tDE/` build folder.
 ```bash
 cmake -B tDE -DCMAKE_BUILD_TYPE=Release
 cmake --build tDE
+sudo cmake --install tDE
 ```
 
 ### Running tDE as its own desktop session
 
-After installation, choose **tDE Moonlight** in your display manager's session menu. The session entry launches `techCompositor`, which creates a new Wayland display and starts `tde-session` inside it. You do not need to start KDE Plasma, GNOME Shell, Sway or another compositor first.
+After installation, choose **tDE Moonlight** in your display manager's session menu. The session entry launches `techCompositor`, which creates a new Wayland display and starts `tde-session` inside it. You do not need to start KDE Plasma, GNOME Shell, Sway or another compositor first. QML and icon resources are embedded in each application under Qt's standard `:/qt/qml` resource path, so the installed binaries work from `/usr/local/bin` without setting `QML_IMPORT_PATH` to the build directory.
+
+On VirtualBox/VMware guests using the `vmwgfx` driver, tDE automatically defaults wlroots to the Pixman renderer, software cursors and no DRM format modifiers to avoid the known DMA-BUF path that can disconnect QtWayland clients. An explicitly supplied `WLR_RENDERER` value is respected.
 
 For development inside an existing Wayland session, run a nested compositor:
 
@@ -204,14 +207,15 @@ To see why blur is or isn't applied, run a component with:
 TDE_BLUR_DEBUG=1 ./tDE/tde-topbar
 ```
 
-> **Legacy KWin blur (Plasma 6.6 or older):** is included in `main`
-> (`protocols/kde-blur.xml` and the `TDE_LEGACY_BLUR` option).
-> It must be enabled at both configure and run time:
+> **Legacy KWin blur (Plasma 6.6 or older):** is built by default
+> (`TDE_LEGACY_BLUR=ON`). It is selected at run time only when the compositor
+> does not advertise `ext-background-effect-v1`; set `TDE_LEGACY_BLUR=1`
+> when launching a component to activate the legacy protocol:
 > ```bash
-> cmake -B tDE -DCMAKE_BUILD_TYPE=Release -DTDE_LEGACY_BLUR=True
-> cmake --build tDE
 > TDE_LEGACY_BLUR=1 TDE_BLUR_DEBUG=1 ./tDE/tde-topbar
 > ```
+> To omit the legacy protocol from a build, configure with
+> `-DTDE_LEGACY_BLUR=OFF`.
 > Also turn on System Settings → Window Management → Desktop Effects → Blur.
 
 ---
