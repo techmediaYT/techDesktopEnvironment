@@ -223,7 +223,7 @@ Window {
             TextField { id: wifiPassword; Layout.fillWidth: true; visible: (networkPanel.selectedSecurity || "").length > 0; placeholderText: qsTr("Network password"); echoMode: TextInput.Password }
             RowLayout { Layout.fillWidth: true
                 Button { text: qsTr("Connect"); enabled: NetworkStatus.available && (networkPanel.selectedSsid || "").length > 0; onClicked: { NetworkStatus.connectWifi(networkPanel.selectedSsid || "", wifiPassword.text); wifiPassword.text = "" } }
-                Button { text: qsTr("Cancel"); onClicked: networkControls.selectedSsid = "" }
+                Button { text: qsTr("Cancel"); onClicked: networkPanel.selectedSsid = "" }
             }
         }
         Text { text: NetworkStatus.operationMessage || ""; visible: (NetworkStatus.operationMessage || "").length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
