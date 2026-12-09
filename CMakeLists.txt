@@ -526,10 +526,30 @@ target_include_directories(tde-daemon PRIVATE
 # This is the session compositor, not a desktop client. It owns the display
 # backend, input seat, output layout and scene graph, and implements xdg-shell
 # plus wlr-layer-shell for tDE's wallpaper, dock and topbar.
+# wlroots 0.19 includes the generated server-side layer-shell protocol
+# header from its public header. Generate it here instead of depending on
+# distro-specific pre-generated files.
+find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
+set(TDE_GENERATED_PROTOCOL_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated-protocols")
+set(TDE_LAYER_SHELL_SERVER_HEADER
+    "${TDE_GENERATED_PROTOCOL_DIR}/wlr-layer-shell-unstable-v1-protocol.h")
+add_custom_command(
+    OUTPUT "${TDE_LAYER_SHELL_SERVER_HEADER}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${TDE_GENERATED_PROTOCOL_DIR}"
+    COMMAND ${WAYLAND_SCANNER} server-header
+            "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-layer-shell-unstable-v1.xml"
+            "${TDE_LAYER_SHELL_SERVER_HEADER}"
+    DEPENDS protocols/wlr-layer-shell-unstable-v1.xml
+    VERBATIM
+)
+add_custom_target(tde_compositor_protocol_headers DEPENDS "${TDE_LAYER_SHELL_SERVER_HEADER}")
+
 add_executable(techCompositor
     src/compositor/main.c
 )
+add_dependencies(techCompositor tde_compositor_protocol_headers)
 target_compile_definitions(techCompositor PRIVATE WLR_USE_UNSTABLE)
+target_include_directories(techCompositor PRIVATE "${TDE_GENERATED_PROTOCOL_DIR}")
 target_link_libraries(techCompositor PRIVATE PkgConfig::WLROOTS)
 install(TARGETS techCompositor RUNTIME DESTINATION bin)
 
