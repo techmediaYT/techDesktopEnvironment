@@ -73,8 +73,8 @@ int main(int argc, char *argv[])
     // currently depends on Qt's private headers, which aren't
     // guaranteed to be installed on every system.
 #ifdef TDE_BLUR_ENABLED
-    BackgroundEffectManager backgroundEffectManager;
-    BackgroundEffectCompositor backgroundEffectCompositor;
+    TechBlurManager backgroundEffectManager;
+    TechBlurCompositor backgroundEffectCompositor;
     LayerShellHelper layerShellHelper(&backgroundEffectManager, &backgroundEffectCompositor);
 #else
     LayerShellHelper layerShellHelper;
