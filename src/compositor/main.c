@@ -205,7 +205,7 @@ static void focus_view(struct tc_view *view)
         struct wlr_xdg_toplevel *previous_toplevel =
             wlr_xdg_toplevel_try_from_wlr_surface(previous);
         if (previous_toplevel) {
-            wlr_xdg_toplevel_set_activated(previous_toplevel, false);
+            wlr_xdg_toplevel_set_activated(previous_toplevel->base, false);
         }
     }
 
@@ -213,7 +213,7 @@ static void focus_view(struct tc_view *view)
     wlr_scene_node_raise_to_top(view->node);
     wl_list_remove(&view->link);
     wl_list_insert(&server->views, &view->link);
-    wlr_xdg_toplevel_set_activated(view->xdg->toplevel, true);
+    wlr_xdg_toplevel_set_activated(view->xdg, true);
 
     struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
     if (keyboard) {
@@ -683,7 +683,7 @@ static void process_cursor_resize(struct tc_server *server)
     view->x = left - geometry.x;
     view->y = top - geometry.y;
     wlr_scene_node_set_position(view->node, view->x, view->y);
-    wlr_xdg_toplevel_set_size(view->xdg->toplevel,
+    wlr_xdg_toplevel_set_size(view->xdg,
                               (uint32_t)(right - left),
                               (uint32_t)(bottom - top));
 }
@@ -755,7 +755,7 @@ static void cursor_button(struct wl_listener *listener, void *data)
     wlr_seat_pointer_notify_button(server->seat, event->time_msec,
                                    event->button, event->state);
 
-    if (event->state != WLR_BUTTON_PRESSED) {
+    if (event->state != WL_POINTER_BUTTON_STATE_PRESSED) {
         server->cursor_mode = TC_CURSOR_PASSTHROUGH;
         server->grabbed_view = NULL;
         return;
