@@ -413,7 +413,7 @@ static void output_frame(struct wl_listener *listener, void *data)
         return;
     }
 
-    wlr_scene_output_commit(scene_output);
+    wlr_scene_output_commit(scene_output, NULL);
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
     wlr_scene_output_send_frame_done(scene_output, &now);
