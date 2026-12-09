@@ -496,8 +496,34 @@ static void view_map(struct wl_listener *listener, void *data)
 {
     (void)data;
     struct tc_view *view = wl_container_of(listener, view, map);
+    struct tc_server *server = view->server;
+
     view->mapped = true;
-    wl_list_insert(&view->server->views, &view->link);
+    wl_list_insert(&server->views, &view->link);
+
+    /* A scene xdg tree can be created before its first buffer is committed.
+     * Explicitly enable both the application layer and this surface on map;
+     * keep it above background/bottom surfaces and below top panels/overlays. */
+    wlr_scene_node_set_enabled(&server->windows_layer->node, true);
+    wlr_scene_node_set_enabled(view->node, true);
+
+    struct wlr_box output_box = {0};
+    wlr_output_layout_get_box(server->output_layout, NULL, &output_box);
+    const int width = view->xdg->current.geometry.width > 0
+        ? view->xdg->current.geometry.width : view->xdg->surface->current.width;
+    const int height = view->xdg->current.geometry.height > 0
+        ? view->xdg->current.geometry.height : view->xdg->surface->current.height;
+    if (output_box.width > 0 && output_box.height > 0) {
+        view->x = output_box.x + (output_box.width - width) / 2;
+        view->y = output_box.y + (output_box.height - height) / 2;
+    } else {
+        view->x = 80;
+        view->y = 60;
+    }
+    wlr_scene_node_set_position(view->node, view->x, view->y);
+    wlr_scene_node_raise_to_top(view->node);
+    wlr_log(WLR_INFO, "techCompositor: mapped xdg_toplevel at %d,%d (%dx%d)",
+            view->x, view->y, width, height);
     focus_view(view);
 }
 
@@ -617,12 +643,14 @@ static void new_xdg_surface(struct wl_listener *listener, void *data)
     }
     view->server = server;
     view->xdg = xdg;
+    wlr_scene_node_set_enabled(&server->windows_layer->node, true);
     view->tree = wlr_scene_xdg_surface_create(server->windows_layer, xdg);
     view->node = view->tree ? &view->tree->node : NULL;
     if (!view->node) {
         free(view);
         return;
     }
+    wlr_scene_node_set_enabled(view->node, false);
     view->node->data = view;
     xdg->data = view->tree;
 
@@ -908,7 +936,8 @@ static bool handle_keybinding(struct tc_server *server, xkb_keysym_t symbol,
             spawn_command(terminal);
         } else {
             static const char *const terminals[] = {
-                "foot", "kitty", "alacritty", "wezterm", "xterm", NULL
+                "foot", "konsole", "kitty", "alacritty",
+                "gnome-terminal", "xterm", NULL
             };
             if (!spawn_first_available(terminals)) {
                 wlr_log(WLR_INFO, "techCompositor: install a terminal (foot, kitty, alacritty or xterm), or set TDE_TERMINAL");
@@ -917,11 +946,21 @@ static bool handle_keybinding(struct tc_server *server, xkb_keysym_t symbol,
         return true;
     }
     if (symbol == XKB_KEY_space) {
-        static const char *const launchers[] = {
-            "fuzzel", "wofi --show drun", "rofi -show drun", "bemenu-run", NULL
-        };
-        if (!spawn_first_available(launchers)) {
-            wlr_log(WLR_INFO, "techCompositor: install fuzzel, wofi, rofi or bemenu for an application launcher");
+        /* Prefer tDE's own dock launcher overlay. Fall back to a standalone
+         * launcher only when the dock's D-Bus service is not available. */
+        if (system("busctl --user status org.tde.Moonlight.Dock >/dev/null 2>&1") == 0) {
+            spawn_command("dbus-send --session --type=method_call "
+                          "--dest=org.tde.Moonlight.Dock "
+                          "/org/tde/Moonlight/Dock "
+                          "org.tde.Moonlight.Dock.toggleAppMenu");
+        } else {
+            static const char *const launchers[] = {
+                "wofi --show drun", "rofi -show drun", "fuzzel",
+                "bemenu-run", NULL
+            };
+            if (!spawn_first_available(launchers)) {
+                wlr_log(WLR_INFO, "techCompositor: tDE dock launcher unavailable; install wofi, rofi, fuzzel or bemenu");
+            }
         }
         return true;
     }
