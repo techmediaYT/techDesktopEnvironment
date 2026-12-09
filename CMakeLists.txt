@@ -5,15 +5,9 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-# Experimental compositor blur support (see src/common/PanelBlur.h).
-# Depends on Qt's private headers (Qt6::GuiPrivate) which some
-# Debian/Ubuntu setups split into a separate qt6-base-private-dev
-# package -- if that's not installed, or the blur feature otherwise
-# fails to build, run cmake again with -DTDE_ENABLE_BLUR=OFF to get a
-# clean build of everything else without needing to touch any other
-# file. It also currently produces no visible effect at all under Sway
-# specifically (Sway doesn't implement this protocol as of 1.11), so
-# turning it off costs nothing when testing there.
+# techBlur is tDE's open Wayland background-blur protocol and compositor
+# implementation. The Qt clients use the generated protocol bindings, while
+# techCompositor provides the renderer-side implementation in main.c.
 option(TDE_LEGACY_BLUR "Also support KWin's legacy org_kde_kwin_blur (Plasma <= 6.6); needs TDE_LEGACY_BLUR=1 at run time too" ON)
 option(TDE_ENABLE_BLUR "Enable experimental compositor background blur" ON)
 
@@ -79,7 +73,7 @@ find_package(LayerShellQt REQUIRED)
 qt_standard_project_setup()
 
 # -----------------------------------------------------------------------
-# Wayland protocol-extension dependencies -- shared setup for both blur
+# Wayland protocol-extension dependencies -- shared setup for techBlur
 # (TDE_ENABLE_BLUR) and background sampling (TDE_ENABLE_BACKGROUND_SAMPLING),
 # since both need the same Qt6::WaylandClient / GuiPrivate / wayland-client
 # pkg-config plumbing and both generate into the same object library (see
@@ -113,7 +107,7 @@ if(TDE_ENABLE_BLUR OR TDE_ENABLE_BACKGROUND_SAMPLING OR TDE_ENABLE_TOPLEVEL_TRAC
     set(TDE_WAYLAND_PROTOCOL_FILES "${WAYLAND_CORE_XML}")
     if(TDE_ENABLE_BLUR)
         list(APPEND TDE_WAYLAND_PROTOCOL_FILES
-            "${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-background-effect-v1.xml")
+            "${CMAKE_CURRENT_SOURCE_DIR}/protocols/tech-blur-v1.xml")
         # Legacy KWin blur protocol (org_kde_kwin_blur, Plasma <= 6.6).
         # Built by default; disable at configure time with -DTDE_LEGACY_BLUR=OFF.
         # Enable the runtime fallback with: TDE_LEGACY_BLUR=1 ./tDE/tde-topbar
@@ -559,16 +553,16 @@ pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
 set(TDE_XDG_SHELL_XML "${WAYLAND_PROTOCOLS_DIR}/stable/xdg-shell/xdg-shell.xml")
 set(TDE_XDG_SHELL_SERVER_HEADER
     "${TDE_GENERATED_PROTOCOL_DIR}/xdg-shell-protocol.h")
-set(TDE_BACKGROUND_EFFECT_SERVER_HEADER
-    "${TDE_GENERATED_PROTOCOL_DIR}/ext-background-effect-v1-protocol.h")
-set(TDE_BACKGROUND_EFFECT_SERVER_CODE
-    "${TDE_GENERATED_PROTOCOL_DIR}/ext-background-effect-v1-protocol.c")
+set(TDE_TECHBLUR_SERVER_HEADER
+    "${TDE_GENERATED_PROTOCOL_DIR}/tech-blur-v1-protocol.h")
+set(TDE_TECHBLUR_SERVER_CODE
+    "${TDE_GENERATED_PROTOCOL_DIR}/tech-blur-v1-protocol.c")
 add_custom_command(
     OUTPUT
         "${TDE_LAYER_SHELL_SERVER_HEADER}"
         "${TDE_XDG_SHELL_SERVER_HEADER}"
-        "${TDE_BACKGROUND_EFFECT_SERVER_HEADER}"
-        "${TDE_BACKGROUND_EFFECT_SERVER_CODE}"
+        "${TDE_TECHBLUR_SERVER_HEADER}"
+        "${TDE_TECHBLUR_SERVER_CODE}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${TDE_GENERATED_PROTOCOL_DIR}"
     COMMAND ${WAYLAND_SCANNER} server-header
             "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-layer-shell-unstable-v1.xml"
@@ -577,14 +571,14 @@ add_custom_command(
             "${TDE_XDG_SHELL_XML}"
             "${TDE_XDG_SHELL_SERVER_HEADER}"
     COMMAND ${WAYLAND_SCANNER} server-header
-            "${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-background-effect-v1.xml"
-            "${TDE_BACKGROUND_EFFECT_SERVER_HEADER}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/protocols/tech-blur-v1.xml"
+            "${TDE_TECHBLUR_SERVER_HEADER}"
     COMMAND ${WAYLAND_SCANNER} private-code
-            "${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-background-effect-v1.xml"
-            "${TDE_BACKGROUND_EFFECT_SERVER_CODE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/protocols/tech-blur-v1.xml"
+            "${TDE_TECHBLUR_SERVER_CODE}"
     DEPENDS
         protocols/wlr-layer-shell-unstable-v1.xml
-        protocols/ext-background-effect-v1.xml
+        protocols/tech-blur-v1.xml
         "${TDE_XDG_SHELL_XML}"
     VERBATIM
 )
@@ -592,12 +586,12 @@ add_custom_target(tde_compositor_protocol_headers
     DEPENDS
         "${TDE_LAYER_SHELL_SERVER_HEADER}"
         "${TDE_XDG_SHELL_SERVER_HEADER}"
-        "${TDE_BACKGROUND_EFFECT_SERVER_HEADER}"
-        "${TDE_BACKGROUND_EFFECT_SERVER_CODE}")
+        "${TDE_TECHBLUR_SERVER_HEADER}"
+        "${TDE_TECHBLUR_SERVER_CODE}")
 
 add_executable(techCompositor
     src/compositor/main.c
-    "${TDE_BACKGROUND_EFFECT_SERVER_CODE}"
+    "${TDE_TECHBLUR_SERVER_CODE}"
 )
 add_dependencies(techCompositor tde_compositor_protocol_headers)
 target_compile_definitions(techCompositor PRIVATE WLR_USE_UNSTABLE)
