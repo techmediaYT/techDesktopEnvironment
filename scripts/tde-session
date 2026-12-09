@@ -27,6 +27,10 @@
 
 set -uo pipefail
 
+# Native tDE runs Wayland clients only until XWayland support is implemented.
+export QT_QPA_PLATFORM=wayland
+unset DISPLAY
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Binaries: $TDE_BIN_DIR, next to this script (installed), ../tDE (build tree
 # per README), or on PATH. (It used to assume scripts/ itself, which never
@@ -46,14 +50,10 @@ fi
 CRASH_LOG_DIR="$HOME/.local/share/tde/crash-reports"
 mkdir -p "$CRASH_LOG_DIR"
 
-# Only real crash signals count: 132 SIGILL, 134 SIGABRT, 135 SIGBUS, 136 SIGFPE,
-# 139 SIGSEGV. SIGTERM (143) / SIGHUP (129) / SIGINT (130) are what logout and
-# shutdown deliver -- those used to pop the "crashed" dialog + GNOME fallback.
+# Any non-zero exit from a supervised core component is a failure, including
+# normal error returns and signal-derived shell statuses such as 255.
 is_crash_exit() {
-    case "$1" in
-        132|134|135|136|139) return 0 ;;
-        *) return 1 ;;
-    esac
+    [[ "$1" -ne 0 ]]
 }
 
 show_crash_prompt() {
