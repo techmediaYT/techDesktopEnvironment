@@ -108,7 +108,10 @@ tDE is composed of several core components:
   Central background service responsible for IPC, settings, and global state.
 
 - **tde-dock**  
-  Application launcher and task manager.
+  Application launcher and task manager. Its app menu reads installed XDG
+  `.desktop` entries and filters system/administrative categories by default.
+  The internal override remains hidden; there is no visible “Show system apps”
+  toggle.
 
 - **tde-topbar**  
   System bar providing clock, indicators, and quick actions.
