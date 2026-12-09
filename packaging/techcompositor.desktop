@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=tDE Moonlight
+Comment=The independent techDesktopEnvironment Wayland session
+Exec=techcompositor-session
+TryExec=techcompositor-session
+DesktopNames=tDE
