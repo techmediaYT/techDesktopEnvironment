@@ -187,7 +187,7 @@ For an X11-hosted nested test, use:
 WLR_BACKENDS=x11 techCompositor --startup tde-session
 ```
 
-Useful initial compositor shortcuts: **Alt+Enter** opens an installed terminal, **Alt+Space** opens an installed application launcher, **Alt+F1** cycles windows, **Alt+F4** closes the focused window, and **Alt+Escape** exits techCompositor.
+Useful initial compositor controls: **Alt+Enter** opens an installed terminal, **Alt+Space** opens an installed application launcher, **Alt+F1** cycles windows, **Alt+F4** closes the focused window, **Alt+left-drag** moves a window, **Alt+right-drag** resizes a window, and **Alt+Escape** exits techCompositor.
 
 > **Development status:** techCompositor is an initial standalone compositor, not yet a complete production desktop stack. Advanced session locking, XWayland compatibility, compositor output-management settings, accessibility/input-method integration, security portals and robust multi-monitor configuration still need further implementation. The tDE panels use LayerShellQt as a Qt client-side adapter for the standard layer-shell protocol; this library does not mean a KDE Plasma desktop session is required.
 
