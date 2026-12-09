@@ -60,7 +60,12 @@ show_crash_prompt() {
     local component="$1"
     local logfile="$2"
 
-    local message="tDE Moonlight's $component crashed unexpectedly.\n\nA crash log has been saved to:\n$logfile\n\nWould you like to fall back to a GNOME session?"
+    local message
+    if [[ "${TDE_NATIVE_SESSION:-0}" == "1" ]]; then
+        message="tDE Moonlight's $component crashed unexpectedly.\n\nA crash log has been saved to:\n$logfile\n\nEnd this tDE session and return to the login screen?"
+    else
+        message="tDE Moonlight's $component crashed unexpectedly.\n\nA crash log has been saved to:\n$logfile\n\nWould you like to fall back to a GNOME session?"
+    fi
 
     if command -v zenity >/dev/null 2>&1; then
         zenity --question --title="tDE Moonlight" --text="$message" --width=400
@@ -72,13 +77,34 @@ show_crash_prompt() {
         # No dialog tool available -- fall back to a plain terminal
         # prompt rather than silently deciding for the user.
         echo "tDE Moonlight: $component crashed. Log: $logfile" >&2
-        read -r -p "Fall back to GNOME session? [y/N] " reply
+        if [[ "${TDE_NATIVE_SESSION:-0}" == "1" ]]; then
+            read -r -p "End the tDE session? [y/N] " reply
+        else
+            read -r -p "Fall back to GNOME session? [y/N] " reply
+        fi
         [[ "$reply" =~ ^[Yy]$ ]]
         return $?
     fi
 }
 
+end_native_session() {
+    local compositor_pid="${TDE_COMPOSITOR_PID:-}"
+    if [[ "$compositor_pid" =~ ^[0-9]+$ ]] && (( compositor_pid > 1 )); then
+        echo "tde-session: ending native techCompositor session..." >&2
+        kill -TERM "$compositor_pid" 2>/dev/null || true
+    else
+        echo "tde-session: cannot locate the parent compositor; components will stop." >&2
+    fi
+}
+
 fallback_to_gnome() {
+    if [[ "${TDE_NATIVE_SESSION:-0}" == "1" ]]; then
+        echo "tde-session: GNOME cannot be started as a fallback inside techCompositor; returning to the display manager." >&2
+        stop_children
+        end_native_session
+        exit 1
+    fi
+
     echo "tde-session: falling back to GNOME session..." >&2
     # Kill any surviving tDE components before handing off, so they
     # don't fight GNOME Shell for the same layer-shell/panel space.
@@ -163,9 +189,15 @@ if is_crash_exit "$code"; then
     if show_crash_prompt "$component" "$logfile"; then
         fallback_to_gnome
     else
-        echo "tde-session: user declined GNOME fallback after $component crash. Exiting." >&2
+        echo "tde-session: user declined crash recovery after $component crash. Exiting." >&2
+        if [[ "${TDE_NATIVE_SESSION:-0}" == "1" ]]; then
+            end_native_session
+        fi
         exit "$code"
     fi
 else
     echo "tde-session: $component exited normally (code $code)."
+    if [[ "${TDE_NATIVE_SESSION:-0}" == "1" ]]; then
+        end_native_session
+    fi
 fi
