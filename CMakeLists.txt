@@ -47,6 +47,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 QuickEffe
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(WLROOTS REQUIRED IMPORTED_TARGET wlroots-0.19)
 pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
+pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 
 # QTP0004 (NEW, Qt 6.8+): makes every QML file in a module see every
 # other QML file in that same module regardless of which subdirectory
@@ -566,6 +567,7 @@ target_include_directories(techCompositor PRIVATE "${TDE_GENERATED_PROTOCOL_DIR}
 target_link_libraries(techCompositor PRIVATE
     PkgConfig::WLROOTS
     PkgConfig::WAYLAND_SERVER
+    PkgConfig::XKBCOMMON
 )
 install(TARGETS techCompositor RUNTIME DESTINATION bin)
 
