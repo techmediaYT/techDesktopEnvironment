@@ -23,7 +23,8 @@ Sway, KDE Plasma, GNOME or another desktop.
   wallpaper, dock and topbar are designed around this protocol.
 - Offers initial keyboard shortcuts: Alt+Enter for a terminal, Alt+Space for
   an installed application launcher, Alt+F1 to cycle windows, Alt+F4 to close
-  the focused window and Alt+Escape to stop the compositor.
+  the focused window and Alt+Escape to stop the compositor. Alt+left-drag
+  moves windows and Alt+right-drag resizes them, including undecorated clients.
 - Can start `tde-session` itself and exports the tDE desktop/session
   environment variables to its clients.
 - Installs a `tDE Moonlight` Wayland session entry under
