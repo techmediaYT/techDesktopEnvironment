@@ -69,6 +69,7 @@ struct tc_view {
     struct wlr_scene_node *node;
     struct wl_listener map;
     struct wl_listener unmap;
+    struct wl_listener commit;
     struct wl_listener destroy;
     struct wl_listener request_move;
     struct wl_listener request_resize;
@@ -77,6 +78,12 @@ struct tc_view {
     int x;
     int y;
     bool mapped;
+};
+
+struct tc_popup {
+    struct wlr_xdg_popup *popup;
+    struct wl_listener commit;
+    struct wl_listener destroy;
 };
 
 struct tc_layer {
@@ -544,12 +551,27 @@ static void view_unmap(struct wl_listener *listener, void *data)
     }
 }
 
+static void view_surface_commit(struct wl_listener *listener, void *data)
+{
+    (void)data;
+    struct tc_view *view = wl_container_of(listener, view, commit);
+    if (view->xdg->initial_commit) {
+        /* wlroots 0.19 no longer sends this initial configure automatically.
+         * Reply with an unconstrained size so the client can choose its size
+         * and proceed to commit the first buffer (which will then map). */
+        wlr_xdg_toplevel_set_size(view->toplevel, 0, 0);
+        wlr_log(WLR_INFO, "techCompositor: sent initial configure toplevel app_id=%s",
+                view->toplevel->app_id ? view->toplevel->app_id : "(unset)");
+    }
+}
+
 static void view_destroy(struct wl_listener *listener, void *data)
 {
     (void)data;
     struct tc_view *view = wl_container_of(listener, view, destroy);
     wl_list_remove(&view->map.link);
     wl_list_remove(&view->unmap.link);
+    wl_list_remove(&view->commit.link);
     wl_list_remove(&view->destroy.link);
     wl_list_remove(&view->request_move.link);
     wl_list_remove(&view->request_resize.link);
@@ -660,6 +682,8 @@ static void new_xdg_toplevel(struct wl_listener *listener, void *data)
     wl_signal_add(&xdg->surface->events.map, &view->map);
     view->unmap.notify = view_unmap;
     wl_signal_add(&xdg->surface->events.unmap, &view->unmap);
+    view->commit.notify = view_surface_commit;
+    wl_signal_add(&xdg->surface->events.commit, &view->commit);
     view->destroy.notify = view_destroy;
     /* In wlroots 0.19 the role object's destroy signal, not
      * xdg_surface.events.destroy, is the lifetime boundary for a toplevel. */
@@ -679,22 +703,51 @@ static void new_xdg_toplevel(struct wl_listener *listener, void *data)
             toplevel->title ? toplevel->title : "(unset)");
 }
 
+static void popup_surface_commit(struct wl_listener *listener, void *data)
+{
+    (void)data;
+    struct tc_popup *managed = wl_container_of(listener, managed, commit);
+    if (managed->popup->base->initial_commit) {
+        /* Popups also require an initial configure before their first buffer. */
+        wlr_xdg_surface_schedule_configure(managed->popup->base);
+    }
+}
+
+static void popup_destroy(struct wl_listener *listener, void *data)
+{
+    (void)data;
+    struct tc_popup *managed = wl_container_of(listener, managed, destroy);
+    wl_list_remove(&managed->commit.link);
+    wl_list_remove(&managed->destroy.link);
+    free(managed);
+}
+
 static void new_xdg_popup(struct wl_listener *listener, void *data)
 {
     struct tc_server *server =
         wl_container_of(listener, server, new_xdg_popup);
     struct wlr_xdg_popup *popup = data;
+    struct tc_popup *managed = calloc(1, sizeof(*managed));
+    if (!managed) {
+        wl_client_post_no_memory(popup->base->client->client);
+        return;
+    }
+    managed->popup = popup;
+    managed->commit.notify = popup_surface_commit;
+    wl_signal_add(&popup->base->surface->events.commit, &managed->commit);
+    managed->destroy.notify = popup_destroy;
+    wl_signal_add(&popup->events.destroy, &managed->destroy);
+
     struct wlr_xdg_surface *parent =
         wlr_xdg_surface_try_from_wlr_surface(popup->parent);
-
     if (parent && parent->data) {
         popup->base->data = wlr_scene_xdg_surface_create(parent->data, popup->base);
         wlr_log(WLR_DEBUG, "techCompositor: attached xdg_popup to its parent scene");
     } else {
         /* Layer-shell popups are attached by the owning layer surface's
-         * new_popup listener. A popup with no known scene parent must not be
-         * inserted at the root where it could cover unrelated surfaces. */
-        wlr_log(WLR_DEBUG, "techCompositor: xdg_popup has no xdg scene parent");
+         * new_popup listener. A popup with no known xdg scene parent must not
+         * be inserted at the root where it could cover unrelated surfaces. */
+        wlr_log(WLR_DEBUG, "techCompositor: xdg_popup is waiting for its layer-shell parent");
     }
 }
 
