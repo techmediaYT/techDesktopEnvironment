@@ -22,8 +22,8 @@ Window {
     anchors.fill: parent
     color: "#060607"
 
-    property Item front: imgA   // fully visible image
-    property Item back: imgB    // image fading in
+    property Image front: imgA   // fully visible image
+    property Image back: imgB    // image fading in
     property url pending
 
     function show(url) {
@@ -73,7 +73,9 @@ Window {
         mipmap: true
         opacity: 0
         onStatusChanged: {
-            if (status === Image.Error)
+            if (status === Image.Ready)
+                console.info("tde-wallpaper: image ready", source)
+            else if (status === Image.Error)
                 console.error("tde-wallpaper: failed to load", source, errorString)
         }
     }
