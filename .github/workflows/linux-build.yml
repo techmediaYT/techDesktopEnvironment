@@ -18,7 +18,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake g++ pkg-config wayland-protocols libwlroots-0.19-dev \
             qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
-            qt6-wayland-dev qml6-module-qtquick-effects \
+            qt6-wayland-dev qml6-module-qtquick qml6-module-qtquick-window \
+            qml6-module-qtquick-layouts qml6-module-qtquick-controls \
+            qml6-module-qtquick-effects dbus-daemon \
             liblayershellqtinterface-dev
       - name: Configure
         run: |
@@ -29,6 +31,75 @@ jobs:
             -DTDE_ENABLE_TOPLEVEL_TRACKING=OFF
       - name: Build all native components
         run: cmake --build build --parallel 2
+      - name: Install and smoke-test all embedded QML modules
+        shell: bash
+        run: |
+          stage="$PWD/stage"
+          log_dir="$PWD/qml-smoke-logs"
+          runtime_dir="$(mktemp -d)"
+          mkdir -p "$log_dir"
+          chmod 700 "$runtime_dir"
+          unset QML_IMPORT_PATH QML2_IMPORT_PATH
+          cmake --install build --prefix "$stage"
+
+          cat > "$PWD/qml-smoke.sh" <<'SCRIPT'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          prefix="$PWD/stage"
+          log_dir="$PWD/qml-smoke-logs"
+          apps=(tde-wallpaper tde-topbar tde-dock tsettings about-tde)
+          pids=()
+          cleanup() {
+            for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+            for pid in "${pids[@]}"; do wait "$pid" 2>/dev/null || true; done
+          }
+          trap cleanup EXIT
+          for app in "${apps[@]}"; do
+            QT_QPA_PLATFORM=wayland "$prefix/bin/$app" >"$log_dir/$app.log" 2>&1 &
+            pids+=("$!")
+          done
+          sleep 4
+          for i in "${!apps[@]}"; do
+            pid="${pids[$i]}"
+            app="${apps[$i]}"
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "$app exited during QML startup:" >&2
+              cat "$log_dir/$app.log" >&2
+              exit 1
+            fi
+          done
+          if grep -nE 'ReferenceError:|TypeError:|contains no type named|is not a type|failed to load component|Cannot open: qrc:' "$log_dir"/*.log; then
+            echo "Installed QML module/resource smoke test failed." >&2
+            exit 1
+          fi
+          echo "All installed QML executables started without QML type/resource errors."
+          SCRIPT
+          chmod +x "$PWD/qml-smoke.sh"
+
+          set +e
+          XDG_RUNTIME_DIR="$runtime_dir" dbus-run-session -- timeout --signal=TERM --kill-after=2s 10s \
+            env -u DISPLAY -u QML_IMPORT_PATH -u QML2_IMPORT_PATH \
+            WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
+            WLR_NO_HARDWARE_CURSORS=1 QT_QPA_PLATFORM=wayland \
+            "$stage/bin/techCompositor" --startup "$PWD/qml-smoke.sh" >"$log_dir/compositor.log" 2>&1
+          status=$?
+          set -e
+          cat "$log_dir/compositor.log"
+          if [ "$status" -ne 124 ]; then
+            echo "Compositor exited before the installed QML smoke-test window (exit $status)." >&2
+            cat "$log_dir"/*.log >&2
+            exit 1
+          fi
+          if grep -nE 'Assertion .*failed|Aborted|error in client communication' "$log_dir/compositor.log"; then
+            echo "Compositor reported a shutdown/protocol error." >&2
+            exit 1
+          fi
+          rm -rf "$runtime_dir"
+      - name: Check session script shell syntax and crash exit handling
+        run: |
+          bash -n scripts/tde-session
+          sh -n scripts/techcompositor-session
+          bash -c 'source <(sed -n "/^is_crash_exit() {/,/^}/p" scripts/tde-session); is_crash_exit 255; ! is_crash_exit 0'
       - name: Smoke-test techCompositor with a headless output
         run: |
           runtime_dir="$(mktemp -d)"
