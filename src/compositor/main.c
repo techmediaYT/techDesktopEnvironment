@@ -655,9 +655,11 @@ static void new_xdg_toplevel(struct wl_listener *listener, void *data)
     wlr_scene_node_set_enabled(view->node, false);
 
     view->map.notify = view_map;
-    wl_signal_add(&xdg->events.map, &view->map);
+    /* In wlroots 0.19, surface map/unmap are emitted by the underlying
+     * wlr_surface; role creation itself is handled by new_toplevel above. */
+    wl_signal_add(&xdg->surface->events.map, &view->map);
     view->unmap.notify = view_unmap;
-    wl_signal_add(&xdg->events.unmap, &view->unmap);
+    wl_signal_add(&xdg->surface->events.unmap, &view->unmap);
     view->destroy.notify = view_destroy;
     /* In wlroots 0.19 the role object's destroy signal, not
      * xdg_surface.events.destroy, is the lifetime boundary for a toplevel. */
