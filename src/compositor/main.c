@@ -267,7 +267,7 @@ static void blur_surface_set_region(struct wl_client *client,
     }
 
     if (region_resource) {
-        pixman_region32_t *region = wlr_region_from_resource(region_resource);
+        const pixman_region32_t *region = wlr_region_from_resource(region_resource);
         pixman_region32_copy(&effect->pending_region, region);
     } else {
         pixman_region32_clear(&effect->pending_region);
