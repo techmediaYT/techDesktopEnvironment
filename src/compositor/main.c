@@ -75,6 +75,7 @@ struct tc_output {
     struct wlr_scene_buffer *blur_scene_buffer;
     bool blur_logged;
     bool blur_readback_warned;
+    bool blur_committed_logged;
 };
 
 struct tc_keyboard {
@@ -763,6 +764,15 @@ static void output_frame(struct wl_listener *listener, void *data)
         wlr_log(WLR_ERROR, "techCompositor: scene frame commit failed for %s",
                 output->wlr->name);
         return;
+    }
+
+    if (!output->blur_committed_logged && output_has_blur(output) &&
+        output->blur_scene_buffer &&
+        output->blur_scene_buffer->node.enabled) {
+        output->blur_committed_logged = true;
+        wlr_log(WLR_INFO,
+                "techCompositor: techBlur frame committed on %s",
+                output->wlr->name);
     }
 
     verify_scene_frame(output->server);
