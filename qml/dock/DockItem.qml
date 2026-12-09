@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls
 import TDEMoonlight.Dock
 
@@ -48,8 +49,10 @@ Item {
             // below keeps it square/undistorted) rather than a fixed
             // 32x32 -- so the icon actually grows/shrinks with the dock
             // instead of floating small inside a bigger button hit area.
-            sourceSize.width: dockItem.width
-            sourceSize.height: dockItem.height
+            // Request a physical-resolution icon rather than a 1:1 logical
+            // pixmap, so the dock remains crisp on HiDPI outputs.
+            sourceSize.width: Math.max(128, Math.ceil(dockItem.width * Screen.devicePixelRatio))
+            sourceSize.height: Math.max(128, Math.ceil(dockItem.height * Screen.devicePixelRatio))
             fillMode: Image.PreserveAspectFit
             anchors.centerIn: parent
             asynchronous: true
