@@ -56,8 +56,8 @@ int main(int argc, char *argv[])
     appModel.setToplevelTracker(&toplevelTracker);
 #endif
 #ifdef TDE_BLUR_ENABLED
-    BackgroundEffectManager backgroundEffectManager;
-    BackgroundEffectCompositor backgroundEffectCompositor;
+    TechBlurManager backgroundEffectManager;
+    TechBlurCompositor backgroundEffectCompositor;
     LayerShellHelper layerShellHelper(&backgroundEffectManager, &backgroundEffectCompositor);
 #else
     LayerShellHelper layerShellHelper;
