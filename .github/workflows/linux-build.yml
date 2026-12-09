@@ -40,8 +40,14 @@ jobs:
           status=$?
           set -e
           cat "$log_file"
-          rm -rf "$runtime_dir" "$log_file"
           if [ "$status" -ne 124 ]; then
             echo "techCompositor did not remain running for the smoke-test window (exit $status)." >&2
+            rm -rf "$runtime_dir" "$log_file"
             exit 1
           fi
+          if ! grep -q 'running on WAYLAND_DISPLAY=' "$log_file"; then
+            echo "techCompositor never announced a Wayland display socket." >&2
+            rm -rf "$runtime_dir" "$log_file"
+            exit 1
+          fi
+          rm -rf "$runtime_dir" "$log_file"
