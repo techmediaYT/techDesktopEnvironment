@@ -30,7 +30,6 @@
 #include <wlr/types/wlr_subcompositor.h>
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/types/wlr_xdg_shell.h>
-#include <wlr/types/wlr_matrix.h>
 #include <wlr/render/wlr_texture.h>
 #include <wlr/util/box.h>
 #include <wlr/util/log.h>
@@ -1004,15 +1003,12 @@ static void blur_render_regions(struct tc_output *output,
 
     struct wlr_output *wlr_output = output->wlr;
     struct wlr_renderer *renderer = output->server->renderer;
-    struct wlr_box full_box = {
-        .x = 0, .y = 0,
-        .width = wlr_output->width,
-        .height = wlr_output->height,
-    };
+    /* The blur texture covers the complete output buffer, so its
+     * destination transform is exactly the output's precomputed projection
+     * matrix. wlroots 0.19 made the matrix helper private; do not include
+     * internal headers just to project a full-output rectangle. */
     float matrix[9];
-    wlr_matrix_project_box(matrix, &full_box,
-        wlr_output_transform_invert(wlr_output->transform), 0.0,
-        wlr_output->transform_matrix);
+    memcpy(matrix, wlr_output->transform_matrix, sizeof(matrix));
 
     int transformed_width = 0;
     int transformed_height = 0;
