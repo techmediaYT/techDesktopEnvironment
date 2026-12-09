@@ -110,7 +110,8 @@ ParsedEntry parseDesktopFile(const QString &path)
     }
 
     // Hide administrative and system-management tools from the launcher
-    // by default, while leaving them discoverable through its filter toggle.
+    // by default. The proxy has a programmatic override, but no visible toggle
+    // is placed in the app-menu UI.
     static const QSet<QString> systemCategories = {
         QStringLiteral("System"),
         QStringLiteral("Settings"),
