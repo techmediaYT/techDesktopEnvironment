@@ -322,11 +322,20 @@ static void layer_commit(struct wl_listener *listener, void *data)
      * This is required on initial_commit for BACKGROUND just as for TOP. */
     arrange_layers(layer->output);
     if (surface->initial_commit) {
+        struct wlr_box output_box = {0};
+        if (layer->output) {
+            wlr_output_layout_get_box(layer->server->output_layout,
+                                      layer->output->wlr, &output_box);
+        }
+        if (output_box.width <= 0 || output_box.height <= 0) {
+            output_box.width = layer->output ? layer->output->wlr->width : 0;
+            output_box.height = layer->output ? layer->output->wlr->height : 0;
+        }
         wlr_log(WLR_INFO,
-                "techCompositor: configured layer namespace=%s layer=%u size=%ux%u parent=%s",
+                "techCompositor: configured layer namespace=%s layer=%u output=%dx%d parent=%s",
                 surface->namespace ? surface->namespace : "(unset)",
                 (unsigned)surface->current.layer,
-                surface->scheduled.width, surface->scheduled.height,
+                output_box.width, output_box.height,
                 layer->scene->tree->node.parent == target ? "correct" : "wrong");
     }
 }
