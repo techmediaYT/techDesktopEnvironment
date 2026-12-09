@@ -36,7 +36,7 @@ Rectangle {
     id: titleBar
 
     property alias title: titleText.text
-    // Path to an icon image (e.g. "qrc:/icons/tsettings.png") or an
+    // Path to an icon image (usually a qrc:/qt/qml/TDEMoonlight/<App>/... URL) or an
     // icon-theme name resolvable via "image://icontheme/<name>" --
     // whichever the embedding app already has. Falls back to a plain
     // gradient swatch (matching the mockup's own icon treatment) when
