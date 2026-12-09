@@ -194,29 +194,33 @@ Useful initial compositor controls: **Alt+Enter** opens an installed terminal, *
 
 > **Development status:** techCompositor is an initial standalone compositor, not yet a complete production desktop stack. Advanced session locking, XWayland compatibility, compositor output-management settings, accessibility/input-method integration, security portals and robust multi-monitor configuration still need further implementation. The tDE panels use LayerShellQt as a Qt client-side adapter for the standard layer-shell protocol; this library does not mean a KDE Plasma desktop session is required.
 
-### Blur
+### techBlur
 
-Blur is enabled by default (`-DTDE_ENABLE_BLUR=ON`). It needs a compositor that
-implements `ext-background-effect-v1` (KDE Plasma 6.7 or newer, niri), or SwayFX.
-Plain Sway and Plasma 6.6 or older don't provide it, and GNOME can't host the panels
-(no layer-shell).
+tDE provides its own open-source Wayland background-blur protocol, **techBlur**,
+and a compositor implementation in `techCompositor`. The protocol definition
+lives in `protocols/tech-blur-v1.xml`; the compositor's wlroots 0.19 rendering
+integration is in `src/compositor/tech_blur_renderer.inc`. The Qt panel clients
+request surface-local blur regions through the same protocol.
 
-To see why blur is or isn't applied, run a component with:
+techBlur is enabled by default with `-DTDE_ENABLE_BLUR=ON`. Its renderer uses
+wlroots 0.19 scene-output state building and texture readback, then composites
+a blurred buffer between application windows and the top/overlay panel layers.
+It is designed to work with the compositor's Pixman and GPU renderer backends.
+
+For client-side diagnostics, run a component with:
 
 ```bash
 TDE_BLUR_DEBUG=1 ./tDE/tde-topbar
 ```
 
-> **Legacy KWin blur (Plasma 6.6 or older):** is built by default
-> (`TDE_LEGACY_BLUR=ON`). It is selected at run time only when the compositor
-> does not advertise `ext-background-effect-v1`; set `TDE_LEGACY_BLUR=1`
-> when launching a component to activate the legacy protocol:
+> **Legacy KWin blur (Plasma 6.6 or older):** the optional KWin protocol remains
+> built by default (`TDE_LEGACY_BLUR=ON`). It is selected only when techBlur is
+> unavailable and the component is launched with `TDE_LEGACY_BLUR=1`:
 > ```bash
 > TDE_LEGACY_BLUR=1 TDE_BLUR_DEBUG=1 ./tDE/tde-topbar
 > ```
-> To omit the legacy protocol from a build, configure with
-> `-DTDE_LEGACY_BLUR=OFF`.
-> Also turn on System Settings → Window Management → Desktop Effects → Blur.
+> To omit the compatibility protocol from a build, configure with
+> `-DTDE_LEGACY_BLUR=OFF`. Also enable the Blur desktop effect in KWin settings.
 
 ---
 
