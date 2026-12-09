@@ -1,4 +1,6 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
  * techBlur's wlroots 0.19 renderer integration.
  *
  * Capture uses the public scene-output state builder and texture readback
