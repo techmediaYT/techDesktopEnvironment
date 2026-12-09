@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Create Linux-only source tarball
         run: |
-          git ls-files -z | grep -zvE '^(AndroidView/|desktop\\.css$|desktop\\.js$|index\\.html$|\\.github/workflows/(android-apk|static)\\.yml$)' | tar --null -T - -czf tDE-linux-source.tar.gz
+          git ls-files -z | grep -zvE '^(AndroidView/|desktop[.]css$|desktop[.]js$|index[.]html$|[.]github/workflows/(android-apk|static)[.]yml$)' | tar --null -T - -czf tDE-linux-source.tar.gz
       - name: Upload source tarball
         uses: actions/upload-artifact@v4
         with:
