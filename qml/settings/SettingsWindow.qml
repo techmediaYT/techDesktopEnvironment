@@ -199,7 +199,7 @@ Window {
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
         Text { text: qsTr("Available networks"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
         Repeater {
-            model: NetworkStatus.wifiNetworks
+            model: NetworkStatus.wifiNetworks || []
             delegate: Rectangle {
                 required property var modelData
                 Layout.fillWidth: true
@@ -209,33 +209,33 @@ Window {
                 RowLayout { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 10
                     ColumnLayout { Layout.fillWidth: true; spacing: 2
                         Text { text: modelData.ssid; color: Theme.textColor; font.pixelSize: 13; elide: Text.ElideRight }
-                        Text { text: (modelData.security.length ? modelData.security : qsTr("Open network")) + " · " + modelData.signal + "%"; color: Theme.mutedTextColor; font.pixelSize: 11 }
+                        Text { text: ((modelData.security || "").length ? modelData.security : qsTr("Open network")) + " · " + modelData.signal + "%"; color: Theme.mutedTextColor; font.pixelSize: 11 }
                     }
-                    Button { text: qsTr("Select"); onClicked: { networkPanel.selectedSsid = modelData.ssid; networkPanel.selectedSecurity = modelData.security } }
+                    Button { text: qsTr("Select"); onClicked: { networkPanel.selectedSsid = modelData.ssid || ""; networkPanel.selectedSecurity = modelData.security || "" } }
                 }
             }
         }
         ColumnLayout {
             Layout.fillWidth: true
-            visible: networkControls.selectedSsid.length > 0
+            visible: (networkPanel.selectedSsid || "").length > 0
             spacing: 7
-            Text { text: qsTr("Connect to %1").arg(networkControls.selectedSsid); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
-            TextField { id: wifiPassword; Layout.fillWidth: true; visible: networkControls.selectedSecurity.length > 0; placeholderText: qsTr("Network password"); echoMode: TextInput.Password }
+            Text { text: qsTr("Connect to %1").arg(networkPanel.selectedSsid || ""); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+            TextField { id: wifiPassword; Layout.fillWidth: true; visible: (networkPanel.selectedSecurity || "").length > 0; placeholderText: qsTr("Network password"); echoMode: TextInput.Password }
             RowLayout { Layout.fillWidth: true
-                Button { text: qsTr("Connect"); enabled: NetworkStatus.available; onClicked: { NetworkStatus.connectWifi(networkControls.selectedSsid, wifiPassword.text); wifiPassword.text = "" } }
+                Button { text: qsTr("Connect"); enabled: NetworkStatus.available && (networkPanel.selectedSsid || "").length > 0; onClicked: { NetworkStatus.connectWifi(networkPanel.selectedSsid || "", wifiPassword.text); wifiPassword.text = "" } }
                 Button { text: qsTr("Cancel"); onClicked: networkControls.selectedSsid = "" }
             }
         }
-        Text { text: NetworkStatus.operationMessage; visible: text.length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: NetworkStatus.operationMessage || ""; visible: (NetworkStatus.operationMessage || "").length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         RowLayout {
             Layout.fillWidth: true
             Text { text: NetworkStatus.ethernetConnected ? qsTr("Ethernet · Connected") : qsTr("Ethernet · Disconnected"); color: Theme.textColor; Layout.fillWidth: true }
-            Button { text: NetworkStatus.ethernetConnected ? qsTr("Disconnect") : qsTr("Connect"); enabled: NetworkStatus.available && NetworkStatus.ethernetDevice.length > 0; onClicked: NetworkStatus.toggleEthernet() }
+            Button { text: NetworkStatus.ethernetConnected ? qsTr("Disconnect") : qsTr("Connect"); enabled: NetworkStatus.available && (NetworkStatus.ethernetDevice || "").length > 0; onClicked: NetworkStatus.toggleEthernet() }
         }
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
         Text { text: qsTr("VPN connections"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
         Repeater {
-            model: NetworkStatus.vpnConnections
+            model: NetworkStatus.vpnConnections || []
             delegate: RowLayout {
                 required property var modelData
                 Layout.fillWidth: true
@@ -243,7 +243,7 @@ Window {
                 Button { text: modelData.active ? qsTr("Disconnect") : qsTr("Connect"); onClicked: modelData.active ? NetworkStatus.deactivateVpn(modelData.name) : NetworkStatus.activateVpn(modelData.name) }
             }
         }
-        Text { visible: NetworkStatus.vpnConnections.length === 0; text: qsTr("No saved VPN profiles. Add VPN connections in your network manager; they will appear here."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { visible: (NetworkStatus.vpnConnections || []).length === 0; text: qsTr("No saved VPN profiles. Add VPN connections in your network manager; they will appear here."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Button { text: qsTr("Refresh network profiles"); onClicked: NetworkStatus.refreshConnections() }
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
         Text { text: qsTr("Wi-Fi hotspot"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
@@ -286,7 +286,7 @@ Window {
                 }
             }
         }
-        Text { text: BluetoothStatus.operationMessage; visible: text.length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: BluetoothStatus.operationMessage || ""; visible: (BluetoothStatus.operationMessage || "").length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Text { text: qsTr("Bluetooth discovery and pairing use bluetoothctl and BlueZ. Some devices require confirmation or a PIN through the system Bluetooth agent."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: displayControls; ColumnLayout { spacing: 12
@@ -342,10 +342,10 @@ Window {
                     Text { text: qsTr("Resolution and refresh rate"); color: Theme.mutedTextColor; font.pixelSize: 12 }
                     ComboBox {
                         Layout.fillWidth: true
-                        model: modelData.modes
+                        model: modelData.modes || []
                         currentIndex: Math.max(0, modelData.modes.indexOf(modelData.currentMode))
                         onActivated: DisplaySettings.setMode(modelData.id, currentText)
-                        enabled: DisplaySettings.available && modelData.modes.length > 0
+                        enabled: DisplaySettings.available && (modelData.modes || []).length > 0
                     }
                     RowLayout { Layout.fillWidth: true
                         Text { text: qsTr("Scale"); color: Theme.mutedTextColor; font.pixelSize: 12 }
@@ -367,7 +367,7 @@ Window {
             }
         }
         Text { text: qsTr("Resolution, refresh rate, scaling, orientation and output enable/disable use wlr-randr on wlroots compositors or kscreen-doctor on KDE Plasma. Night light uses gammastep when installed and supported by the compositor. Brightness requires brightnessctl and supported backlight hardware."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-        Text { text: DisplaySettings.message; visible: text.length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: DisplaySettings.message || ""; visible: (DisplaySettings.message || "").length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: soundControls; ColumnLayout {
         spacing: 12
@@ -386,19 +386,19 @@ Window {
         Text { text: qsTr("Output device"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
         ComboBox {
             Layout.fillWidth: true
-            model: Volume.outputDevices
+            model: Volume.outputDevices || []
             textRole: "name"
-            currentIndex: { for (let i = 0; i < Volume.outputDevices.length; ++i) if (Volume.outputDevices[i].isDefault) return i; return 0 }
-            enabled: Volume.outputDevices.length > 0
+            currentIndex: { for (let i = 0; i < (Volume.outputDevices || []).length; ++i) if (Volume.outputDevices[i].isDefault) return i; return 0 }
+            enabled: (Volume.outputDevices || []).length > 0
             onActivated: Volume.setDefaultOutput(Volume.outputDevices[index].id)
         }
         Text { text: qsTr("Input device"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
         ComboBox {
             Layout.fillWidth: true
-            model: Volume.inputDevices
+            model: Volume.inputDevices || []
             textRole: "name"
-            currentIndex: { for (let i = 0; i < Volume.inputDevices.length; ++i) if (Volume.inputDevices[i].isDefault) return i; return 0 }
-            enabled: Volume.inputDevices.length > 0
+            currentIndex: { for (let i = 0; i < (Volume.inputDevices || []).length; ++i) if (Volume.inputDevices[i].isDefault) return i; return 0 }
+            enabled: (Volume.inputDevices || []).length > 0
             onActivated: Volume.setDefaultInput(Volume.inputDevices[index].id)
         }
         Text { text: qsTr("Microphone input · %1%").arg(Volume.inputVolumePercent); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
@@ -410,7 +410,7 @@ Window {
         }
         Text { text: qsTr("Application audio"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
         Repeater {
-            model: Volume.appStreams
+            model: Volume.appStreams || []
             delegate: ColumnLayout {
                 required property var modelData
                 Layout.fillWidth: true
@@ -423,7 +423,7 @@ Window {
                 Slider { Layout.fillWidth: true; from: 0; to: 150; stepSize: 1; value: modelData.volumePercent === undefined ? 100 : modelData.volumePercent; onMoved: Volume.setApplicationVolume(modelData.id, Math.round(value)) }
             }
         }
-        Text { visible: Volume.appStreams.length === 0; text: qsTr("No active application audio streams."); color: Theme.mutedTextColor; font.pixelSize: 12 }
+        Text { visible: (Volume.appStreams || []).length === 0; text: qsTr("No active application audio streams."); color: Theme.mutedTextColor; font.pixelSize: 12 }
         Button { text: qsTr("Refresh audio devices and apps"); enabled: Volume.available; onClicked: Volume.refreshDevices() }
         Text { text: qsTr("Audio controls use WirePlumber wpctl. Application stream controls appear while apps are playing audio."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
@@ -534,7 +534,7 @@ Window {
                     anchors.fill: parent; anchors.margins: 10; spacing: 8
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 2
-                        Text { text: modelData.realName.length ? modelData.realName : modelData.name; color: Theme.textColor; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        Text { text: (modelData.realName || "").length ? modelData.realName : (modelData.name || ""); color: Theme.textColor; font.pixelSize: 13; font.weight: Font.DemiBold }
                         Text { text: modelData.name + (modelData.accountType === 1 ? qsTr(" · Administrator") : qsTr(" · Standard")) + (modelData.locked ? qsTr(" · Locked") : ""); color: Theme.mutedTextColor; font.pixelSize: 11 }
                     }
                     Button { text: modelData.locked ? qsTr("Unlock") : qsTr("Lock"); enabled: Accounts.available && !modelData.current; onClicked: Accounts.setLocked(modelData.path, !modelData.locked) }
@@ -759,7 +759,7 @@ Window {
 
                             Text {
                                 id: header
-                                visible: navItem.modelData.group.length > 0
+                                visible: (navItem.modelData.group || "").length > 0
                                          && search.text.trim().length === 0
                                 text: navItem.modelData.group
                                 color: Qt.rgba(1, 1, 1, 0.4)
