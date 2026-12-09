@@ -1352,7 +1352,9 @@ static void spawn_command(const char *command)
     }
     pid_t pid = fork();
     if (pid == 0) {
-        setsid();
+        /* Keep startup clients in the display-manager's login session.
+         * Detaching with setsid() lets the session supervisor outlive the
+         * SDDM session and can leave the VT on a blank console at logout. */
         execl("/bin/sh", "sh", "-lc", command, (char *)NULL);
         _exit(127);
     }
