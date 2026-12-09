@@ -51,8 +51,11 @@ int main(int argc, char *argv[])
             window->setFlags(Qt::FramelessWindowHint);
             window->setColor(Qt::transparent);
 
-            // Configure LayerShellQt before forcing creation of the native
-            // surface. Its Window adapter owns the layer-shell role setup.
+            // LayerShellQt::Window::get() requires an existing native
+            // QWindow handle. The topbar and dock already call create()
+            // before get(); wallpaper used to do the reverse, silently
+            // leaving it as an ordinary xdg_toplevel rather than BACKGROUND.
+            window->create();
             auto *layerWindow = LayerShellQt::Window::get(window);
             if (!layerWindow) {
                 qCritical() << "tde-wallpaper: LayerShellQt could not attach "
@@ -72,7 +75,6 @@ int main(int argc, char *argv[])
             layerWindow->setKeyboardInteractivity(
                 LayerShellQt::Window::KeyboardInteractivityNone);
 
-            window->create();
             window->show();
             qInfo() << "tde-wallpaper: showing fullscreen background layer"
                     << window->geometry();
