@@ -34,7 +34,7 @@ class LayerShellHelper : public QObject
 
 public:
 #ifdef TDE_BLUR_ENABLED
-    LayerShellHelper(BackgroundEffectManager *manager, BackgroundEffectCompositor *compositor,
+    LayerShellHelper(TechBlurManager *manager, TechBlurCompositor *compositor,
                       QObject *parent = nullptr)
         : QObject(parent), m_effectManager(manager), m_effectCompositor(compositor)
     {
@@ -126,7 +126,7 @@ public:
 
 private:
 #ifdef TDE_BLUR_ENABLED
-    BackgroundEffectManager *m_effectManager = nullptr;
-    BackgroundEffectCompositor *m_effectCompositor = nullptr;
+    TechBlurManager *m_effectManager = nullptr;
+    TechBlurCompositor *m_effectCompositor = nullptr;
 #endif
 };
