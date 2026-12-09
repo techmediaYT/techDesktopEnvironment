@@ -15,30 +15,30 @@
 
 #include <QtWaylandClient/QWaylandClientExtension>
 
-#include "qwayland-ext-background-effect-v1.h"
+#include "qwayland-tech-blur-v1.h"
 #include "qwayland-wayland.h"
 #ifdef TDE_LEGACY_BLUR_ENABLED
 #include "qwayland-kde-blur.h"
 #endif
 
-// ext-background-effect-v1 manager. isActive() == compositor advertises the
+// techBlur manager. isActive() == compositor advertises the
 // global. supportsBlur() == its `capabilities` event reported the blur bit
 // (that event arrives just after bind, hence blurSupportChanged()).
-class BackgroundEffectManager
-    : public QWaylandClientExtensionTemplate<BackgroundEffectManager>,
-      public QtWayland::ext_background_effect_manager_v1
+class TechBlurManager
+    : public QWaylandClientExtensionTemplate<TechBlurManager>,
+      public QtWayland::tech_blur_manager_v1
 {
     Q_OBJECT
 
 public:
-    BackgroundEffectManager() : QWaylandClientExtensionTemplate<BackgroundEffectManager>(1) {}
+    TechBlurManager() : QWaylandClientExtensionTemplate<TechBlurManager>(1) {}
     bool supportsBlur() const { return m_supportsBlur; }
 
 signals:
     void blurSupportChanged();
 
 protected:
-    void ext_background_effect_manager_v1_capabilities(uint32_t flags) override
+    void tech_blur_manager_v1_capabilities(uint32_t flags) override
     {
         const bool blur = (flags & 1) != 0;
         if (blur != m_supportsBlur) {
@@ -52,20 +52,20 @@ private:
 };
 
 // Second wl_compositor handle, only used to create wl_region objects.
-class BackgroundEffectCompositor
-    : public QWaylandClientExtensionTemplate<BackgroundEffectCompositor>,
+class TechBlurCompositor
+    : public QWaylandClientExtensionTemplate<TechBlurCompositor>,
       public QtWayland::wl_compositor
 {
     Q_OBJECT
 
 public:
-    BackgroundEffectCompositor() : QWaylandClientExtensionTemplate<BackgroundEffectCompositor>(4) {}
+    TechBlurCompositor() : QWaylandClientExtensionTemplate<TechBlurCompositor>(4) {}
 };
 
 #ifdef TDE_LEGACY_BLUR_ENABLED
 // KWin's legacy org_kde_kwin_blur_manager (Plasma <= 6.6). Only used when the
 // build had TDE_LEGACY_BLUR=1 AND the process is started with TDE_LEGACY_BLUR=1,
-// and only when the compositor lacks ext-background-effect-v1.
+// and only when the compositor lacks techBlur.
 class KdeBlurManager
     : public QWaylandClientExtensionTemplate<KdeBlurManager>,
       public QtWayland::org_kde_kwin_blur_manager
@@ -84,8 +84,8 @@ inline KdeBlurManager *kdeBlurManager()
 #endif
 
 // One per QWindow (child of it). Owns the window's single
-// ext_background_effect_surface_v1 -- the protocol allows exactly one per
-// wl_surface, a second get_background_effect() is a fatal protocol error,
+// tech_blur_surface_v1 -- the protocol allows exactly one per
+// wl_surface, a second get_surface() is a fatal protocol error,
 // which is what the old fire-and-forget applyPanelBlur() risked.
 //
 // What it handles:
@@ -103,8 +103,8 @@ class PanelBlurBinding : public QObject
     Q_OBJECT
 
 public:
-    static PanelBlurBinding *forWindow(QWindow *window, BackgroundEffectManager *manager,
-                                       BackgroundEffectCompositor *compositor)
+    static PanelBlurBinding *forWindow(QWindow *window, TechBlurManager *manager,
+                                       TechBlurCompositor *compositor)
     {
         if (auto *existing = window->findChild<PanelBlurBinding *>(QString(), Qt::FindDirectChildrenOnly)) {
             return existing;
@@ -150,8 +150,8 @@ public slots:
     }
 
 private:
-    PanelBlurBinding(QWindow *window, BackgroundEffectManager *manager,
-                     BackgroundEffectCompositor *compositor)
+    PanelBlurBinding(QWindow *window, TechBlurManager *manager,
+                     TechBlurCompositor *compositor)
         : QObject(window), m_window(window), m_manager(manager), m_compositor(compositor)
     {
         m_timer.setSingleShot(true);
@@ -159,7 +159,7 @@ private:
         connect(&m_timer, &QTimer::timeout, this, &PanelBlurBinding::apply);
 
         connect(manager, &QWaylandClientExtension::activeChanged, this, &PanelBlurBinding::schedule);
-        connect(manager, &BackgroundEffectManager::blurSupportChanged, this, &PanelBlurBinding::schedule);
+        connect(manager, &TechBlurManager::blurSupportChanged, this, &PanelBlurBinding::schedule);
         connect(compositor, &QWaylandClientExtension::activeChanged, this, &PanelBlurBinding::schedule);
 #ifdef TDE_LEGACY_BLUR_ENABLED
         if (auto *kde = kdeBlurManager()) {
@@ -192,7 +192,7 @@ private:
     void releaseEffect()
     {
         if (m_effect) {
-            ext_background_effect_surface_v1_destroy(m_effect);
+            tech_blur_surface_v1_destroy(m_effect);
             m_effect = nullptr;
         }
 #ifdef TDE_LEGACY_BLUR_ENABLED
@@ -237,18 +237,18 @@ private:
             debug("wl_compositor not bound yet");
             return;
         }
-        const bool useExt = m_manager->isActive() && m_manager->supportsBlur();
+        const bool useTechBlur = m_manager->isActive() && m_manager->supportsBlur();
         bool useKde = false;
 #ifdef TDE_LEGACY_BLUR_ENABLED
         KdeBlurManager *kde = kdeBlurManager();
-        useKde = !useExt && kde && kde->isActive();
+        useKde = !useTechBlur && kde && kde->isActive();
 #endif
-        if (!useExt && !useKde) {
+        if (!useTechBlur && !useKde) {
             if (!m_manager->isActive()) {
-                debug("compositor does not advertise ext_background_effect_manager_v1 "
+                debug("compositor does not advertise tech_blur_manager_v1 "
                       "(Plasma <= 6.6, Sway); set TDE_LEGACY_BLUR=1 (build + run) for KWin's legacy protocol");
             } else {
-                debug("ext_background_effect_v1 present but no blur capability (yet)");
+                debug("techBlur present but no blur capability (yet)");
             }
             return;
         }
@@ -269,8 +269,8 @@ private:
             releaseEffect();
             m_surface = surface;
         }
-        if (useExt && !m_effect) {
-            m_effect = m_manager->get_background_effect(surface);
+        if (useTechBlur && !m_effect) {
+            m_effect = m_manager->get_surface(surface);
             if (!m_effect) {
                 return;
             }
@@ -306,8 +306,8 @@ private:
             }
         }
 
-        if (useExt) {
-            ext_background_effect_surface_v1_set_blur_region(m_effect, region);
+        if (useTechBlur) {
+            tech_blur_surface_v1_set_blur_region(m_effect, region);
         }
 #ifdef TDE_LEGACY_BLUR_ENABLED
         if (useKde) {
@@ -327,9 +327,9 @@ private:
     }
 
     QWindow *m_window;
-    BackgroundEffectManager *m_manager;
-    BackgroundEffectCompositor *m_compositor;
-    ::ext_background_effect_surface_v1 *m_effect = nullptr;
+    TechBlurManager *m_manager;
+    TechBlurCompositor *m_compositor;
+    ::tech_blur_surface_v1 *m_effect = nullptr;
     ::wl_surface *m_surface = nullptr;
 #ifdef TDE_LEGACY_BLUR_ENABLED
     ::org_kde_kwin_blur *m_kdeBlur = nullptr;
@@ -341,8 +341,8 @@ private:
 };
 
 // Convenience: blur the whole window. Idempotent, safe to call repeatedly.
-inline void applyPanelBlur(QWindow *window, BackgroundEffectManager *manager,
-                           BackgroundEffectCompositor *compositor, qreal radius = 0)
+inline void applyPanelBlur(QWindow *window, TechBlurManager *manager,
+                           TechBlurCompositor *compositor, qreal radius = 0)
 {
     if (window && manager && compositor) {
         PanelBlurBinding::forWindow(window, manager, compositor)->setFullWindow(radius);
