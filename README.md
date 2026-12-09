@@ -58,7 +58,7 @@ tDE depends on the following libraries:
 
 **Qt 6.5 or newer is required** because the UI uses `QtQuick.Effects`. Ubuntu 24.04's stock Qt 6.4 packages are too old; use Ubuntu 26.04 packages or a newer Qt distribution.
 ```bash
-sudo apt install cmake g++ pkg-config wayland-protocols plasma-wayland-protocols \
+sudo apt install cmake g++ pkg-config wayland-protocols libwlroots-0.19-dev \
   qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
   qt6-wayland-dev qml6-module-qtquick-effects liblayershellqtinterface-dev
 ```
@@ -68,7 +68,7 @@ sudo apt install cmake g++ pkg-config wayland-protocols plasma-wayland-protocols
 This installs the build dependencies above **and** the optional runtime services and utilities used by tDE. You can use this instead of running the two commands separately. Some packages are only needed for specific hardware or compositor integrations.
 
 ```bash
-sudo apt install cmake g++ pkg-config wayland-protocols plasma-wayland-protocols \
+sudo apt install cmake g++ pkg-config wayland-protocols libwlroots-0.19-dev \
   qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
   qt6-wayland-dev qml6-module-qtquick-effects liblayershellqtinterface-dev \
   pipewire pipewire-pulse wireplumber \
