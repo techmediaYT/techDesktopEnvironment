@@ -70,6 +70,7 @@ struct tc_output {
     struct wl_list link;
     struct tc_server *server;
     struct wlr_output *wlr;
+    struct wlr_box usable;
     struct wl_listener frame;
     struct wl_listener destroy;
     struct wlr_scene_buffer *blur_scene_buffer;
@@ -553,6 +554,10 @@ static void arrange_layers(struct tc_output *output)
             }
         }
     }
+
+    /* Apply layer-shell exclusive zones to ordinary XDG windows as well,
+     * so app titlebars do not sit underneath the topbar. */
+    output->usable = usable;
 }
 
 static void layer_commit(struct wl_listener *listener, void *data)
@@ -897,15 +902,20 @@ static void view_map(struct wl_listener *listener, void *data)
     wlr_scene_node_set_enabled(&server->windows_layer->node, true);
     wlr_scene_node_set_enabled(view->node, true);
 
-    struct wlr_box output_box = {0};
-    wlr_output_layout_get_box(server->output_layout, NULL, &output_box);
+    struct tc_output *output = NULL;
+    if (!wl_list_empty(&server->outputs)) {
+        output = wl_container_of(server->outputs.next, output, link);
+    }
     const int width = view->xdg->current.geometry.width > 0
         ? view->xdg->current.geometry.width : view->xdg->surface->current.width;
     const int height = view->xdg->current.geometry.height > 0
         ? view->xdg->current.geometry.height : view->xdg->surface->current.height;
-    if (output_box.width > 0 && output_box.height > 0) {
-        view->x = output_box.x + (output_box.width - width) / 2;
-        view->y = output_box.y + (output_box.height - height) / 2;
+    const struct wlr_box usable = output ? output->usable : (struct wlr_box){0};
+    if (usable.width > 0 && usable.height > 0) {
+        view->x = usable.x + (usable.width - width) / 2;
+        view->y = usable.y + (usable.height > height
+            ? (usable.height - height) / 2 : 0);
+        if (view->x < usable.x) view->x = usable.x;
     } else {
         view->x = 80;
         view->y = 60;
