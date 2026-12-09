@@ -54,6 +54,24 @@ For normal use, install tDE and choose **tDE Moonlight** in the display
 manager's session selector. This starts `techcompositor-session`, which
 executes `techCompositor --startup tde-session`.
 
+## Shutdown and VT restoration
+
+On session exit, the compositor first detaches its global event listeners and
+destroys Wayland clients. It then releases scene, cursor, output-layout,
+allocator and renderer resources before explicitly destroying the wlroots
+backend. The `wl_seat` is deliberately kept alive until after
+`wlr_backend_destroy()` completes: backend-owned keyboard devices can emit
+final key-release and destroy events during teardown, and those events must
+not reach a freed seat. Per-output and per-keyboard listeners are removed by
+their respective destroy callbacks as the backend releases those devices.
+Only after backend teardown is the seat destroyed and the Wayland display
+released. This ordering is important for clean DRM/VT release back to the
+display manager.
+
+CI starts the compositor with a headless output, sends it `SIGTERM`, and
+requires a zero exit status. This catches regressions in the ordinary backend
+shutdown path; it does not replace a live DRM/VT restoration test on hardware.
+
 ## Relationship to KDE and other desktops
 
 The compositor does not launch or embed Plasma, GNOME, Sway or any other
@@ -96,7 +114,8 @@ for mature projects such as Sway, KWin or Mutter. In particular:
 - Portals, screen sharing, global shortcuts, power/session integration and
   security policy still need dedicated implementations or integration.
 - The compositor and session have not yet been runtime-tested on physical
-  DRM/KMS hardware. CI verifies compilation only.
+  DRM/KMS hardware. The CI headless shutdown check cannot verify a real DRM
+  device's VT restoration or display-manager handoff.
 
 These gaps are intentionally listed so a successful build is not confused
 with a finished desktop session. The standalone architecture and the first
