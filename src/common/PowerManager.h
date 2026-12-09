@@ -124,7 +124,7 @@ public:
             return;
         }
         QStringList profiles;
-        const QRegularExpression profileRe(QStringLiteral("^\\\\s*[*]?\\\\s*([A-Za-z0-9_-]+):\\\\s*$"));
+        const QRegularExpression profileRe(QStringLiteral("^\\s*[*]?\\s*([A-Za-z0-9_-]+):\\s*$"));
         const QString output = QString::fromUtf8(list.readAllStandardOutput());
         for (const QString &line : output.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
             const auto match = profileRe.match(line);
