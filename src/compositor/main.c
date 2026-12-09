@@ -30,8 +30,14 @@
 #include <wlr/types/wlr_subcompositor.h>
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/types/wlr_xdg_shell.h>
+#include <wlr/types/wlr_matrix.h>
+#include <wlr/render/wlr_texture.h>
+#include <wlr/util/box.h>
 #include <wlr/util/log.h>
+#include <drm_fourcc.h>
 #include <xkbcommon/xkbcommon.h>
+
+#include "ext-background-effect-v1-protocol.h"
 
 enum tc_cursor_mode {
     TC_CURSOR_PASSTHROUGH,
@@ -42,12 +48,33 @@ enum tc_cursor_mode {
 struct tc_server;
 struct tc_view;
 
+struct tc_blur_surface {
+    struct wl_list link;
+    struct tc_server *server;
+    struct wlr_surface *surface;
+    struct wl_resource *resource;
+    struct wl_listener commit;
+    struct wl_listener destroy;
+    pixman_region32_t pending_region;
+    pixman_region32_t current_region;
+    bool region_pending;
+};
+
 struct tc_output {
     struct wl_list link;
     struct tc_server *server;
     struct wlr_output *wlr;
     struct wl_listener frame;
     struct wl_listener destroy;
+    struct wlr_texture *blur_texture;
+    uint8_t *blur_capture;
+    uint32_t blur_capture_format;
+    uint32_t blur_capture_flags;
+    int blur_capture_width;
+    int blur_capture_height;
+    size_t blur_capture_stride;
+    bool blur_settle_pending;
+    bool blur_logged;
 };
 
 struct tc_keyboard {
@@ -127,6 +154,9 @@ struct tc_server {
     struct wl_listener new_layer_surface;
     struct wl_list layers;
     struct wlr_layer_surface_v1 *keyboard_layer;
+
+    struct wl_global *background_effect_global;
+    struct wl_list blur_surfaces;
 
     struct wlr_cursor *cursor;
     struct wlr_xcursor_manager *cursor_manager;
