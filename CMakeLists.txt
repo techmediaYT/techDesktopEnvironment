@@ -362,6 +362,17 @@ qt_add_qml_module(tde-wallpaper
     SOURCES
         src/common/WallpaperClient.h
 )
+# Keep the built-in wallpapers inside the wallpaper executable as well as
+# installing the shared files for tSettings. The background must still render
+# when the session is launched before /usr/local/share is visible or when the
+# installation prefix differs from /usr/local.
+qt_add_resources(tde-wallpaper tde_wallpaper_assets
+    PREFIX "/tde-wallpaper"
+    FILES
+        assets/wallpapers/moonlight.jpg
+        assets/wallpapers/dusk.jpg
+        assets/wallpapers/aurora.jpg
+)
 
 target_link_libraries(tde-wallpaper PRIVATE
     Qt6::Core
