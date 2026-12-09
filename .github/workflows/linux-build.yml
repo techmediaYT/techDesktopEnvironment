@@ -68,7 +68,9 @@ jobs:
               exit 1
             fi
           done
-          if grep -nE 'ReferenceError:|TypeError:|contains no type named|is not a type|failed to load component|Cannot open: qrc:' "$log_dir"/*.log; then
+          if grep -nE 'ReferenceError:|TypeError:|contains no type named|is not a type|failed to load component|Cannot open: qrc:' \
+            "$log_dir/tde-wallpaper.log" "$log_dir/tde-topbar.log" \
+            "$log_dir/tde-dock.log" "$log_dir/tsettings.log" "$log_dir/about-tde.log"; then
             echo "Installed QML module/resource smoke test failed." >&2
             exit 1
           fi
@@ -108,6 +110,16 @@ jobs:
           if ! grep -q 'tde-wallpaper: image ready' "$log_dir/tde-wallpaper.log"; then
             echo "tde-wallpaper did not load a wallpaper image." >&2
             cat "$log_dir/tde-wallpaper.log" >&2
+            exit 1
+          fi
+          if ! grep -q 'mapped layer namespace=tde-moonlight-wallpaper layer=0 size=[1-9][0-9]*x[1-9][0-9]* enabled=1 parent=scene-root' "$log_dir/compositor.log"; then
+            echo "Wallpaper BACKGROUND surface was not mapped into the enabled scene tree with a non-zero size." >&2
+            cat "$log_dir/compositor.log" >&2
+            exit 1
+          fi
+          if ! grep -q 'SCENE_FRAME_OK xdg_toplevel=[1-9][0-9]* background_layer=[1-9][0-9]*' "$log_dir/compositor.log"; then
+            echo "No committed output frame contained both a visible xdg_toplevel and BACKGROUND scene surface." >&2
+            cat "$log_dir/compositor.log" >&2
             exit 1
           fi
           rm -rf "$runtime_dir"
