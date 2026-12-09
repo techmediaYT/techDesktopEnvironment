@@ -559,10 +559,16 @@ pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
 set(TDE_XDG_SHELL_XML "${WAYLAND_PROTOCOLS_DIR}/stable/xdg-shell/xdg-shell.xml")
 set(TDE_XDG_SHELL_SERVER_HEADER
     "${TDE_GENERATED_PROTOCOL_DIR}/xdg-shell-protocol.h")
+set(TDE_BACKGROUND_EFFECT_SERVER_HEADER
+    "${TDE_GENERATED_PROTOCOL_DIR}/ext-background-effect-v1-protocol.h")
+set(TDE_BACKGROUND_EFFECT_SERVER_CODE
+    "${TDE_GENERATED_PROTOCOL_DIR}/ext-background-effect-v1-protocol.c")
 add_custom_command(
     OUTPUT
         "${TDE_LAYER_SHELL_SERVER_HEADER}"
         "${TDE_XDG_SHELL_SERVER_HEADER}"
+        "${TDE_BACKGROUND_EFFECT_SERVER_HEADER}"
+        "${TDE_BACKGROUND_EFFECT_SERVER_CODE}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${TDE_GENERATED_PROTOCOL_DIR}"
     COMMAND ${WAYLAND_SCANNER} server-header
             "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-layer-shell-unstable-v1.xml"
@@ -570,16 +576,28 @@ add_custom_command(
     COMMAND ${WAYLAND_SCANNER} server-header
             "${TDE_XDG_SHELL_XML}"
             "${TDE_XDG_SHELL_SERVER_HEADER}"
+    COMMAND ${WAYLAND_SCANNER} server-header
+            "${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-background-effect-v1.xml"
+            "${TDE_BACKGROUND_EFFECT_SERVER_HEADER}"
+    COMMAND ${WAYLAND_SCANNER} private-code
+            "${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-background-effect-v1.xml"
+            "${TDE_BACKGROUND_EFFECT_SERVER_CODE}"
     DEPENDS
         protocols/wlr-layer-shell-unstable-v1.xml
+        protocols/ext-background-effect-v1.xml
         "${TDE_XDG_SHELL_XML}"
     VERBATIM
 )
 add_custom_target(tde_compositor_protocol_headers
-    DEPENDS "${TDE_LAYER_SHELL_SERVER_HEADER}" "${TDE_XDG_SHELL_SERVER_HEADER}")
+    DEPENDS
+        "${TDE_LAYER_SHELL_SERVER_HEADER}"
+        "${TDE_XDG_SHELL_SERVER_HEADER}"
+        "${TDE_BACKGROUND_EFFECT_SERVER_HEADER}"
+        "${TDE_BACKGROUND_EFFECT_SERVER_CODE}")
 
 add_executable(techCompositor
     src/compositor/main.c
+    "${TDE_BACKGROUND_EFFECT_SERVER_CODE}"
 )
 add_dependencies(techCompositor tde_compositor_protocol_headers)
 target_compile_definitions(techCompositor PRIVATE WLR_USE_UNSTABLE)
