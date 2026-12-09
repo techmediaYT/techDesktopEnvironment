@@ -94,6 +94,17 @@ Window {
         }
     }
 
+    // A restrained neutral scrim tames the brightest sky/water highlights
+    // without changing the source wallpaper or applying a second gamma curve.
+    // Keeping it above both crossfade images makes the treatment consistent
+    // while wallpapers transition.
+    Rectangle {
+        id: wallpaperToneScrim
+        anchors.fill: parent
+        color: "#18000000"
+        z: 2
+    }
+
     Connections {
         target: root.back
         function onStatusChanged() {
