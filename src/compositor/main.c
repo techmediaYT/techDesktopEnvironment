@@ -53,6 +53,7 @@ struct tc_keyboard {
     struct wl_list link;
     struct tc_server *server;
     struct wlr_input_device *device;
+    struct wlr_keyboard *wlr_keyboard;
     struct wl_listener modifiers;
     struct wl_listener key;
     struct wl_listener destroy;
@@ -62,6 +63,7 @@ struct tc_view {
     struct wl_list link;
     struct tc_server *server;
     struct wlr_xdg_surface *xdg;
+    struct wlr_scene_tree *tree;
     struct wlr_scene_node *node;
     struct wl_listener map;
     struct wl_listener unmap;
@@ -344,7 +346,7 @@ static void layer_new_popup(struct wl_listener *listener, void *data)
 {
     struct tc_layer *layer = wl_container_of(listener, layer, new_popup);
     struct wlr_xdg_popup *popup = data;
-    popup->base->data = wlr_scene_xdg_surface_create(&layer->scene->tree->node,
+    popup->base->data = wlr_scene_xdg_surface_create(layer->scene->tree,
                                                      popup->base);
 }
 
@@ -546,7 +548,7 @@ static void begin_interactive(struct tc_view *view, enum tc_cursor_mode mode,
     }
 
     struct wlr_box geometry;
-    wlr_xdg_surface_get_geometry(view->xdg, &geometry);
+    geometry = view->xdg->current.geometry;
     double edge_x = view->x + geometry.x +
         ((edges & WLR_EDGE_RIGHT) ? geometry.width : 0);
     double edge_y = view->y + geometry.y +
@@ -577,7 +579,7 @@ static void view_request_maximize(struct wl_listener *listener, void *data)
 {
     (void)data;
     struct tc_view *view = wl_container_of(listener, view, request_maximize);
-    wlr_xdg_toplevel_set_maximized(view->xdg->toplevel,
+    wlr_xdg_toplevel_set_maximized(view->xdg,
                                    view->xdg->toplevel->requested.maximized);
 }
 
@@ -585,7 +587,7 @@ static void view_request_fullscreen(struct wl_listener *listener, void *data)
 {
     (void)data;
     struct tc_view *view = wl_container_of(listener, view, request_fullscreen);
-    wlr_xdg_toplevel_set_fullscreen(view->xdg->toplevel,
+    wlr_xdg_toplevel_set_fullscreen(view->xdg,
                                     view->xdg->toplevel->requested.fullscreen);
 }
 
@@ -612,7 +614,8 @@ static void new_xdg_surface(struct wl_listener *listener, void *data)
     }
     view->server = server;
     view->xdg = xdg;
-    view->node = wlr_scene_xdg_surface_create(&server->windows_layer->node, xdg);
+    view->tree = wlr_scene_xdg_surface_create(server->windows_layer, xdg);
+    view->node = view->tree ? &view->tree->node : NULL;
     if (!view->node) {
         free(view);
         return;
@@ -724,15 +727,14 @@ static void process_cursor_motion(struct tc_server *server, uint32_t time)
         wlr_seat_pointer_notify_motion(server->seat, time, sx, sy);
     } else {
         wlr_seat_pointer_clear_focus(server->seat);
-        wlr_xcursor_manager_set_cursor_image(server->cursor_manager,
-                                             "left_ptr", server->cursor);
+        wlr_cursor_set_xcursor(server->cursor, server->cursor_manager, "left_ptr");
     }
 }
 
 static void cursor_motion(struct wl_listener *listener, void *data)
 {
     struct tc_server *server = wl_container_of(listener, server, cursor_motion);
-    struct wlr_event_pointer_motion *event = data;
+    struct wlr_pointer_motion_event *event = data;
     wlr_cursor_move(server->cursor, event->device, event->delta_x, event->delta_y);
     process_cursor_motion(server, event->time_msec);
 }
@@ -741,7 +743,7 @@ static void cursor_motion_absolute(struct wl_listener *listener, void *data)
 {
     struct tc_server *server =
         wl_container_of(listener, server, cursor_motion_absolute);
-    struct wlr_event_pointer_motion_absolute *event = data;
+    struct wlr_pointer_motion_absolute_event *event = data;
     wlr_cursor_warp_absolute(server->cursor, event->device, event->x, event->y);
     process_cursor_motion(server, event->time_msec);
 }
@@ -749,7 +751,7 @@ static void cursor_motion_absolute(struct wl_listener *listener, void *data)
 static void cursor_button(struct wl_listener *listener, void *data)
 {
     struct tc_server *server = wl_container_of(listener, server, cursor_button);
-    struct wlr_event_pointer_button *event = data;
+    struct wlr_pointer_button_event *event = data;
     wlr_seat_pointer_notify_button(server->seat, event->time_msec,
                                    event->button, event->state);
 
@@ -781,10 +783,11 @@ static void cursor_button(struct wl_listener *listener, void *data)
 static void cursor_axis(struct wl_listener *listener, void *data)
 {
     struct tc_server *server = wl_container_of(listener, server, cursor_axis);
-    struct wlr_event_pointer_axis *event = data;
+    struct wlr_pointer_axis_event *event = data;
     wlr_seat_pointer_notify_axis(server->seat, event->time_msec,
                                  event->orientation, event->delta,
-                                 event->delta_discrete, event->source);
+                                 event->delta_discrete, event->source,
+                                 WL_POINTER_AXIS_RELATIVE_DIRECTION_IDENTICAL);
 }
 
 static void cursor_frame(struct wl_listener *listener, void *data)
@@ -798,9 +801,9 @@ static void keyboard_modifiers(struct wl_listener *listener, void *data)
 {
     (void)data;
     struct tc_keyboard *keyboard = wl_container_of(listener, keyboard, modifiers);
-    wlr_seat_set_keyboard(keyboard->server->seat, keyboard->device);
+    wlr_seat_set_keyboard(keyboard->server->seat, keyboard->wlr_keyboard);
     wlr_seat_keyboard_notify_modifiers(keyboard->server->seat,
-                                        &keyboard->device->keyboard->modifiers);
+                                        &keyboard->wlr_keyboard->modifiers);
 }
 
 static void spawn_command(const char *command)
@@ -855,7 +858,7 @@ static bool handle_keybinding(struct tc_server *server, xkb_keysym_t symbol,
     }
     if (symbol == XKB_KEY_F4 && !shift && !wl_list_empty(&server->views)) {
         struct tc_view *view = wl_container_of(server->views.next, view, link);
-        wlr_xdg_toplevel_send_close(view->xdg->toplevel);
+        wlr_xdg_toplevel_send_close(view->xdg);
         return true;
     }
     if (symbol == XKB_KEY_F1 && !wl_list_empty(&server->views)) {
@@ -893,8 +896,8 @@ static void keyboard_key(struct wl_listener *listener, void *data)
 {
     struct tc_keyboard *keyboard = wl_container_of(listener, keyboard, key);
     struct tc_server *server = keyboard->server;
-    struct wlr_event_keyboard_key *event = data;
-    struct wlr_keyboard *wlr_keyboard = keyboard->device->keyboard;
+    struct wlr_keyboard_key_event *event = data;
+    struct wlr_keyboard *wlr_keyboard = keyboard->wlr_keyboard;
 
     const xkb_keysym_t *symbols = NULL;
     const int count = xkb_state_key_get_syms(wlr_keyboard->xkb_state,
@@ -912,7 +915,7 @@ static void keyboard_key(struct wl_listener *listener, void *data)
     }
 
     if (!handled) {
-        wlr_seat_set_keyboard(server->seat, keyboard->device);
+        wlr_seat_set_keyboard(server->seat, keyboard->wlr_keyboard);
         wlr_seat_keyboard_notify_key(server->seat, event->time_msec,
                                      event->keycode, event->state);
     }
@@ -938,6 +941,7 @@ static void new_keyboard(struct tc_server *server,
     }
     keyboard->server = server;
     keyboard->device = device;
+    keyboard->wlr_keyboard = wlr_keyboard_from_input_device(device);
 
     struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
     struct xkb_rule_names rules = {
@@ -948,23 +952,23 @@ static void new_keyboard(struct tc_server *server,
     struct xkb_keymap *keymap =
         xkb_keymap_new_from_names(context, &rules, XKB_KEYMAP_COMPILE_NO_FLAGS);
     if (keymap) {
-        wlr_keyboard_set_keymap(device->keyboard, keymap);
+        wlr_keyboard_set_keymap(keyboard->wlr_keyboard, keymap);
         xkb_keymap_unref(keymap);
     }
     if (context) {
         xkb_context_unref(context);
     }
-    wlr_keyboard_set_repeat_info(device->keyboard, 25, 600);
+    wlr_keyboard_set_repeat_info(keyboard->wlr_keyboard, 25, 600);
 
     keyboard->modifiers.notify = keyboard_modifiers;
-    wl_signal_add(&device->keyboard->events.modifiers, &keyboard->modifiers);
+    wl_signal_add(&keyboard->wlr_keyboard->events.modifiers, &keyboard->modifiers);
     keyboard->key.notify = keyboard_key;
-    wl_signal_add(&device->keyboard->events.key, &keyboard->key);
+    wl_signal_add(&keyboard->wlr_keyboard->events.key, &keyboard->key);
     keyboard->destroy.notify = keyboard_destroy;
     wl_signal_add(&device->events.destroy, &keyboard->destroy);
     wl_list_insert(server->keyboards.prev, &keyboard->link);
 
-    wlr_seat_set_keyboard(server->seat, device);
+    wlr_seat_set_keyboard(server->seat, keyboard->wlr_keyboard);
 }
 
 static void new_input(struct wl_listener *listener, void *data)
@@ -1010,11 +1014,12 @@ static void request_selection(struct wl_listener *listener, void *data)
     wlr_seat_set_selection(server->seat, event->source, event->serial);
 }
 
-static void handle_terminate_signal(int signal_number, void *data)
+static int handle_terminate_signal(int signal_number, void *data)
 {
     (void)signal_number;
     struct tc_server *server = data;
     wl_display_terminate(server->display);
+    return 0;
 }
 
 static bool initialize_server(struct tc_server *server)
@@ -1052,7 +1057,7 @@ static bool initialize_server(struct tc_server *server)
     wlr_subcompositor_create(server->display);
     wlr_data_device_manager_create(server->display);
 
-    server->output_layout = wlr_output_layout_create(server->display);
+    server->output_layout = wlr_output_layout_create();
     if (!server->output_layout) {
         wlr_log(WLR_ERROR, "techCompositor: failed to create output layout");
         return false;
@@ -1081,7 +1086,7 @@ static bool initialize_server(struct tc_server *server)
     server->new_output.notify = new_output;
     wl_signal_add(&server->backend->events.new_output, &server->new_output);
 
-    server->xdg_shell = wlr_xdg_shell_create(server->display, 6);
+    server->xdg_shell = wlr_xdg_shell_create(server->display);
     server->new_xdg_surface.notify = new_xdg_surface;
     wl_signal_add(&server->xdg_shell->events.new_surface,
                   &server->new_xdg_surface);
@@ -1139,7 +1144,7 @@ static void print_help(const char *program)
     printf("  -h, --help              Show this help\n\n");
     printf("Nested testing:\n");
     printf("  WLR_BACKENDS=wayland %s -s 'tde-session'\n", program);
-    printf("  WLR_BACKENDS=x11 %s -s 'tde-session'\n");
+    printf("  WLR_BACKENDS=x11 %s -s 'tde-session'\n", program);
 }
 
 int main(int argc, char **argv)
