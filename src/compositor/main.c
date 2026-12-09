@@ -170,7 +170,7 @@ static struct tc_output *find_output(struct tc_server *server,
 static struct tc_view *view_from_node(struct wlr_scene_node *node)
 {
     while (node != NULL && node->data == NULL) {
-        node = node->parent;
+        node = node->parent ? &node->parent->node : NULL;
     }
     return node ? node->data : NULL;
 }
@@ -205,7 +205,7 @@ static void focus_view(struct tc_view *view)
         struct wlr_xdg_toplevel *previous_toplevel =
             wlr_xdg_toplevel_try_from_wlr_surface(previous);
         if (previous_toplevel) {
-            wlr_xdg_toplevel_set_activated(previous_toplevel->base, false);
+            wlr_xdg_toplevel_set_activated(previous_toplevel, false);
         }
     }
 
@@ -213,7 +213,7 @@ static void focus_view(struct tc_view *view)
     wlr_scene_node_raise_to_top(view->node);
     wl_list_remove(&view->link);
     wl_list_insert(&server->views, &view->link);
-    wlr_xdg_toplevel_set_activated(view->xdg, true);
+    wlr_xdg_toplevel_set_activated(view->xdg->toplevel, true);
 
     struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
     if (keyboard) {
@@ -579,7 +579,7 @@ static void view_request_maximize(struct wl_listener *listener, void *data)
 {
     (void)data;
     struct tc_view *view = wl_container_of(listener, view, request_maximize);
-    wlr_xdg_toplevel_set_maximized(view->xdg,
+    wlr_xdg_toplevel_set_maximized(view->xdg->toplevel,
                                    view->xdg->toplevel->requested.maximized);
 }
 
@@ -587,7 +587,7 @@ static void view_request_fullscreen(struct wl_listener *listener, void *data)
 {
     (void)data;
     struct tc_view *view = wl_container_of(listener, view, request_fullscreen);
-    wlr_xdg_toplevel_set_fullscreen(view->xdg,
+    wlr_xdg_toplevel_set_fullscreen(view->xdg->toplevel,
                                     view->xdg->toplevel->requested.fullscreen);
 }
 
@@ -679,11 +679,11 @@ static void process_cursor_resize(struct tc_server *server)
     if (bottom <= top) bottom = top + 1;
 
     struct wlr_box geometry;
-    wlr_xdg_surface_get_geometry(view->xdg, &geometry);
+    geometry = view->xdg->current.geometry;
     view->x = left - geometry.x;
     view->y = top - geometry.y;
     wlr_scene_node_set_position(view->node, view->x, view->y);
-    wlr_xdg_toplevel_set_size(view->xdg,
+    wlr_xdg_toplevel_set_size(view->xdg->toplevel,
                               (uint32_t)(right - left),
                               (uint32_t)(bottom - top));
 }
@@ -858,7 +858,7 @@ static bool handle_keybinding(struct tc_server *server, xkb_keysym_t symbol,
     }
     if (symbol == XKB_KEY_F4 && !shift && !wl_list_empty(&server->views)) {
         struct tc_view *view = wl_container_of(server->views.next, view, link);
-        wlr_xdg_toplevel_send_close(view->xdg);
+        wlr_xdg_toplevel_send_close(view->xdg->toplevel);
         return true;
     }
     if (symbol == XKB_KEY_F1 && !wl_list_empty(&server->views)) {
@@ -1057,7 +1057,7 @@ static bool initialize_server(struct tc_server *server)
     wlr_subcompositor_create(server->display);
     wlr_data_device_manager_create(server->display);
 
-    server->output_layout = wlr_output_layout_create();
+    server->output_layout = wlr_output_layout_create(server->display);
     if (!server->output_layout) {
         wlr_log(WLR_ERROR, "techCompositor: failed to create output layout");
         return false;
@@ -1086,7 +1086,7 @@ static bool initialize_server(struct tc_server *server)
     server->new_output.notify = new_output;
     wl_signal_add(&server->backend->events.new_output, &server->new_output);
 
-    server->xdg_shell = wlr_xdg_shell_create(server->display);
+    server->xdg_shell = wlr_xdg_shell_create(server->display, 6);
     server->new_xdg_surface.notify = new_xdg_surface;
     wl_signal_add(&server->xdg_shell->events.new_surface,
                   &server->new_xdg_surface);
