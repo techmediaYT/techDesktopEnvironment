@@ -1,0 +1,15 @@
+#!/bin/sh
+# Start a complete tDE Moonlight Wayland session.
+set -eu
+
+if ! command -v techCompositor >/dev/null 2>&1; then
+    echo "techcompositor-session: techCompositor is not installed or not on PATH" >&2
+    exit 127
+fi
+
+if ! command -v tde-session >/dev/null 2>&1; then
+    echo "techcompositor-session: tde-session is not installed or not on PATH" >&2
+    exit 127
+fi
+
+exec techCompositor --startup "tde-session"
