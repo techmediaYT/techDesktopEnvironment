@@ -304,7 +304,8 @@ static uint8_t *blur_pixels(const uint8_t *source,
         }
     }
 
-    const int radius = 4;
+    /* Radius 4 at 4x downsample was excessively broad; keep the underlay clearer. */
+    const int radius = 2;
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             uint8_t *out = horizontal + (size_t)y * stride + (size_t)x * 4;
