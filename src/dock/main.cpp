@@ -45,6 +45,7 @@ int main(int argc, char *argv[])
     Theme theme;
     DesktopPreferences desktopPreferences;
     AppModel appModel;
+    AppLauncherModel appLauncherModel(&appModel);
     DockController dockController;
 #ifdef TDE_TOPLEVEL_TRACKING_ENABLED
     // See ToplevelTracker.h -- real running-window tracking under
@@ -89,6 +90,8 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance<DesktopPreferences>("TDEMoonlight.Dock", 1, 0, "DesktopPreferences", &desktopPreferences);
     qmlRegisterSingletonInstance<AppModel>(
         "TDEMoonlight.Dock", 1, 0, "AppSystemModel", &appModel);
+    qmlRegisterSingletonInstance<AppLauncherModel>(
+        "TDEMoonlight.Dock", 1, 0, "AppLauncherModel", &appLauncherModel);
     qmlRegisterSingletonInstance<DockController>(
         "TDEMoonlight.Dock", 1, 0, "DockController", &dockController);
     qmlRegisterSingletonInstance<LayerShellHelper>(
