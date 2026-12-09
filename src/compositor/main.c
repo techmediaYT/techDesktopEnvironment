@@ -226,7 +226,7 @@ static void blur_surface_commit(struct wl_listener *listener, void *data)
     pixman_region32_copy(&effect->current_region, &effect->pending_region);
     effect->region_pending = false;
     wlr_log(WLR_INFO,
-            "techCompositor: committed background blur region rectangles=%d",
+            "techCompositor: committed techBlur region rectangles=%d",
             pixman_region32_n_rects(&effect->current_region));
     blur_schedule_outputs(effect->server);
 }
@@ -304,7 +304,7 @@ static void tech_blur_manager_get_surface(
         if (existing->surface == surface) {
             /* Protocol error surface_exists (value 0). */
             wl_resource_post_error(manager_resource, 0,
-                                   "wl_surface already has a background effect");
+                                   "wl_surface already has a techBlur effect");
             return;
         }
     }
@@ -339,7 +339,7 @@ static void tech_blur_manager_get_surface(
     wl_list_insert(server->blur_surfaces.prev, &effect->link);
 
     wlr_log(WLR_INFO,
-            "techCompositor: registered background effect surface client=%p",
+            "techCompositor: registered techBlur surface client=%p",
             (void *)client);
 }
 
@@ -374,7 +374,7 @@ static bool tech_blur_manager_create(struct tc_server *server)
         1, server, tech_blur_manager_bind);
     if (!server->tech_blur_global) {
         wlr_log(WLR_ERROR,
-                "techCompositor: failed to create background effect global");
+                "techCompositor: failed to create techBlur effect global");
         return false;
     }
 
@@ -588,13 +588,13 @@ static void layer_map(struct wl_listener *listener, void *data)
     const int width = layer->surface->surface->current.width;
     const int height = layer->surface->surface->current.height;
     wlr_log(WLR_INFO,
-            "techCompositor: mapped layer namespace=%s layer=%u size=%dx%d exclusive_zone=%d enabled=%d parent=%s",
+            "techCompositor: mapped layer namespace=%s layer=%u size=%dx%d enabled=%d parent=%s exclusive_zone=%d",
             layer->surface->namespace ? layer->surface->namespace : "(unset)",
             (unsigned)layer->surface->current.layer, width, height,
-            layer->surface->current.exclusive_zone,
             layer->scene->tree->node.enabled,
             layer->scene->tree->node.parent == target &&
-            target->node.parent == &layer->server->scene->tree ? "scene-root" : "wrong");
+            target->node.parent == &layer->server->scene->tree ? "scene-root" : "wrong",
+            layer->surface->current.exclusive_zone);
 
     if (layer->surface->current.keyboard_interactive ==
         ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE) {
