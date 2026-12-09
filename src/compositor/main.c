@@ -131,6 +131,8 @@ struct tc_server {
     struct wl_listener request_cursor;
     struct wl_listener request_selection;
     struct wl_list keyboards;
+    struct wl_event_source *sigint_source;
+    struct wl_event_source *sigterm_source;
 
     enum tc_cursor_mode cursor_mode;
     struct tc_view *grabbed_view;
@@ -1059,6 +1061,85 @@ static int handle_terminate_signal(int signal_number, void *data)
     return 0;
 }
 
+static void remove_listener(struct wl_listener *listener)
+{
+    if (listener->link.next != NULL && listener->link.prev != NULL &&
+        listener->link.next != &listener->link) {
+        wl_list_remove(&listener->link);
+        wl_list_init(&listener->link);
+    }
+}
+
+static void destroy_server(struct tc_server *server)
+{
+    /* Detach all listeners owned by tc_server before destroying wlroots
+     * globals. xdg_shell and layer_shell require their new_surface signal
+     * listener lists to be empty when those globals are destroyed. */
+    remove_listener(&server->new_output);
+    remove_listener(&server->new_xdg_surface);
+    remove_listener(&server->new_layer_surface);
+    remove_listener(&server->cursor_motion);
+    remove_listener(&server->cursor_motion_absolute);
+    remove_listener(&server->cursor_button);
+    remove_listener(&server->cursor_axis);
+    remove_listener(&server->cursor_frame);
+    remove_listener(&server->new_input);
+    remove_listener(&server->request_cursor);
+    remove_listener(&server->request_selection);
+
+    if (server->sigint_source) {
+        wl_event_source_remove(server->sigint_source);
+        server->sigint_source = NULL;
+    }
+    if (server->sigterm_source) {
+        wl_event_source_remove(server->sigterm_source);
+        server->sigterm_source = NULL;
+    }
+
+    /* Let clients release views and layer surfaces while their scene and
+     * seat are still alive. Their destroy callbacks remove per-surface links. */
+    if (server->display) {
+        wl_display_destroy_clients(server->display);
+    }
+
+    if (server->seat) {
+        wlr_seat_destroy(server->seat);
+        server->seat = NULL;
+    }
+    if (server->scene) {
+        wlr_scene_node_destroy(&server->scene->tree.node);
+        server->scene = NULL;
+    }
+    if (server->cursor_manager) {
+        wlr_xcursor_manager_destroy(server->cursor_manager);
+        server->cursor_manager = NULL;
+    }
+    if (server->cursor) {
+        wlr_cursor_destroy(server->cursor);
+        server->cursor = NULL;
+    }
+    if (server->output_layout) {
+        wlr_output_layout_destroy(server->output_layout);
+        server->output_layout = NULL;
+    }
+    if (server->allocator) {
+        wlr_allocator_destroy(server->allocator);
+        server->allocator = NULL;
+    }
+    if (server->renderer) {
+        wlr_renderer_destroy(server->renderer);
+        server->renderer = NULL;
+    }
+    if (server->backend) {
+        wlr_backend_destroy(server->backend);
+        server->backend = NULL;
+    }
+    if (server->display) {
+        wl_display_destroy(server->display);
+        server->display = NULL;
+    }
+}
+
 static bool initialize_server(struct tc_server *server)
 {
     server->display = wl_display_create();
@@ -1163,10 +1244,12 @@ static bool initialize_server(struct tc_server *server)
                   &server->request_selection);
     wlr_seat_set_capabilities(server->seat, WL_SEAT_CAPABILITY_POINTER);
 
-    wl_event_loop_add_signal(wl_display_get_event_loop(server->display),
-                             SIGINT, handle_terminate_signal, server);
-    wl_event_loop_add_signal(wl_display_get_event_loop(server->display),
-                             SIGTERM, handle_terminate_signal, server);
+    server->sigint_source = wl_event_loop_add_signal(
+        wl_display_get_event_loop(server->display), SIGINT,
+        handle_terminate_signal, server);
+    server->sigterm_source = wl_event_loop_add_signal(
+        wl_display_get_event_loop(server->display), SIGTERM,
+        handle_terminate_signal, server);
 
     return true;
 }
@@ -1210,7 +1293,29 @@ int main(int argc, char **argv)
         }
     }
 
+    const bool vmwgfx_detected = access("/sys/module/vmwgfx", F_OK) == 0;
+    if (vmwgfx_detected) {
+        const char *renderer = getenv("WLR_RENDERER");
+        if (!renderer || !*renderer) {
+            setenv("WLR_RENDERER", "pixman", 1);
+        }
+        const char *hardware_cursors = getenv("WLR_NO_HARDWARE_CURSORS");
+        if (!hardware_cursors || !*hardware_cursors) {
+            setenv("WLR_NO_HARDWARE_CURSORS", "1", 1);
+        }
+        const char *no_modifiers = getenv("WLR_DRM_NO_MODIFIERS");
+        if (!no_modifiers || !*no_modifiers) {
+            setenv("WLR_DRM_NO_MODIFIERS", "1", 1);
+        }
+    }
+
     wlr_log_init(WLR_INFO, NULL);
+    if (vmwgfx_detected) {
+        wlr_log(WLR_INFO, "techCompositor: vmwgfx detected; WLR_RENDERER=%s, WLR_NO_HARDWARE_CURSORS=%s, WLR_DRM_NO_MODIFIERS=%s",
+                getenv("WLR_RENDERER"), getenv("WLR_NO_HARDWARE_CURSORS"),
+                getenv("WLR_DRM_NO_MODIFIERS"));
+    }
+    setenv("QT_QPA_PLATFORM", "wayland", 1);
     setenv("XDG_CURRENT_DESKTOP", "tDE", 1);
     setenv("XDG_SESSION_DESKTOP", "tDE", 1);
     setenv("XDG_SESSION_TYPE", "wayland", 1);
@@ -1223,9 +1328,7 @@ int main(int argc, char **argv)
     struct tc_server server = {0};
     if (!initialize_server(&server)) {
         wlr_log(WLR_ERROR, "techCompositor: initialization failed");
-        if (server.display) {
-            wl_display_destroy(server.display);
-        }
+        destroy_server(&server);
         return 1;
     }
 
@@ -1233,13 +1336,13 @@ int main(int argc, char **argv)
     if (!socket) {
         wlr_log(WLR_ERROR, "techCompositor: could not create Wayland socket: %s",
                 strerror(errno));
-        wl_display_destroy(server.display);
+        destroy_server(&server);
         return 1;
     }
 
     if (!wlr_backend_start(server.backend)) {
         wlr_log(WLR_ERROR, "techCompositor: failed to start display backend");
-        wl_display_destroy(server.display);
+        destroy_server(&server);
         return 1;
     }
 
@@ -1254,7 +1357,6 @@ int main(int argc, char **argv)
     }
 
     wl_display_run(server.display);
-    wl_display_destroy_clients(server.display);
-    wl_display_destroy(server.display);
+    destroy_server(&server);
     return 0;
 }
