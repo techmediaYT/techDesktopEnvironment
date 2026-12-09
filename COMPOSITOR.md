@@ -1,78 +1,103 @@
-# tDE Compositor -- scope notes (not implemented)
+# techCompositor
 
-This document exists because a request came in to "implement the
-compositor" and to make tDE's topbar "global... so it even overrides
-Sway's topbar, by hiding and replacing it." Neither of those is
-something that could be honestly delivered as an incremental addition
-to this codebase, so this file records what's actually true instead of
-letting the idea quietly disappear or get misrepresented as done.
+`techCompositor` is tDE Moonlight's standalone Wayland compositor. It is
+built on wlroots 0.19 and is intended to be the session compositor selected
+from a display manager, rather than a panel/client that must be hosted by
+Sway, KDE Plasma, GNOME or another desktop.
 
-## What tDE Moonlight currently is
+## What is implemented
 
-Every binary in this repo (tde-topbar, tde-dock, tde-wallpaper,
-tsettings, about-tde) is a Wayland client. They use LayerShellQt / the
-wlr-layer-shell protocol to ask whatever compositor is already running
-(Sway, in the scenario described) for a strip of screen space -- that's
-what "layer shell" means. A client cannot compel the compositor it's
-connected to hide its own panel or hand over that responsibility; the
-compositor is in charge of what gets drawn and where. There's no code
-path in this project that could override Sway's own bar (waybar,
-swaybar, whatever the user has configured) -- doing so isn't a matter
-of writing more QML, it's outside what a client is able to do to its
-compositor at all.
+- Creates and owns a Wayland display and chooses a wlroots backend. The DRM
+  backend is used for a direct session when the user has seat/device access;
+  Wayland and X11 backends can be selected for nested development.
+- Initializes the renderer, output allocator, output layout and scene graph.
+- Enables detected outputs using their preferred modes and renders scene
+  frames through wlroots.
+- Exposes core Wayland compositor, subcompositor, data-device, xdg-shell and
+  wlr-layer-shell globals.
+- Manages xdg-shell application toplevels, focus, activation, popup surfaces,
+  basic move/resize requests, maximize/fullscreen requests and close requests.
+- Routes keyboard and pointer input through a `wl_seat`.
+- Provides the four standard layer-shell layers (background, bottom, top and
+  overlay), layer positioning and exclusive-zone reservation. The tDE
+  wallpaper, dock and topbar are designed around this protocol.
+- Offers initial keyboard shortcuts: Alt+Enter for a terminal, Alt+Space for
+  an installed application launcher, Alt+F1 to cycle windows, Alt+F4 to close
+  the focused window and Alt+Escape to stop the compositor.
+- Can start `tde-session` itself and exports the tDE desktop/session
+  environment variables to its clients.
+- Installs a `tDE Moonlight` Wayland session entry under
+  `share/wayland-sessions`.
 
-## What "implementing the compositor" would actually require
+## Build and run
 
-A Wayland compositor is the process that:
-- Owns the actual display output (DRM/KMS on bare hardware, or a nested
-  window when running inside another compositor for development)
-- Accepts and manages client connections (every app that wants to draw
-  anything talks to it)
-- Composites all client surfaces into final frames
-- Implements the core Wayland protocol plus the extension protocols
-  real apps expect (xdg-shell for window management, xdg-decoration
-  for who draws titlebars, wlr-layer-shell -- the protocol tDE's own
-  panels already use, input-method, presentation-time, etc.)
-- Routes keyboard/pointer/touch input to the right client
-- Handles window placement, focus, workspaces/tiling if wanted
+The native build needs wlroots 0.19 development files in addition to the Qt
+and Wayland dependencies listed in the README. On Ubuntu 26.04, the package
+is `libwlroots-0.19-dev`. The build generates the server-side layer-shell
+protocol header from `protocols/wlr-layer-shell-unstable-v1.xml`; it does not
+depend on a distro-specific generated header.
 
-In practice nobody writes this from raw Wayland protocol code anymore;
-real projects build on wlroots (C, what Sway itself is built on) or
-Smithay (Rust). Either is a multi-thousand-line integration even when
-reusing one of those libraries for the hard parts. This is comparable
-in scope to Sway, KWin, or Mutter's compositor core -- not a feature to
-bolt onto a set of layer-shell panels.
+For a nested development session:
 
-## What this repo has instead, and why it's the right scope
+```bash
+WLR_BACKENDS=wayland WLR_WL_OUTPUTS=1 techCompositor --startup tde-session
+```
 
-Given the above, the actual goal behind the request -- tDE's own apps
-having a single consistent, on-brand titlebar -- is achievable a
-different way: client-side decoration (CSD), the same approach
-GNOME/GTK apps use. qml/decoration/TitleBar.qml is a QML component any
-tDE app can put at the top of its own window to get the exact titlebar
-from the mockups (icon, title, minimize/maximize/close, drag-to-move).
-about-tde and tsettings both use it now.
+or, nested inside X11:
 
-The real limitation this doesn't solve: CSD only works for windows
-whose own application code includes the component. It cannot appear on
-a terminal emulator, a browser, or any other app that isn't tDE-aware,
-and it cannot replace or suppress another compositor's own bar. Full
-control over every window's decoration -- including replacing Sway's
-topbar -- genuinely needs the compositor described above.
+```bash
+WLR_BACKENDS=x11 techCompositor --startup tde-session
+```
 
-## If this gets picked up later
+For normal use, install tDE and choose **tDE Moonlight** in the display
+manager's session selector. This starts `techcompositor-session`, which
+executes `techCompositor --startup tde-session`.
 
-Realistic path, in order:
-1. Prototype as a nested compositor first (runs in a window inside your
-   existing session, via wlroots' built-in Wayland/X11 backends) -- far
-   faster iteration than fighting real DRM output.
-2. Start from wlroots' own example compositors (tinywl is the canonical
-   minimal starting point) rather than from protocol bindings directly.
-3. Layer-shell support (topbar/dock positioning), xdg-shell for normal
-   app windows, then decide the actual titlebar policy (SSD vs CSD, and
-   whether tDE's compositor forces SSD off for its own apps since they
-   already draw TitleBar.qml themselves).
-4. Only after that works standalone does "replacing Sway" become
-   coherent at all -- and at that point it's not replacing Sway within
-   a Sway session, it's tDE's own compositor being what the user logs
-   into instead of Sway.
+## Relationship to KDE and other desktops
+
+The compositor does not launch or embed Plasma, GNOME, Sway or any other
+desktop compositor. It owns the Wayland display in a native tDE session.
+
+The existing Qt panel clients still use LayerShellQt as a client-side Qt
+adapter for the standard wlr-layer-shell protocol. That library is a KDE
+Frameworks component, but it does not require the KDE Plasma desktop or KWin
+to be running. Replacing that client adapter with tDE-maintained QtWayland
+protocol bindings would remove this remaining KDE Frameworks build/runtime
+dependency; it has not been done yet.
+
+KWin-specific toplevel tracking is disabled by default. The compositor's
+own window-list protocol and integration with the dock still need to be
+implemented, so the dock currently retains its process-based running
+indicator for applications launched from the dock.
+
+## Not yet implemented / limitations
+
+This is an initial compositor milestone, not a feature-complete replacement
+for mature projects such as Sway, KWin or Mutter. In particular:
+
+- XWayland is not started, so legacy X11 applications will not run inside the
+  session yet.
+- There is no compositor-native lock screen/session-lock UI or full idle and
+  suspend policy manager yet.
+- There is no graphical output-management protocol/UI for changing modes,
+  scale or multi-monitor layout from tSettings.
+- Hotplugged output handling, output mode selection and multiple-output
+  layout need more work; the current initial output setup uses preferred
+  modes.
+- Keyboard layout is currently read from the standard XKB environment
+  variables. There is no input-method, on-screen keyboard or accessibility
+  stack yet.
+- Move/resize and maximize/fullscreen handling are basic; tiling, workspaces,
+  window rules, server-side decorations, effects and a full task/window model
+  are not implemented.
+- Clipboard/data-device manager support is initialized, but drag-and-drop and
+  selection edge cases have not been comprehensively tested.
+- Portals, screen sharing, global shortcuts, power/session integration and
+  security policy still need dedicated implementations or integration.
+- The compositor and session have not yet been runtime-tested on physical
+  DRM/KMS hardware. CI verifies compilation only.
+
+These gaps are intentionally listed so a successful build is not confused
+with a finished desktop session. The standalone architecture and the first
+compositor path are present; each subsystem still needs implementation and
+testing before tDE can be treated as a production desktop.
