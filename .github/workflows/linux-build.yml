@@ -127,6 +127,11 @@ jobs:
             cat "$log_dir/compositor.log" >&2
             exit 1
           fi
+          if ! grep -q 'techBlur frame committed on HEADLESS-1' "$log_dir/compositor.log"; then
+            echo "No successful output commit contained the techBlur scene buffer." >&2
+            cat "$log_dir/compositor.log" >&2
+            exit 1
+          fi
           if ! grep -q 'mapped layer namespace=tde-moonlight-wallpaper layer=0 size=[1-9][0-9]*x[1-9][0-9]* enabled=1 parent=scene-root' "$log_dir/compositor.log"; then
             echo "Wallpaper BACKGROUND surface was not mapped into the enabled scene tree with a non-zero size." >&2
             cat "$log_dir/compositor.log" >&2
