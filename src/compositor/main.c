@@ -1,6 +1,8 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <errno.h>
+#include <fcntl.h>
+#include <sys/mman.h>
 #include <getopt.h>
 #include <signal.h>
 #include <stdbool.h>
@@ -17,6 +19,7 @@
 #include <wlr/render/allocator.h>
 #include <wlr/render/wlr_renderer.h>
 #include <wlr/types/wlr_compositor.h>
+#include <wlr/types/wlr_buffer.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_data_device.h>
 #include <wlr/types/wlr_input_device.h>
@@ -31,12 +34,16 @@
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/render/wlr_texture.h>
+#include <wlr/render/pass.h>
+#include <wlr/interfaces/wlr_buffer.h>
 #include <wlr/util/box.h>
+#include <wlr/util/region.h>
+#include <wlr/util/transform.h>
 #include <wlr/util/log.h>
 #include <drm_fourcc.h>
 #include <xkbcommon/xkbcommon.h>
 
-#include "ext-background-effect-v1-protocol.h"
+#include "tech-blur-v1-protocol.h"
 
 enum tc_cursor_mode {
     TC_CURSOR_PASSTHROUGH,
@@ -65,16 +72,9 @@ struct tc_output {
     struct wlr_output *wlr;
     struct wl_listener frame;
     struct wl_listener destroy;
-    struct wlr_texture *blur_texture;
-    uint32_t blur_texture_format;
-    uint8_t *blur_capture;
-    uint32_t blur_capture_format;
-    uint32_t blur_capture_flags;
-    int blur_capture_width;
-    int blur_capture_height;
-    size_t blur_capture_stride;
-    bool blur_settle_pending;
+    struct wlr_scene_buffer *blur_scene_buffer;
     bool blur_logged;
+    bool blur_readback_warned;
 };
 
 struct tc_keyboard {
@@ -138,6 +138,7 @@ struct tc_server {
     struct wlr_scene_tree *background_layer;
     struct wlr_scene_tree *bottom_layer;
     struct wlr_scene_tree *windows_layer;
+    struct wlr_scene_tree *blur_layer;
     struct wlr_scene_tree *top_layer;
     struct wlr_scene_tree *overlay_layer;
 
@@ -155,7 +156,7 @@ struct tc_server {
     struct wl_list layers;
     struct wlr_layer_surface_v1 *keyboard_layer;
 
-    struct wl_global *background_effect_global;
+    struct wl_global *tech_blur_global;
     struct wl_list blur_surfaces;
 
     struct wlr_cursor *cursor;
@@ -183,6 +184,7 @@ struct tc_server {
     uint32_t resize_edges;
 };
 
+#include "tech_blur_renderer.inc"
 
 static void blur_schedule_outputs(struct tc_server *server)
 {
@@ -273,20 +275,20 @@ static void blur_surface_set_region(struct wl_client *client,
     effect->region_pending = true;
 }
 
-static const struct ext_background_effect_surface_v1_interface
-    background_effect_surface_impl = {
+static const struct tech_blur_surface_v1_interface
+    tech_blur_surface_impl = {
         .destroy = blur_surface_destroy_request,
         .set_blur_region = blur_surface_set_region,
     };
 
-static void background_effect_manager_destroy(struct wl_client *client,
+static void tech_blur_manager_destroy(struct wl_client *client,
                                                struct wl_resource *resource)
 {
     (void)client;
     wl_resource_destroy(resource);
 }
 
-static void background_effect_manager_get_surface(
+static void tech_blur_manager_get_surface(
     struct wl_client *client, struct wl_resource *manager_resource,
     uint32_t id, struct wl_resource *surface_resource)
 {
@@ -300,7 +302,7 @@ static void background_effect_manager_get_surface(
     struct tc_blur_surface *existing;
     wl_list_for_each(existing, &server->blur_surfaces, link) {
         if (existing->surface == surface) {
-            /* Protocol error background_effect_exists (value 0). */
+            /* Protocol error surface_exists (value 0). */
             wl_resource_post_error(manager_resource, 0,
                                    "wl_surface already has a background effect");
             return;
@@ -318,7 +320,7 @@ static void background_effect_manager_get_surface(
     pixman_region32_init(&effect->current_region);
 
     effect->resource = wl_resource_create(
-        client, &ext_background_effect_surface_v1_interface, 1, id);
+        client, &tech_blur_surface_v1_interface, 1, id);
     if (!effect->resource) {
         pixman_region32_fini(&effect->pending_region);
         pixman_region32_fini(&effect->current_region);
@@ -328,7 +330,7 @@ static void background_effect_manager_get_surface(
     }
 
     wl_resource_set_implementation(effect->resource,
-        &background_effect_surface_impl, effect,
+        &tech_blur_surface_impl, effect,
         blur_surface_resource_destroy);
     effect->commit.notify = blur_surface_commit;
     wl_signal_add(&surface->events.commit, &effect->commit);
@@ -341,43 +343,43 @@ static void background_effect_manager_get_surface(
             (void *)client);
 }
 
-static const struct ext_background_effect_manager_v1_interface
-    background_effect_manager_impl = {
-        .destroy = background_effect_manager_destroy,
-        .get_background_effect = background_effect_manager_get_surface,
+static const struct tech_blur_manager_v1_interface
+    tech_blur_manager_impl = {
+        .destroy = tech_blur_manager_destroy,
+        .get_surface = tech_blur_manager_get_surface,
     };
 
-static void background_effect_manager_bind(struct wl_client *client,
+static void tech_blur_manager_bind(struct wl_client *client,
                                             void *data, uint32_t version,
                                             uint32_t id)
 {
     struct tc_server *server = data;
     struct wl_resource *resource = wl_resource_create(
-        client, &ext_background_effect_manager_v1_interface,
+        client, &tech_blur_manager_v1_interface,
         version < 1 ? version : 1, id);
     if (!resource) {
         wl_client_post_no_memory(client);
         return;
     }
 
-    wl_resource_set_implementation(resource, &background_effect_manager_impl,
+    wl_resource_set_implementation(resource, &tech_blur_manager_impl,
                                    server, NULL);
-    ext_background_effect_manager_v1_send_capabilities(resource, 1);
+    tech_blur_manager_v1_send_capabilities(resource, 1);
 }
 
-static bool background_effect_manager_create(struct tc_server *server)
+static bool tech_blur_manager_create(struct tc_server *server)
 {
-    server->background_effect_global = wl_global_create(
-        server->display, &ext_background_effect_manager_v1_interface,
-        1, server, background_effect_manager_bind);
-    if (!server->background_effect_global) {
+    server->tech_blur_global = wl_global_create(
+        server->display, &tech_blur_manager_v1_interface,
+        1, server, tech_blur_manager_bind);
+    if (!server->tech_blur_global) {
         wlr_log(WLR_ERROR,
                 "techCompositor: failed to create background effect global");
         return false;
     }
 
     wlr_log(WLR_INFO,
-            "techCompositor: ext-background-effect-v1 advertised (blur capability enabled)");
+            "techCompositor: techBlur advertised (blur capability enabled)");
     return true;
 }
 
@@ -741,448 +743,6 @@ static void verify_scene_frame(struct tc_server *server)
 }
 
 
-static struct wlr_scene_node *blur_surface_scene_node(
-    struct tc_server *server, struct wlr_surface *surface,
-    struct tc_output *output)
-{
-    struct tc_layer *layer;
-    wl_list_for_each(layer, &server->layers, link) {
-        if (layer->mapped && layer->output == output &&
-            layer->surface->surface == surface) {
-            return &layer->scene->tree->node;
-        }
-    }
-    return NULL;
-}
-
-static bool output_has_blur(struct tc_output *output)
-{
-    struct tc_blur_surface *effect;
-    wl_list_for_each(effect, &output->server->blur_surfaces, link) {
-        if (effect->surface &&
-            pixman_region32_not_empty(&effect->current_region) &&
-            blur_surface_scene_node(output->server, effect->surface, output)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-static bool blur_format_supported(struct wlr_renderer *renderer,
-                                  uint32_t format)
-{
-    if (format != DRM_FORMAT_ARGB8888 &&
-        format != DRM_FORMAT_XRGB8888 &&
-        format != DRM_FORMAT_ABGR8888 &&
-        format != DRM_FORMAT_XBGR8888) {
-        return false;
-    }
-
-    size_t count = 0;
-    const uint32_t *formats =
-        wlr_renderer_get_shm_texture_formats(renderer, &count);
-    for (size_t i = 0; formats && i < count; ++i) {
-        if (formats[i] == format) {
-            return true;
-        }
-    }
-    return false;
-}
-
-/* Downsample the captured underlay to one quarter size and apply a separable
- * box blur. Scaling the small texture back to output size gives a soft,
- * inexpensive acrylic blur that works with both Pixman and GLES2 renderers. */
-static uint8_t *blur_downsample(const struct tc_output *output,
-                                int *width_out, int *height_out,
-                                size_t *stride_out)
-{
-    const int source_width = output->blur_capture_width;
-    const int source_height = output->blur_capture_height;
-    const int width = (source_width + 3) / 4;
-    const int height = (source_height + 3) / 4;
-    const size_t stride = (size_t)width * 4;
-    uint8_t *small = calloc((size_t)height, stride);
-    uint8_t *horizontal = calloc((size_t)height, stride);
-    uint8_t *blurred = calloc((size_t)height, stride);
-    if (!small || !horizontal || !blurred) {
-        free(small);
-        free(horizontal);
-        free(blurred);
-        return NULL;
-    }
-
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            unsigned sums[4] = {0, 0, 0, 0};
-            unsigned samples = 0;
-            for (int oy = 0; oy < 4; ++oy) {
-                int sy = y * 4 + oy;
-                if (sy >= source_height) {
-                    continue;
-                }
-                if (output->blur_capture_flags &
-                    WLR_RENDERER_READ_PIXELS_Y_INVERT) {
-                    sy = source_height - 1 - sy;
-                }
-                for (int ox = 0; ox < 4; ++ox) {
-                    const int sx = x * 4 + ox;
-                    if (sx >= source_width) {
-                        continue;
-                    }
-                    const uint8_t *pixel = output->blur_capture +
-                        (size_t)sy * output->blur_capture_stride +
-                        (size_t)sx * 4;
-                    for (int channel = 0; channel < 4; ++channel) {
-                        sums[channel] += pixel[channel];
-                    }
-                    ++samples;
-                }
-            }
-            uint8_t *pixel = small + (size_t)y * stride + (size_t)x * 4;
-            for (int channel = 0; channel < 4; ++channel) {
-                pixel[channel] = (uint8_t)(sums[channel] / samples);
-            }
-        }
-    }
-
-    const int radius = 4;
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            uint8_t *pixel = horizontal + (size_t)y * stride + (size_t)x * 4;
-            int samples = 0;
-            unsigned sums[4] = {0, 0, 0, 0};
-            for (int offset = -radius; offset <= radius; ++offset) {
-                const int sx = x + offset;
-                if (sx < 0 || sx >= width) {
-                    continue;
-                }
-                const uint8_t *source =
-                    small + (size_t)y * stride + (size_t)sx * 4;
-                for (int channel = 0; channel < 4; ++channel) {
-                    sums[channel] += source[channel];
-                }
-                ++samples;
-            }
-            for (int channel = 0; channel < 4; ++channel) {
-                pixel[channel] = (uint8_t)(sums[channel] / samples);
-            }
-        }
-    }
-
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            uint8_t *pixel = blurred + (size_t)y * stride + (size_t)x * 4;
-            int samples = 0;
-            unsigned sums[4] = {0, 0, 0, 0};
-            for (int offset = -radius; offset <= radius; ++offset) {
-                const int sy = y + offset;
-                if (sy < 0 || sy >= height) {
-                    continue;
-                }
-                const uint8_t *source =
-                    horizontal + (size_t)sy * stride + (size_t)x * 4;
-                for (int channel = 0; channel < 4; ++channel) {
-                    sums[channel] += source[channel];
-                }
-                ++samples;
-            }
-            for (int channel = 0; channel < 4; ++channel) {
-                pixel[channel] = (uint8_t)(sums[channel] / samples);
-            }
-        }
-    }
-
-    free(small);
-    free(horizontal);
-    *width_out = width;
-    *height_out = height;
-    *stride_out = stride;
-    return blurred;
-}
-
-static void blur_prepare_texture(struct tc_output *output)
-{
-    if (!output->blur_capture) {
-        return;
-    }
-
-    struct wlr_renderer *renderer = output->server->renderer;
-    if (!blur_format_supported(renderer, output->blur_capture_format)) {
-        wlr_log(WLR_ERROR,
-                "techCompositor: renderer cannot sample the output readback format 0x%x",
-                output->blur_capture_format);
-        free(output->blur_capture);
-        output->blur_capture = NULL;
-        return;
-    }
-
-    int width = 0;
-    int height = 0;
-    size_t stride = 0;
-    uint8_t *pixels = blur_downsample(output, &width, &height, &stride);
-    if (!pixels) {
-        free(output->blur_capture);
-        output->blur_capture = NULL;
-        return;
-    }
-
-    if (output->blur_texture &&
-        output->blur_texture->width == (uint32_t)width &&
-        output->blur_texture->height == (uint32_t)height &&
-        output->blur_texture_format == output->blur_capture_format) {
-        if (!wlr_texture_write_pixels(output->blur_texture,
-                (uint32_t)stride, width, height, 0, 0, 0, 0, pixels)) {
-            wlr_texture_destroy(output->blur_texture);
-            output->blur_texture = NULL;
-        }
-    } else if (output->blur_texture) {
-        wlr_texture_destroy(output->blur_texture);
-        output->blur_texture = NULL;
-    }
-
-    if (!output->blur_texture) {
-        output->blur_texture = wlr_texture_from_pixels(
-            renderer, output->blur_capture_format, (uint32_t)stride,
-            width, height, pixels);
-    }
-    if (output->blur_texture) {
-        output->blur_texture_format = output->blur_capture_format;
-    }
-
-    free(pixels);
-    free(output->blur_capture);
-    output->blur_capture = NULL;
-}
-
-static bool blur_capture_underlay(struct tc_output *output)
-{
-    struct wlr_output *wlr_output = output->wlr;
-    struct wlr_renderer *renderer = output->server->renderer;
-    const uint32_t format = wlr_output_preferred_read_format(wlr_output);
-    if (!blur_format_supported(renderer, format)) {
-        return false;
-    }
-
-    const int width = wlr_output->width;
-    const int height = wlr_output->height;
-    const size_t stride = (size_t)width * 4;
-    if (width <= 0 || height <= 0 || stride > UINT32_MAX ||
-        (size_t)height > SIZE_MAX / stride) {
-        return false;
-    }
-
-    uint8_t *pixels = malloc((size_t)height * stride);
-    if (!pixels) {
-        return false;
-    }
-
-    uint32_t flags = 0;
-    if (!wlr_renderer_read_pixels(renderer, format, &flags,
-            (uint32_t)stride, (uint32_t)width, (uint32_t)height,
-            0, 0, 0, 0, pixels)) {
-        free(pixels);
-        return false;
-    }
-
-    free(output->blur_capture);
-    output->blur_capture = pixels;
-    output->blur_capture_format = format;
-    output->blur_capture_flags = flags;
-    output->blur_capture_width = width;
-    output->blur_capture_height = height;
-    output->blur_capture_stride = stride;
-    return true;
-}
-
-static void blur_render_regions(struct tc_output *output,
-                                struct wlr_scene_output *scene_output)
-{
-    if (!output->blur_texture) {
-        return;
-    }
-
-    struct wlr_output *wlr_output = output->wlr;
-    struct wlr_renderer *renderer = output->server->renderer;
-    /* The blur texture covers the complete output buffer, so its
-     * destination transform is exactly the output's precomputed projection
-     * matrix. wlroots 0.19 made the matrix helper private; do not include
-     * internal headers just to project a full-output rectangle. */
-    float matrix[9];
-    memcpy(matrix, wlr_output->transform_matrix, sizeof(matrix));
-
-    int transformed_width = 0;
-    int transformed_height = 0;
-    wlr_output_transformed_resolution(wlr_output,
-        &transformed_width, &transformed_height);
-    int logical_width = 0;
-    int logical_height = 0;
-    wlr_output_effective_resolution(wlr_output,
-        &logical_width, &logical_height);
-    const float scale = wlr_output->scale;
-
-    struct tc_blur_surface *effect;
-    wl_list_for_each(effect, &output->server->blur_surfaces, link) {
-        if (!effect->surface ||
-            !pixman_region32_not_empty(&effect->current_region)) {
-            continue;
-        }
-
-        struct wlr_scene_node *node = blur_surface_scene_node(
-            output->server, effect->surface, output);
-        if (!node) {
-            continue;
-        }
-
-        int node_x = 0;
-        int node_y = 0;
-        if (!wlr_scene_node_coords(node, &node_x, &node_y)) {
-            continue;
-        }
-        node_x -= scene_output->x;
-        node_y -= scene_output->y;
-
-        int rect_count = 0;
-        pixman_box32_t *rects =
-            pixman_region32_rectangles(&effect->current_region, &rect_count);
-        for (int i = 0; i < rect_count; ++i) {
-            int local_left = rects[i].x1;
-            int local_top = rects[i].y1;
-            int local_right = rects[i].x2;
-            int local_bottom = rects[i].y2;
-            if (local_left < 0) local_left = 0;
-            if (local_top < 0) local_top = 0;
-            if (local_right > effect->surface->current.width) {
-                local_right = effect->surface->current.width;
-            }
-            if (local_bottom > effect->surface->current.height) {
-                local_bottom = effect->surface->current.height;
-            }
-            int left = node_x + local_left;
-            int top = node_y + local_top;
-            int right = node_x + local_right;
-            int bottom = node_y + local_bottom;
-
-            if (left < 0) left = 0;
-            if (top < 0) top = 0;
-            if (right > logical_width) right = logical_width;
-            if (bottom > logical_height) bottom = logical_height;
-            if (right <= left || bottom <= top) {
-                continue;
-            }
-
-            struct wlr_box clip = {
-                .x = (int)(left * scale + 0.5f),
-                .y = (int)(top * scale + 0.5f),
-                .width = (int)(right * scale + 0.5f) -
-                         (int)(left * scale + 0.5f),
-                .height = (int)(bottom * scale + 0.5f) -
-                          (int)(top * scale + 0.5f),
-            };
-            struct wlr_box transformed_clip;
-            wlr_box_transform(&transformed_clip, &clip,
-                wlr_output_transform_invert(wlr_output->transform),
-                transformed_width, transformed_height);
-            wlr_renderer_scissor(renderer, &transformed_clip);
-            wlr_render_texture_with_matrix(renderer, output->blur_texture,
-                                           matrix, 1.0f);
-        }
-    }
-
-    wlr_renderer_scissor(renderer, NULL);
-}
-
-static bool output_render_blur_frame(struct tc_output *output,
-                                     struct wlr_scene_output *scene_output)
-{
-    struct tc_server *server = output->server;
-    struct wlr_output *wlr_output = output->wlr;
-    struct wlr_renderer *renderer = server->renderer;
-
-    blur_prepare_texture(output);
-
-    int buffer_age = -1;
-    if (!wlr_output_attach_render(wlr_output, &buffer_age)) {
-        wlr_log(WLR_ERROR,
-                "techCompositor: could not attach render buffer for blur on %s",
-                wlr_output->name);
-        return false;
-    }
-
-    wlr_renderer_begin(renderer, wlr_output->width, wlr_output->height);
-
-    const bool background_enabled = server->background_layer->node.enabled;
-    const bool bottom_enabled = server->bottom_layer->node.enabled;
-    const bool windows_enabled = server->windows_layer->node.enabled;
-    const bool top_enabled = server->top_layer->node.enabled;
-    const bool overlay_enabled = server->overlay_layer->node.enabled;
-
-    /* First render and capture everything behind tDE's panels. The scene
-     * nodes are temporarily hidden by changing their state directly; using
-     * wlr_scene_node_set_enabled() here would generate artificial damage. */
-    server->top_layer->node.enabled = false;
-    server->overlay_layer->node.enabled = false;
-    wlr_scene_render_output(server->scene, wlr_output,
-        scene_output->x, scene_output->y, NULL);
-
-    bool captured = false;
-    if (output->blur_settle_pending) {
-        output->blur_settle_pending = false;
-    } else {
-        captured = blur_capture_underlay(output);
-        output->blur_settle_pending = captured;
-    }
-
-    /* Apply the previous frame's underlay capture. A one-frame settle pass
-     * lets us update the texture outside renderer_begin()/end(), as required
-     * by wlroots, while keeping the actual output presentation single-pass. */
-    blur_render_regions(output, scene_output);
-
-    server->background_layer->node.enabled = false;
-    server->bottom_layer->node.enabled = false;
-    server->windows_layer->node.enabled = false;
-    server->top_layer->node.enabled = top_enabled;
-    server->overlay_layer->node.enabled = overlay_enabled;
-    wlr_scene_render_output(server->scene, wlr_output,
-        scene_output->x, scene_output->y, NULL);
-
-    server->background_layer->node.enabled = background_enabled;
-    server->bottom_layer->node.enabled = bottom_enabled;
-    server->windows_layer->node.enabled = windows_enabled;
-    server->top_layer->node.enabled = top_enabled;
-    server->overlay_layer->node.enabled = overlay_enabled;
-
-    wlr_output_render_software_cursors(wlr_output, NULL);
-    wlr_renderer_end(renderer);
-
-    int damage_width = 0;
-    int damage_height = 0;
-    wlr_output_transformed_resolution(wlr_output,
-        &damage_width, &damage_height);
-    pixman_region32_t damage;
-    pixman_region32_init_rect(&damage, 0, 0, damage_width, damage_height);
-    wlr_output_set_damage(wlr_output, &damage);
-    pixman_region32_fini(&damage);
-
-    if (!wlr_output_commit(wlr_output)) {
-        wlr_log(WLR_ERROR,
-                "techCompositor: blur frame commit failed for %s",
-                wlr_output->name);
-        return false;
-    }
-
-    if (captured) {
-        wlr_output_schedule_frame(wlr_output);
-    }
-    if (output->blur_texture && !output->blur_logged) {
-        output->blur_logged = true;
-        wlr_log(WLR_INFO,
-                "techCompositor: compositor blur active on output %s (%dx%d capture)",
-                wlr_output->name, output->blur_capture_width,
-                output->blur_capture_height);
-    }
-    return true;
-}
-
 static void output_frame(struct wl_listener *listener, void *data)
 {
     (void)data;
@@ -1194,10 +754,12 @@ static void output_frame(struct wl_listener *listener, void *data)
     }
 
     if (output_has_blur(output)) {
-        if (!output_render_blur_frame(output, scene_output)) {
-            return;
-        }
-    } else if (!wlr_scene_output_commit(scene_output, NULL)) {
+        (void)blur_capture_underlay(output, scene_output);
+    } else if (output->blur_scene_buffer) {
+        wlr_scene_node_set_enabled(&output->blur_scene_buffer->node, false);
+    }
+
+    if (!wlr_scene_output_commit(scene_output, NULL)) {
         wlr_log(WLR_ERROR, "techCompositor: scene frame commit failed for %s",
                 output->wlr->name);
         return;
@@ -1220,12 +782,10 @@ static void output_destroy(struct wl_listener *listener, void *data)
             layer->output = NULL;
         }
     }
-    if (output->blur_texture) {
-        wlr_texture_destroy(output->blur_texture);
-        output->blur_texture = NULL;
+    if (output->blur_scene_buffer) {
+        wlr_scene_node_destroy(&output->blur_scene_buffer->node);
+        output->blur_scene_buffer = NULL;
     }
-    free(output->blur_capture);
-    output->blur_capture = NULL;
     wl_list_remove(&output->frame.link);
     wl_list_remove(&output->destroy.link);
     wl_list_remove(&output->link);
@@ -2029,21 +1589,9 @@ static void destroy_server(struct tc_server *server)
         wlr_allocator_destroy(server->allocator);
         server->allocator = NULL;
     }
-    /* Textures belong to the renderer, so release them before the
-     * renderer itself. Backend output destroy callbacks run later. */
-    struct tc_output *blur_output;
-    wl_list_for_each(blur_output, &server->outputs, link) {
-        if (blur_output->blur_texture) {
-            wlr_texture_destroy(blur_output->blur_texture);
-            blur_output->blur_texture = NULL;
-        }
-        free(blur_output->blur_capture);
-        blur_output->blur_capture = NULL;
-    }
-
-    if (server->background_effect_global) {
-        wl_global_destroy(server->background_effect_global);
-        server->background_effect_global = NULL;
+    if (server->tech_blur_global) {
+        wl_global_destroy(server->tech_blur_global);
+        server->tech_blur_global = NULL;
     }
 
     if (server->renderer) {
@@ -2127,11 +1675,12 @@ static bool initialize_server(struct tc_server *server)
     server->scene_layout =
         wlr_scene_attach_output_layout(server->scene, server->output_layout);
 
-    /* Scene order is intentional: wallpapers, bottom panels, application
-     * windows, top panels, then overlays/launchers. */
+    /* Scene order: wallpaper, bottom panels, app windows, techBlur underlays,
+     * top panels, then overlay and launcher surfaces. */
     server->background_layer = wlr_scene_tree_create(&server->scene->tree);
     server->bottom_layer = wlr_scene_tree_create(&server->scene->tree);
     server->windows_layer = wlr_scene_tree_create(&server->scene->tree);
+    server->blur_layer = wlr_scene_tree_create(&server->scene->tree);
     server->top_layer = wlr_scene_tree_create(&server->scene->tree);
     server->overlay_layer = wlr_scene_tree_create(&server->scene->tree);
 
@@ -2155,7 +1704,7 @@ static bool initialize_server(struct tc_server *server)
         wlr_log(WLR_ERROR, "techCompositor: failed to create layer-shell global");
         return false;
     }
-    if (!background_effect_manager_create(server)) {
+    if (!tech_blur_manager_create(server)) {
         return false;
     }
     server->new_layer_surface.notify = new_layer_surface;
