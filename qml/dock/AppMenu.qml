@@ -154,7 +154,7 @@ Window {
                     anchors.fill: parent
                     anchors.rightMargin: 20
                     clip: true
-                    model: AppSystemModel
+                    model: AppLauncherModel
                     cellWidth: 140
                     cellHeight: 145
 
@@ -203,6 +203,7 @@ Window {
                                     Image {
                                         anchors.fill: parent
                                         source: "image://icontheme/" + appIcon
+                                        sourceSize: Qt.size(128, 128)
                                         fillMode: Image.PreserveAspectFit
                                         asynchronous: true
                                     }
@@ -343,6 +344,7 @@ Window {
                                             Layout.preferredWidth: 40
                                             Layout.preferredHeight: 40
                                             source: "image://icontheme/" + appIcon
+                                            sourceSize: Qt.size(96, 96)
                                             fillMode: Image.PreserveAspectFit
                                         }
                                         Text {
