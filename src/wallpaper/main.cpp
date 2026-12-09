@@ -6,6 +6,7 @@
 #include <QQmlEngine>
 #include <QQmlContext>
 #include <QDebug>
+#include <QColor>
 
 #include <LayerShellQt/Window>
 
@@ -32,37 +33,50 @@ int main(int argc, char *argv[])
         [&](QObject *object, const QUrl &) {
             auto *window = qobject_cast<QQuickWindow *>(object);
             if (!window) {
+                qCritical() << "tde-wallpaper: QML root is not a QQuickWindow; "
+                               "WallpaperSurface.qml must have a Window root";
                 return;
             }
 
+            QScreen *screen = window->screen();
+            if (!screen) {
+                screen = QGuiApplication::primaryScreen();
+                if (screen) {
+                    window->setScreen(screen);
+                }
+            }
+            if (screen) {
+                window->setGeometry(screen->geometry());
+            }
+
+            window->setFlags(Qt::FramelessWindowHint);
+            window->setColor(Qt::transparent);
+
+            // Configure LayerShellQt before forcing creation of the native
+            // surface. Its Window adapter owns the layer-shell role setup.
+            auto *layerWindow = LayerShellQt::Window::get(window);
+            if (!layerWindow) {
+                qCritical() << "tde-wallpaper: LayerShellQt could not attach "
+                               "to the Wayland window (check QT_QPA_PLATFORM=wayland)";
+                return;
+            }
+
+            layerWindow->setLayer(LayerShellQt::Window::LayerBackground);
+            layerWindow->setAnchors(
+                LayerShellQt::Window::Anchors(
+                    LayerShellQt::Window::AnchorTop |
+                    LayerShellQt::Window::AnchorBottom |
+                    LayerShellQt::Window::AnchorLeft |
+                    LayerShellQt::Window::AnchorRight));
+            layerWindow->setExclusiveZone(0);
+            layerWindow->setScope(QStringLiteral("tde-moonlight-wallpaper"));
+            layerWindow->setKeyboardInteractivity(
+                LayerShellQt::Window::KeyboardInteractivityNone);
+
             window->create();
-
-            if (auto *layerWindow = LayerShellQt::Window::get(window)) {
-                // Background layer -- sits behind every other layer-shell
-                // surface (panels, dock) and behind normal application
-                // windows too.
-                layerWindow->setLayer(LayerShellQt::Window::LayerBackground);
-
-                // Anchored to all four edges: this surface covers the
-                // entire screen, unlike the topbar/dock which only
-                // reserve a strip.
-                layerWindow->setAnchors(
-                    LayerShellQt::Window::Anchors(
-                        LayerShellQt::Window::AnchorTop |
-                        LayerShellQt::Window::AnchorBottom |
-                        LayerShellQt::Window::AnchorLeft |
-                        LayerShellQt::Window::AnchorRight));
-
-                layerWindow->setScope(QStringLiteral("tde-moonlight-wallpaper"));
-                layerWindow->setKeyboardInteractivity(
-                    LayerShellQt::Window::KeyboardInteractivityNone);
-            }
-
-            if (window->screen()) {
-                window->setGeometry(window->screen()->geometry());
-            }
-
             window->show();
+            qInfo() << "tde-wallpaper: showing fullscreen background layer"
+                    << window->geometry();
         },
         Qt::QueuedConnection);
 
