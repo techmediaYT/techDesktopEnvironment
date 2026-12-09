@@ -376,7 +376,7 @@ static void new_layer_surface(struct wl_listener *listener, void *data)
     layer->surface = surface;
     layer->output = output;
     layer->scene = wlr_scene_layer_surface_v1_create(
-        &tree_for_layer(server, surface->pending.layer)->node, surface);
+        tree_for_layer(server, surface->pending.layer), surface);
     if (!layer->scene) {
         free(layer);
         wlr_layer_surface_v1_destroy(surface);
@@ -825,15 +825,13 @@ static bool spawn_first_available(const char *const *commands)
         }
         memcpy(probe, commands[i], length);
         probe[length] = '\0';
-        if (execlp) {
-            /* command -v handles PATH lookup without invoking the shell
-             * for the application itself. */
-            char check[320];
-            snprintf(check, sizeof(check), "command -v '%s' >/dev/null 2>&1", probe);
-            if (system(check) == 0) {
-                spawn_command(commands[i]);
-                return true;
-            }
+        /* command -v checks PATH without launching a shell command string
+         * containing any externally supplied input. */
+        char check[320];
+        snprintf(check, sizeof(check), "command -v '%s' >/dev/null 2>&1", probe);
+        if (system(check) == 0) {
+            spawn_command(commands[i]);
+            return true;
         }
     }
     return false;
