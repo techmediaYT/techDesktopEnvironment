@@ -130,16 +130,6 @@ static bool blur_surface_scene_node(struct tc_server *server,
         }
     }
 
-    /* techBlur is also valid for normal xdg_toplevel surfaces, such as the
-     * About window. Its scene node lives in the windows layer rather than
-     * the layer-shell list. */
-    struct tc_view *view;
-    wl_list_for_each(view, &server->views, link) {
-        if (view->mapped && view->xdg->surface == surface) {
-            *node_out = view->node;
-            return true;
-        }
-    }
     return false;
 }
 
