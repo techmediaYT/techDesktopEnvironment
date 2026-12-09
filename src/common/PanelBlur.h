@@ -237,7 +237,12 @@ private:
             debug("wl_compositor not bound yet");
             return;
         }
-        const bool useTechBlur = m_manager->isActive() && m_manager->supportsBlur();
+        const bool techBlurBound = m_manager->isActive();
+        const bool useTechBlur = techBlurBound && m_manager->supportsBlur();
+        if (techBlurBound && !m_loggedTechBlurBind) {
+            debug("bound tech_blur_manager_v1; waiting for/using blur capability");
+            m_loggedTechBlurBind = true;
+        }
         bool useKde = false;
 #ifdef TDE_LEGACY_BLUR_ENABLED
         KdeBlurManager *kde = kdeBlurManager();
@@ -337,6 +342,7 @@ private:
     QHash<QQuickItem *, qreal> m_items;
     bool m_full = false;
     qreal m_fullRadius = 0;
+    bool m_loggedTechBlurBind = false;
     QTimer m_timer;
 };
 
