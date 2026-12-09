@@ -183,6 +183,201 @@ struct tc_server {
     uint32_t resize_edges;
 };
 
+
+static void blur_schedule_outputs(struct tc_server *server)
+{
+    struct tc_output *output;
+    wl_list_for_each(output, &server->outputs, link) {
+        wlr_output_schedule_frame(output->wlr);
+    }
+}
+
+static void blur_surface_resource_destroy(struct wl_resource *resource)
+{
+    struct tc_blur_surface *effect = wl_resource_get_user_data(resource);
+    if (!effect) {
+        return;
+    }
+
+    struct tc_server *server = effect->server;
+    if (effect->surface) {
+        wl_list_remove(&effect->commit.link);
+        wl_list_remove(&effect->destroy.link);
+        effect->surface = NULL;
+    }
+    wl_list_remove(&effect->link);
+    pixman_region32_fini(&effect->pending_region);
+    pixman_region32_fini(&effect->current_region);
+    free(effect);
+    blur_schedule_outputs(server);
+}
+
+static void blur_surface_commit(struct wl_listener *listener, void *data)
+{
+    (void)data;
+    struct tc_blur_surface *effect =
+        wl_container_of(listener, effect, commit);
+    if (!effect->region_pending) {
+        return;
+    }
+
+    pixman_region32_copy(&effect->current_region, &effect->pending_region);
+    effect->region_pending = false;
+    blur_schedule_outputs(effect->server);
+}
+
+static void blur_surface_destroy(struct wl_listener *listener, void *data)
+{
+    (void)data;
+    struct tc_blur_surface *effect =
+        wl_container_of(listener, effect, destroy);
+
+    if (effect->surface) {
+        wl_list_remove(&effect->commit.link);
+        wl_list_remove(&effect->destroy.link);
+        effect->surface = NULL;
+    }
+    pixman_region32_clear(&effect->pending_region);
+    pixman_region32_clear(&effect->current_region);
+    blur_schedule_outputs(effect->server);
+}
+
+static void blur_surface_destroy_request(struct wl_client *client,
+                                          struct wl_resource *resource)
+{
+    (void)client;
+    wl_resource_destroy(resource);
+}
+
+static void blur_surface_set_region(struct wl_client *client,
+                                    struct wl_resource *resource,
+                                    struct wl_resource *region_resource)
+{
+    (void)client;
+    struct tc_blur_surface *effect = wl_resource_get_user_data(resource);
+    if (!effect || !effect->surface) {
+        wl_resource_post_error(resource, 0,
+                               "the associated wl_surface has been destroyed");
+        return;
+    }
+
+    if (region_resource) {
+        pixman_region32_t *region = wlr_region_from_resource(region_resource);
+        pixman_region32_copy(&effect->pending_region, region);
+    } else {
+        pixman_region32_clear(&effect->pending_region);
+    }
+    effect->region_pending = true;
+}
+
+static const struct ext_background_effect_surface_v1_interface
+    background_effect_surface_impl = {
+        .destroy = blur_surface_destroy_request,
+        .set_blur_region = blur_surface_set_region,
+    };
+
+static void background_effect_manager_destroy(struct wl_client *client,
+                                               struct wl_resource *resource)
+{
+    (void)client;
+    wl_resource_destroy(resource);
+}
+
+static void background_effect_manager_get_surface(
+    struct wl_client *client, struct wl_resource *manager_resource,
+    uint32_t id, struct wl_resource *surface_resource)
+{
+    struct tc_server *server = wl_resource_get_user_data(manager_resource);
+    struct wlr_surface *surface = wlr_surface_from_resource(surface_resource);
+    if (!server || !surface) {
+        wl_client_post_no_memory(client);
+        return;
+    }
+
+    struct tc_blur_surface *existing;
+    wl_list_for_each(existing, &server->blur_surfaces, link) {
+        if (existing->surface == surface) {
+            /* Protocol error background_effect_exists (value 0). */
+            wl_resource_post_error(manager_resource, 0,
+                                   "wl_surface already has a background effect");
+            return;
+        }
+    }
+
+    struct tc_blur_surface *effect = calloc(1, sizeof(*effect));
+    if (!effect) {
+        wl_client_post_no_memory(client);
+        return;
+    }
+    effect->server = server;
+    effect->surface = surface;
+    pixman_region32_init(&effect->pending_region);
+    pixman_region32_init(&effect->current_region);
+
+    effect->resource = wl_resource_create(
+        client, &ext_background_effect_surface_v1_interface, 1, id);
+    if (!effect->resource) {
+        pixman_region32_fini(&effect->pending_region);
+        pixman_region32_fini(&effect->current_region);
+        free(effect);
+        wl_client_post_no_memory(client);
+        return;
+    }
+
+    wl_resource_set_implementation(effect->resource,
+        &background_effect_surface_impl, effect,
+        blur_surface_resource_destroy);
+    effect->commit.notify = blur_surface_commit;
+    wl_signal_add(&surface->events.commit, &effect->commit);
+    effect->destroy.notify = blur_surface_destroy;
+    wl_signal_add(&surface->events.destroy, &effect->destroy);
+    wl_list_insert(server->blur_surfaces.prev, &effect->link);
+
+    wlr_log(WLR_INFO,
+            "techCompositor: registered background effect surface client=%p",
+            (void *)client);
+}
+
+static const struct ext_background_effect_manager_v1_interface
+    background_effect_manager_impl = {
+        .destroy = background_effect_manager_destroy,
+        .get_background_effect = background_effect_manager_get_surface,
+    };
+
+static void background_effect_manager_bind(struct wl_client *client,
+                                            void *data, uint32_t version,
+                                            uint32_t id)
+{
+    struct tc_server *server = data;
+    struct wl_resource *resource = wl_resource_create(
+        client, &ext_background_effect_manager_v1_interface,
+        version < 1 ? version : 1, id);
+    if (!resource) {
+        wl_client_post_no_memory(client);
+        return;
+    }
+
+    wl_resource_set_implementation(resource, &background_effect_manager_impl,
+                                   server, NULL);
+    ext_background_effect_manager_v1_send_capabilities(resource, 1);
+}
+
+static bool background_effect_manager_create(struct tc_server *server)
+{
+    server->background_effect_global = wl_global_create(
+        server->display, &ext_background_effect_manager_v1_interface,
+        1, server, background_effect_manager_bind);
+    if (!server->background_effect_global) {
+        wlr_log(WLR_ERROR,
+                "techCompositor: failed to create background effect global");
+        return false;
+    }
+
+    wlr_log(WLR_INFO,
+            "techCompositor: ext-background-effect-v1 advertised (blur capability enabled)");
+    return true;
+}
+
 static struct wlr_scene_tree *tree_for_layer(struct tc_server *server,
                                               enum zwlr_layer_shell_v1_layer layer)
 {
