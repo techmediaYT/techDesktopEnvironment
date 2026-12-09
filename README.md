@@ -62,6 +62,24 @@ sudo apt install cmake g++ pkg-config wayland-protocols plasma-wayland-protocols
   qt6-wayland-dev qml6-module-qtquick-effects liblayershellqtinterface-dev
 ```
 
+### Optional full-feature install (required + optional dependencies)
+
+This installs the build dependencies above **and** the optional runtime services and utilities used by tDE. You can use this instead of running the two commands separately. Some packages are only needed for specific hardware or compositor integrations.
+
+```bash
+sudo apt install cmake g++ pkg-config wayland-protocols plasma-wayland-protocols \
+  qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
+  qt6-wayland-dev qml6-module-qtquick-effects liblayershellqtinterface-dev \
+  pipewire pipewire-pulse wireplumber \
+  network-manager bluez \
+  wlr-randr libkscreen-bin gammastep \
+  swayidle wlopm brightnessctl power-profiles-daemon \
+  accountsservice polkitd \
+  krfb gnome-network-displays obs-studio
+```
+
+> The optional command is aimed at Ubuntu 26.04 and Debian-based systems with the relevant repositories (including Ubuntu's `universe`) enabled. Availability and package names can differ on other distributions. A running polkit authentication agent is also needed for graphical authorization prompts.
+
 ### Optional runtime services and utilities
 - `wpctl` (WirePlumber / PipeWire) for volume and audio device selection
 - NetworkManager and `nmcli` for Wi-Fi/Ethernet and network connection management
