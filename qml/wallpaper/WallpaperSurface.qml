@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 
 // Background-layer surface covering the whole screen. Shows the wallpaper
 // chosen in tSettings (Appearance): tde-daemon holds the choice and
@@ -10,7 +11,13 @@ import QtQuick
 // if no wallpaper file can be found. isDarkBackground-driven acrylic
 // tinting elsewhere in the DE samples the real screen, so it follows the
 // wallpaper automatically.
-Rectangle {
+Window {
+    id: wallpaperWindow
+    visible: false
+    color: "transparent"
+    flags: Qt.FramelessWindowHint
+
+    Rectangle {
     id: root
     anchors.fill: parent
     color: "#060607"
@@ -65,6 +72,10 @@ Rectangle {
         smooth: true
         mipmap: true
         opacity: 0
+        onStatusChanged: {
+            if (status === Image.Error)
+                console.error("tde-wallpaper: failed to load", source, errorString)
+        }
     }
 
     Image {
@@ -75,6 +86,10 @@ Rectangle {
         smooth: true
         mipmap: true
         opacity: 0
+        onStatusChanged: {
+            if (status === Image.Error)
+                console.error("tde-wallpaper: failed to load", source, errorString)
+        }
     }
 
     Connections {
@@ -102,5 +117,6 @@ Rectangle {
             old.opacity = 0
             old.source = ""
         }
+    }
     }
 }
