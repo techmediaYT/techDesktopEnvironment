@@ -7,6 +7,7 @@
 #include <QStringList>
 #include <QStandardPaths>
 #include <QCoreApplication>
+#include <QDebug>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
@@ -98,10 +99,13 @@ public:
 #endif
         for (const QString &dir : std::as_const(dirs)) {
             const QString path = QDir::cleanPath(dir + QLatin1Char('/') + id + QStringLiteral(".jpg"));
-            if (QFileInfo::exists(path)) {
+            if (QFileInfo::exists(path) && QFileInfo(path).isReadable()) {
+                qInfo().noquote() << "WallpaperClient: resolved" << id << "to" << path;
                 return QUrl::fromLocalFile(path);
             }
         }
+        qWarning().noquote() << "WallpaperClient: could not find readable wallpaper" << id
+                             << "in" << dirs;
         return {};
     }
 
