@@ -94,6 +94,22 @@ jobs:
             echo "Compositor reported a shutdown/protocol error." >&2
             exit 1
           fi
+          if ! grep -q 'registered xdg_toplevel' "$log_dir/compositor.log" ||
+             ! grep -q 'mapped xdg_toplevel' "$log_dir/compositor.log"; then
+            echo "No application xdg_toplevel was registered and mapped." >&2
+            cat "$log_dir/compositor.log" >&2
+            exit 1
+          fi
+          if ! grep -q 'tde-wallpaper: showing fullscreen background layer' "$log_dir/tde-wallpaper.log"; then
+            echo "tde-wallpaper did not create its fullscreen layer-shell window." >&2
+            cat "$log_dir/tde-wallpaper.log" >&2
+            exit 1
+          fi
+          if ! grep -q 'tde-wallpaper: image ready' "$log_dir/tde-wallpaper.log"; then
+            echo "tde-wallpaper did not load a wallpaper image." >&2
+            cat "$log_dir/tde-wallpaper.log" >&2
+            exit 1
+          fi
           rm -rf "$runtime_dir"
       - name: Check session script shell syntax and crash exit handling
         run: |
