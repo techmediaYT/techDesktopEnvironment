@@ -533,16 +533,28 @@ find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
 set(TDE_GENERATED_PROTOCOL_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated-protocols")
 set(TDE_LAYER_SHELL_SERVER_HEADER
     "${TDE_GENERATED_PROTOCOL_DIR}/wlr-layer-shell-unstable-v1-protocol.h")
+pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
+set(TDE_XDG_SHELL_XML "${WAYLAND_PROTOCOLS_DIR}/stable/xdg-shell/xdg-shell.xml")
+set(TDE_XDG_SHELL_SERVER_HEADER
+    "${TDE_GENERATED_PROTOCOL_DIR}/xdg-shell-protocol.h")
 add_custom_command(
-    OUTPUT "${TDE_LAYER_SHELL_SERVER_HEADER}"
+    OUTPUT
+        "${TDE_LAYER_SHELL_SERVER_HEADER}"
+        "${TDE_XDG_SHELL_SERVER_HEADER}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${TDE_GENERATED_PROTOCOL_DIR}"
     COMMAND ${WAYLAND_SCANNER} server-header
             "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-layer-shell-unstable-v1.xml"
             "${TDE_LAYER_SHELL_SERVER_HEADER}"
-    DEPENDS protocols/wlr-layer-shell-unstable-v1.xml
+    COMMAND ${WAYLAND_SCANNER} server-header
+            "${TDE_XDG_SHELL_XML}"
+            "${TDE_XDG_SHELL_SERVER_HEADER}"
+    DEPENDS
+        protocols/wlr-layer-shell-unstable-v1.xml
+        "${TDE_XDG_SHELL_XML}"
     VERBATIM
 )
-add_custom_target(tde_compositor_protocol_headers DEPENDS "${TDE_LAYER_SHELL_SERVER_HEADER}")
+add_custom_target(tde_compositor_protocol_headers
+    DEPENDS "${TDE_LAYER_SHELL_SERVER_HEADER}" "${TDE_XDG_SHELL_SERVER_HEADER}")
 
 add_executable(techCompositor
     src/compositor/main.c
