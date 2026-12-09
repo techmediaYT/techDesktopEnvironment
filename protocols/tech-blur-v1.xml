@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
 <protocol name="tech_blur_v1">
   <copyright>
     Copyright (C) 2026 TechDesktopEnvironment contributors
 
     This protocol definition is part of techDesktopEnvironment and is
-    distributed under the GNU General Public License, version 3 or later.
+    distributed under the GNU General Public License, version 3.
   </copyright>
 
   <description summary="techBlur compositor background blur">
