@@ -73,7 +73,7 @@ private:
 // left off deliberately -- the cursor's own color shouldn't skew a
 // "what's my background" reading).
 //
-// Like BackgroundEffectManager in PanelBlur.h, every step here is
+// Like TechBlurManager in PanelBlur.h, every step here is
 // guarded by isActive()/protocol-availability checks: on a compositor
 // that doesn't implement these protocols at all, sampling silently
 // never happens and TopBarBackgroundState keeps whatever default value it
@@ -326,7 +326,7 @@ private:
 };
 
 // Minimal wl_shm binding -- Qt's own internal wl_shm isn't exposed
-// through public API, same reasoning as BackgroundEffectCompositor in
+// through public API, same reasoning as TechBlurCompositor in
 // PanelBlur.h binding its own second wl_compositor handle.
 class ShmProvider
     : public QWaylandClientExtensionTemplate<ShmProvider>,
