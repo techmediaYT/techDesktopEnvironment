@@ -546,7 +546,7 @@ static void arrange_layers(struct tc_output *output)
                 if (zone > 0 || (zone == -1) != wallpaper_full_output) {
                     continue;
                 }
-                const struct wlr_box *bounds =
+                struct wlr_box *bounds =
                     wallpaper_full_output ? &full : &usable;
                 wlr_scene_layer_surface_v1_configure(layer->scene,
                                                        bounds, bounds);
