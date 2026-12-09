@@ -115,8 +115,8 @@ if(TDE_ENABLE_BLUR OR TDE_ENABLE_BACKGROUND_SAMPLING OR TDE_ENABLE_TOPLEVEL_TRAC
         list(APPEND TDE_WAYLAND_PROTOCOL_FILES
             "${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-background-effect-v1.xml")
         # Legacy KWin blur protocol (org_kde_kwin_blur, Plasma <= 6.6).
-        # Opt-in at configure time:  cmake -B tDE -DTDE_LEGACY_BLUR=True
-        # and at run time:           TDE_LEGACY_BLUR=1 ./tDE/tde-topbar
+        # Built by default; disable at configure time with -DTDE_LEGACY_BLUR=OFF.
+        # Enable the runtime fallback with: TDE_LEGACY_BLUR=1 ./tDE/tde-topbar
         if(TDE_LEGACY_BLUR)
             set(TDE_LEGACY_BLUR_BUILD ON)
             list(APPEND TDE_WAYLAND_PROTOCOL_FILES
