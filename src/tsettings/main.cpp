@@ -72,8 +72,8 @@ int main(int argc, char *argv[])
     qmlRegisterSingletonInstance<ScreenSharingModel>("TDEMoonlight.Settings", 1, 0, "ScreenSharing", &screenSharing);
 
 #ifdef TDE_BLUR_ENABLED
-    BackgroundEffectManager backgroundEffectManager;
-    BackgroundEffectCompositor backgroundEffectCompositor;
+    TechBlurManager backgroundEffectManager;
+    TechBlurCompositor backgroundEffectCompositor;
 #endif
 
     QQmlApplicationEngine engine;
