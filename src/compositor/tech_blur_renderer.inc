@@ -206,8 +206,6 @@ static bool blur_readback(struct tc_server *server, struct wlr_buffer *buffer,
             .dst_x = 0,
             .dst_y = 0,
             .src_box = { .x = 0, .y = 0, .width = width, .height = height },
-            .wait_timeline = NULL,
-            .wait_point = 0,
         };
         if (wlr_texture_read_pixels(texture, &options)) {
             selected = format;
