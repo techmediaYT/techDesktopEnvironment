@@ -362,8 +362,7 @@ static uint8_t *blur_pixels(const uint8_t *source,
 static bool blur_make_mask(struct tc_output *output,
                            struct wlr_scene_output *scene_output,
                            int source_width, int source_height,
-                           int small_width, int small_height,
-                           pixman_region32_t *small_mask)
+                           pixman_region32_t *source_mask)
 {
     int logical_width = 0;
     int logical_height = 0;
@@ -429,10 +428,8 @@ static bool blur_make_mask(struct tc_output *output,
 
     pixman_region32_intersect_rect(
         &combined, &combined, 0, 0, source_width, source_height);
-    wlr_region_scale(small_mask, &combined, 0.25f);
-    pixman_region32_intersect_rect(
-        small_mask, small_mask, 0, 0, small_width, small_height);
-    const bool has_mask = pixman_region32_not_empty(small_mask);
+    pixman_region32_copy(source_mask, &combined);
+    const bool has_mask = pixman_region32_not_empty(source_mask);
     pixman_region32_fini(&combined);
     return has_mask;
 }
@@ -488,21 +485,48 @@ static bool blur_capture_underlay(struct tc_output *output,
         return false;
     }
 
+    /*
+     * Keep the mask at capture resolution until the very last step. The
+     * blur texture is downsampled 4x, so a binary low-resolution mask makes
+     * rounded corners jagged and lets bilinear texture filtering reveal
+     * square-looking fringes. Compute 4x4 coverage per blur texel instead,
+     * then premultiply RGB by that coverage for correct Wayland blending.
+     * PanelBlur already submits rounded scanline regions for every tracked
+     * pill, so this preserves the exact union of dock/topbar/popup shapes.
+     */
     pixman_region32_t mask;
     pixman_region32_init(&mask);
     if (!blur_make_mask(output, scene_output,
-            capture_width, capture_height,
-            small_width, small_height, &mask)) {
+            capture_width, capture_height, &mask)) {
         pixman_region32_fini(&mask);
         free(blurred);
         return false;
     }
 
+    const int mask_samples = 4;
     for (int y = 0; y < small_height; ++y) {
         for (int x = 0; x < small_width; ++x) {
             uint8_t *pixel = blurred + (size_t)y * small_stride + (size_t)x * 4;
-            pixel[3] = pixman_region32_contains_point(&mask, x, y, NULL)
-                ? 255 : 0;
+            unsigned covered = 0;
+            for (int sy = 0; sy < mask_samples; ++sy) {
+                for (int sx = 0; sx < mask_samples; ++sx) {
+                    const int source_x = x * mask_samples + sx;
+                    const int source_y = y * mask_samples + sy;
+                    if (source_x < capture_width && source_y < capture_height &&
+                        pixman_region32_contains_point(&mask, source_x,
+                                                       source_y, NULL)) {
+                        ++covered;
+                    }
+                }
+            }
+            const uint8_t alpha = (uint8_t)(
+                (covered * 255u + (mask_samples * mask_samples / 2u)) /
+                (mask_samples * mask_samples));
+            for (int channel = 0; channel < 3; ++channel) {
+                pixel[channel] = (uint8_t)(
+                    ((unsigned)pixel[channel] * alpha + 127u) / 255u);
+            }
+            pixel[3] = alpha;
         }
     }
     pixman_region32_fini(&mask);
