@@ -112,6 +112,21 @@ jobs:
             cat "$log_dir/tde-wallpaper.log" >&2
             exit 1
           fi
+          if ! grep -q 'techCompositor: techBlur advertised (blur capability enabled)' "$log_dir/compositor.log"; then
+            echo "techCompositor did not advertise its techBlur protocol." >&2
+            cat "$log_dir/compositor.log" >&2
+            exit 1
+          fi
+          if ! grep -q 'committed techBlur region rectangles=[1-9][0-9]*' "$log_dir/compositor.log"; then
+            echo "No panel committed a non-empty techBlur region." >&2
+            cat "$log_dir/compositor.log" >&2
+            exit 1
+          fi
+          if ! grep -q 'techBlur rendered on .* (1280x720 underlay, 320x180 blur buffer)' "$log_dir/compositor.log"; then
+            echo "techBlur did not render a blurred underlay through the wlroots Pixman backend." >&2
+            cat "$log_dir/compositor.log" >&2
+            exit 1
+          fi
           if ! grep -q 'mapped layer namespace=tde-moonlight-wallpaper layer=0 size=[1-9][0-9]*x[1-9][0-9]* enabled=1 parent=scene-root' "$log_dir/compositor.log"; then
             echo "Wallpaper BACKGROUND surface was not mapped into the enabled scene tree with a non-zero size." >&2
             cat "$log_dir/compositor.log" >&2
