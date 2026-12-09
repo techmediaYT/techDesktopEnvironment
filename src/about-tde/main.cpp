@@ -48,8 +48,8 @@ int main(int argc, char *argv[])
     // Lives for the duration of main() -- applyPanelBlur stores a
     // pointer to these, same lifetime requirement as topbar/dock's own
     // use of this same mechanism.
-    BackgroundEffectManager backgroundEffectManager;
-    BackgroundEffectCompositor backgroundEffectCompositor;
+    TechBlurManager backgroundEffectManager;
+    TechBlurCompositor backgroundEffectCompositor;
 #endif
 
     engine.loadFromModule("TDEMoonlight.About", "AboutWindow");
