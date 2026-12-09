@@ -7,7 +7,6 @@
 #include <QIcon>
 #include <QFont>
 #include <QPalette>
-#include <QQuickStyle>
 
 #include "Theme.h"
 #include "DesktopPreferences.h"
@@ -33,7 +32,7 @@ int main(int argc, char *argv[])
     // Use palette-driven Basic controls rather than inheriting the host
     // desktop's light native style. tSettings draws its own dark surfaces,
     // so mixed host styling produced bright white control rectangles.
-    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    qputenv("QT_QUICK_CONTROLS_STYLE", QByteArrayLiteral("Basic"));
     QGuiApplication app(argc, argv);
     QPalette palette;
     palette.setColor(QPalette::Window, QColor(QStringLiteral("#292833")));
