@@ -604,6 +604,8 @@ target_link_libraries(techCompositor PRIVATE
     PkgConfig::PIXMAN
 )
 install(TARGETS techCompositor RUNTIME DESTINATION bin)
+install(FILES protocols/tech-blur-v1.xml
+        DESTINATION share/techDesktopEnvironment/protocols)
 
 install(PROGRAMS scripts/tde-session
         DESTINATION bin)
