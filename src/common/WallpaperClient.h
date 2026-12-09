@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QUrl>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QStringList>
 #include <QStandardPaths>
@@ -78,6 +79,19 @@ public:
             return QFileInfo::exists(id) ? QUrl::fromLocalFile(id) : QUrl();
         }
 
+        // Prefer the executable's embedded built-ins. tde-wallpaper always
+        // carries these resources, while tSettings (which does not) falls
+        // through to the shared install directories below.
+        const QString resource = QStringLiteral(":/tde-wallpaper/")
+                               + id + QStringLiteral(".jpg");
+        if (QFile::exists(resource)) {
+            const QUrl resourceUrl(QStringLiteral("qrc:/tde-wallpaper/")
+                                   + id + QStringLiteral(".jpg"));
+            qInfo().noquote() << "WallpaperClient: resolved" << id
+                              << "from embedded resource" << resourceUrl;
+            return resourceUrl;
+        }
+
         QStringList dirs;
         const QByteArray env = qgetenv("TDE_WALLPAPER_DIR");
         if (!env.isEmpty()) {
@@ -103,20 +117,6 @@ public:
                 qInfo().noquote() << "WallpaperClient: resolved" << id << "to" << path;
                 return QUrl::fromLocalFile(path);
             }
-        }
-
-        // tde-wallpaper embeds these images, so its initial background does
-        // not depend on install-prefix lookup or the daemon's startup timing.
-        // tSettings doesn't embed this prefix and naturally falls back to the
-        // installed shared wallpaper directory above.
-        const QString resource = QStringLiteral(":/tde-wallpaper/")
-                               + id + QStringLiteral(".jpg");
-        if (QFileInfo::exists(resource)) {
-            const QUrl resourceUrl(QStringLiteral("qrc:/tde-wallpaper/")
-                                   + id + QStringLiteral(".jpg"));
-            qInfo().noquote() << "WallpaperClient: resolved" << id
-                              << "from embedded resource" << resourceUrl;
-            return resourceUrl;
         }
 
         qWarning().noquote() << "WallpaperClient: could not find readable wallpaper" << id
