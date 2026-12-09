@@ -64,6 +64,7 @@ struct tc_view {
     struct wl_list link;
     struct tc_server *server;
     struct wlr_xdg_surface *xdg;
+    struct wlr_xdg_toplevel *toplevel;
     struct wlr_scene_tree *tree;
     struct wlr_scene_node *node;
     struct wl_listener map;
@@ -110,7 +111,8 @@ struct tc_server {
     struct wl_listener new_output;
 
     struct wlr_xdg_shell *xdg_shell;
-    struct wl_listener new_xdg_surface;
+    struct wl_listener new_xdg_toplevel;
+    struct wl_listener new_xdg_popup;
     struct wl_list views;
 
     struct wlr_layer_shell_v1 *layer_shell;
@@ -620,55 +622,78 @@ static void view_request_fullscreen(struct wl_listener *listener, void *data)
                                     view->xdg->toplevel->requested.fullscreen);
 }
 
-static void new_xdg_surface(struct wl_listener *listener, void *data)
+static void new_xdg_toplevel(struct wl_listener *listener, void *data)
 {
-    struct tc_server *server = wl_container_of(listener, server, new_xdg_surface);
-    struct wlr_xdg_surface *xdg = data;
+    struct tc_server *server =
+        wl_container_of(listener, server, new_xdg_toplevel);
+    struct wlr_xdg_toplevel *toplevel = data;
+    struct wlr_xdg_surface *xdg = toplevel->base;
 
-    if (xdg->role == WLR_XDG_SURFACE_ROLE_POPUP) {
-        struct wlr_xdg_surface *parent =
-            wlr_xdg_surface_try_from_wlr_surface(xdg->popup->parent);
-        if (parent && parent->data) {
-            xdg->data = wlr_scene_xdg_surface_create(parent->data, xdg);
-        }
-        return;
-    }
-    if (xdg->role != WLR_XDG_SURFACE_ROLE_TOPLEVEL) {
-        return;
-    }
-
+    /* wlroots 0.19 emits shell.events.new_surface when the xdg_surface is
+     * first created, before it has a role. Application windows arrive later
+     * through shell.events.new_toplevel; listening to new_surface and
+     * checking role there silently drops every normal application window. */
     struct tc_view *view = calloc(1, sizeof(*view));
     if (!view) {
+        wl_client_post_no_memory(xdg->client->client);
         return;
     }
+
     view->server = server;
     view->xdg = xdg;
-    wlr_scene_node_set_enabled(&server->windows_layer->node, true);
+    view->toplevel = toplevel;
+
     view->tree = wlr_scene_xdg_surface_create(server->windows_layer, xdg);
     view->node = view->tree ? &view->tree->node : NULL;
     if (!view->node) {
         free(view);
+        wl_client_post_no_memory(xdg->client->client);
         return;
     }
-    wlr_scene_node_set_enabled(view->node, false);
     view->node->data = view;
     xdg->data = view->tree;
+    wlr_scene_node_set_enabled(view->node, false);
 
     view->map.notify = view_map;
-    wl_signal_add(&xdg->surface->events.map, &view->map);
+    wl_signal_add(&xdg->events.map, &view->map);
     view->unmap.notify = view_unmap;
-    wl_signal_add(&xdg->surface->events.unmap, &view->unmap);
+    wl_signal_add(&xdg->events.unmap, &view->unmap);
     view->destroy.notify = view_destroy;
-    wl_signal_add(&xdg->events.destroy, &view->destroy);
+    /* In wlroots 0.19 the role object's destroy signal, not
+     * xdg_surface.events.destroy, is the lifetime boundary for a toplevel. */
+    wl_signal_add(&toplevel->events.destroy, &view->destroy);
 
     view->request_move.notify = view_request_move;
-    wl_signal_add(&xdg->toplevel->events.request_move, &view->request_move);
+    wl_signal_add(&toplevel->events.request_move, &view->request_move);
     view->request_resize.notify = view_request_resize;
-    wl_signal_add(&xdg->toplevel->events.request_resize, &view->request_resize);
+    wl_signal_add(&toplevel->events.request_resize, &view->request_resize);
     view->request_maximize.notify = view_request_maximize;
-    wl_signal_add(&xdg->toplevel->events.request_maximize, &view->request_maximize);
+    wl_signal_add(&toplevel->events.request_maximize, &view->request_maximize);
     view->request_fullscreen.notify = view_request_fullscreen;
-    wl_signal_add(&xdg->toplevel->events.request_fullscreen, &view->request_fullscreen);
+    wl_signal_add(&toplevel->events.request_fullscreen, &view->request_fullscreen);
+
+    wlr_log(WLR_INFO, "techCompositor: registered xdg_toplevel app_id=%s title=%s",
+            toplevel->app_id ? toplevel->app_id : "(unset)",
+            toplevel->title ? toplevel->title : "(unset)");
+}
+
+static void new_xdg_popup(struct wl_listener *listener, void *data)
+{
+    struct tc_server *server =
+        wl_container_of(listener, server, new_xdg_popup);
+    struct wlr_xdg_popup *popup = data;
+    struct wlr_xdg_surface *parent =
+        wlr_xdg_surface_try_from_wlr_surface(popup->parent);
+
+    if (parent && parent->data) {
+        popup->base->data = wlr_scene_xdg_surface_create(parent->data, popup->base);
+        wlr_log(WLR_DEBUG, "techCompositor: attached xdg_popup to its parent scene");
+    } else {
+        /* Layer-shell popups are attached by the owning layer surface's
+         * new_popup listener. A popup with no known scene parent must not be
+         * inserted at the root where it could cover unrelated surfaces. */
+        wlr_log(WLR_DEBUG, "techCompositor: xdg_popup has no xdg scene parent");
+    }
 }
 
 static void process_cursor_move(struct tc_server *server)
@@ -1115,7 +1140,8 @@ static void destroy_server(struct tc_server *server)
      * globals. xdg_shell and layer_shell require their new_surface signal
      * listener lists to be empty when those globals are destroyed. */
     remove_listener(&server->new_output);
-    remove_listener(&server->new_xdg_surface);
+    remove_listener(&server->new_xdg_toplevel);
+    remove_listener(&server->new_xdg_popup);
     remove_listener(&server->new_layer_surface);
     remove_listener(&server->cursor_motion);
     remove_listener(&server->cursor_motion_absolute);
@@ -1253,9 +1279,16 @@ static bool initialize_server(struct tc_server *server)
     wl_signal_add(&server->backend->events.new_output, &server->new_output);
 
     server->xdg_shell = wlr_xdg_shell_create(server->display, 6);
-    server->new_xdg_surface.notify = new_xdg_surface;
-    wl_signal_add(&server->xdg_shell->events.new_surface,
-                  &server->new_xdg_surface);
+    if (!server->xdg_shell) {
+        wlr_log(WLR_ERROR, "techCompositor: failed to create xdg-shell global");
+        return false;
+    }
+    server->new_xdg_toplevel.notify = new_xdg_toplevel;
+    wl_signal_add(&server->xdg_shell->events.new_toplevel,
+                  &server->new_xdg_toplevel);
+    server->new_xdg_popup.notify = new_xdg_popup;
+    wl_signal_add(&server->xdg_shell->events.new_popup,
+                  &server->new_xdg_popup);
 
     server->layer_shell = wlr_layer_shell_v1_create(server->display, 4);
     server->new_layer_surface.notify = new_layer_surface;
