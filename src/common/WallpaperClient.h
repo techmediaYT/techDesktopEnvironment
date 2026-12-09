@@ -83,11 +83,16 @@ public:
             dirs << QString::fromLocal8Bit(env);
         }
         const QString sub = QStringLiteral("/backgrounds/tde-moonlight");
+        // Explicit system prefixes cover custom /usr/local installs even on
+        // Qt builds whose GenericDataLocation list is distro-configured.
+        dirs << QStringLiteral("/usr/local/share") + sub
+             << QStringLiteral("/usr/share") + sub;
         const auto bases = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation);
         for (const QString &base : bases) {
             dirs << base + sub;
         }
-        dirs << QCoreApplication::applicationDirPath() + QStringLiteral("/../share") + sub;
+        dirs << QDir::cleanPath(QCoreApplication::applicationDirPath()
+                                + QStringLiteral("/../share") + sub);
 #ifdef TDE_WALLPAPER_SOURCE_DIR
         dirs << QStringLiteral(TDE_WALLPAPER_SOURCE_DIR);
 #endif
