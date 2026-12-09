@@ -55,7 +55,11 @@ jobs:
           }
           trap cleanup EXIT
           for app in "${apps[@]}"; do
-            QT_QPA_PLATFORM=wayland "$prefix/bin/$app" >"$log_dir/$app.log" 2>&1 &
+            if [[ "$app" == "tde-topbar" || "$app" == "tde-dock" ]]; then
+              TDE_BLUR_DEBUG=1 QT_QPA_PLATFORM=wayland "$prefix/bin/$app" >"$log_dir/$app.log" 2>&1 &
+            else
+              QT_QPA_PLATFORM=wayland "$prefix/bin/$app" >"$log_dir/$app.log" 2>&1 &
+            fi
             pids+=("$!")
           done
           sleep 4
@@ -115,6 +119,16 @@ jobs:
           if ! grep -q 'techCompositor: techBlur advertised (blur capability enabled)' "$log_dir/compositor.log"; then
             echo "techCompositor did not advertise its techBlur protocol." >&2
             cat "$log_dir/compositor.log" >&2
+            exit 1
+          fi
+          if ! grep -q 'bound tech_blur_manager_v1; waiting for/using blur capability' "$log_dir/tde-topbar.log"; then
+            echo "tde-topbar did not bind the techBlur manager global." >&2
+            cat "$log_dir/tde-topbar.log" >&2
+            exit 1
+          fi
+          if ! grep -q 'tde blur .*: blur region applied' "$log_dir/tde-topbar.log"; then
+            echo "tde-topbar did not submit a techBlur region." >&2
+            cat "$log_dir/tde-topbar.log" >&2
             exit 1
           fi
           if ! grep -q 'committed techBlur region rectangles=[1-9][0-9]*' "$log_dir/compositor.log"; then
