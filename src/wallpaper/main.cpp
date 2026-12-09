@@ -4,6 +4,8 @@
 #include <QScreen>
 
 #include <QQmlEngine>
+#include <QQmlContext>
+#include <QDebug>
 
 #include <LayerShellQt/Window>
 
@@ -18,10 +20,11 @@ int main(int argc, char *argv[])
     // Wallpaper choice comes from tde-daemon over D-Bus (changed in
     // tSettings -> Appearance); see WallpaperClient.h.
     WallpaperClient wallpaper;
-    qmlRegisterSingletonInstance<WallpaperClient>(
-        "TDEMoonlight.Wallpaper", 1, 0, "WallpaperClient", &wallpaper);
-
     QQmlApplicationEngine engine;
+    // A context property is deliberately used here instead of relying on
+    // generated qmldir/plugin singleton metadata. This executable embeds its
+    // own QML module, and the object must be visible in both build/install runs.
+    engine.rootContext()->setContextProperty(QStringLiteral("WallpaperClient"), &wallpaper);
 
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreated,
