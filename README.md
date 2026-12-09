@@ -11,6 +11,7 @@ tDE ships **pre‑installed** on [techOperatingSystem (tOS)](https://github.com/
 
 - **Modern UI design** with acrylic blur and smooth animations  
 - **Simple, intuitive layout** inspired by familiar desktop paradigms  
+- **Standalone Wayland compositor** (`techCompositor`) with native output, input, window and panel management  
 - **Modular architecture** (dock, top bar, wallpaper engine, daemon)  
 - **Built with Qt 6** for fast, GPU‑accelerated rendering  
 - **Wayland‑first** design using `libqt6waylandclient6` and LayerShellQt  
@@ -49,7 +50,7 @@ tDE depends on the following libraries:
 ### IPC & Wayland
 - `libqt6dbus6`
 - `libqt6waylandclient6`
-- `liblayershellqt-interface6`
+- `liblayershellqt-interface6` (Qt's layer-shell client adapter; no KDE Plasma session required)
 - `libwayland-client0`
 - `dbus`
 
@@ -85,7 +86,7 @@ sudo apt install cmake g++ pkg-config wayland-protocols plasma-wayland-protocols
 - NetworkManager and `nmcli` for Wi-Fi/Ethernet and network connection management
 - BlueZ and `bluetoothctl` for Bluetooth discovery, pairing and connections
 - `wlr-randr` for display mode, scale and orientation controls on compatible wlroots compositors
-- `kscreen-doctor` for display configuration on KDE Plasma/KWin
+- `kscreen-doctor` as an optional display-control fallback when running tDE's client tools inside KDE Plasma/KWin; it is not needed for the tDE session
 - `gammastep` for night-light color temperature
 - `swayidle` for automatic session locking and `wlopm` for Wayland display blanking
 - `brightnessctl` plus supported backlight hardware for screen brightness
@@ -99,6 +100,9 @@ sudo apt install cmake g++ pkg-config wayland-protocols plasma-wayland-protocols
 ## Project Structure
 
 tDE is composed of several core components:
+
+- **techCompositor**  
+  tDE's standalone Wayland compositor. It owns the display backend, input seat, output layout and window scene; it implements xdg-shell for normal applications and wlr-layer-shell for tDE's panels and wallpaper. It can start directly from a display manager's Wayland session list, without Plasma, GNOME or Sway as a host desktop.
 
 - **tde-daemon**  
   Central background service responsible for IPC, settings, and global state.
@@ -119,8 +123,10 @@ tDE is composed of several core components:
   "About tDE" window.
 
 - **tde-session** (`scripts/tde-session`)  
-  Session script that starts all components, and shows a crash-report prompt
-  with a GNOME fallback if a core component crashes.
+  Session supervisor that starts the desktop components and records crash reports.
+
+- **techcompositor-session** (`scripts/techcompositor-session`)  
+  Starts `techCompositor` and launches the tDE desktop session inside its new Wayland display. The installed `tDE Moonlight` entry appears in display managers that support Wayland session files.
 
 Each component is developed independently and started together by `tde-session`.
 
@@ -164,6 +170,26 @@ tDE uses **CMake**. Binaries are placed in the `tDE/` build folder.
 cmake -B tDE -DCMAKE_BUILD_TYPE=Release
 cmake --build tDE
 ```
+
+### Running tDE as its own desktop session
+
+After installation, choose **tDE Moonlight** in your display manager's session menu. The session entry launches `techCompositor`, which creates a new Wayland display and starts `tde-session` inside it. You do not need to start KDE Plasma, GNOME Shell, Sway or another compositor first.
+
+For development inside an existing Wayland session, run a nested compositor:
+
+```bash
+WLR_BACKENDS=wayland WLR_WL_OUTPUTS=1 techCompositor --startup tde-session
+```
+
+For an X11-hosted nested test, use:
+
+```bash
+WLR_BACKENDS=x11 techCompositor --startup tde-session
+```
+
+Useful initial compositor shortcuts: **Alt+Enter** opens an installed terminal, **Alt+Space** opens an installed application launcher, **Alt+F1** cycles windows, **Alt+F4** closes the focused window, and **Alt+Escape** exits techCompositor.
+
+> **Development status:** techCompositor is an initial standalone compositor, not yet a complete production desktop stack. Advanced session locking, XWayland compatibility, compositor output-management settings, accessibility/input-method integration, security portals and robust multi-monitor configuration still need further implementation. The tDE panels use LayerShellQt as a Qt client-side adapter for the standard layer-shell protocol; this library does not mean a KDE Plasma desktop session is required.
 
 ### Blur
 
