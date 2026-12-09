@@ -1170,6 +1170,10 @@ int main(int argc, char **argv)
     setenv("XDG_SESSION_DESKTOP", "tDE", 1);
     setenv("XDG_SESSION_TYPE", "wayland", 1);
     setenv("DESKTOP_SESSION", "techcompositor", 1);
+    setenv("TDE_NATIVE_SESSION", "1", 1);
+    char compositor_pid[32];
+    snprintf(compositor_pid, sizeof(compositor_pid), "%ld", (long)getpid());
+    setenv("TDE_COMPOSITOR_PID", compositor_pid, 1);
 
     struct tc_server server = {0};
     if (!initialize_server(&server)) {
