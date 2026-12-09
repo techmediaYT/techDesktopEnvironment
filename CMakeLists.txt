@@ -14,7 +14,7 @@ set(CMAKE_AUTOMOC ON)
 # file. It also currently produces no visible effect at all under Sway
 # specifically (Sway doesn't implement this protocol as of 1.11), so
 # turning it off costs nothing when testing there.
-option(TDE_LEGACY_BLUR "Also support KWin's legacy org_kde_kwin_blur (Plasma <= 6.6); needs TDE_LEGACY_BLUR=1 at run time too" OFF)
+option(TDE_LEGACY_BLUR "Also support KWin's legacy org_kde_kwin_blur (Plasma <= 6.6); needs TDE_LEGACY_BLUR=1 at run time too" ON)
 option(TDE_ENABLE_BLUR "Enable experimental compositor background blur" ON)
 
 # Real background-luminance sampling for the topbar (see
@@ -63,6 +63,9 @@ pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 # 6.8 (no QTP0004 policy exists yet), this call is skipped rather than
 # erroring, and TitleBar.qml would need to move into each consuming
 # app's own qml/ subdirectory instead as a fallback fix.
+if(POLICY QTP0001)
+    qt_policy(SET QTP0001 NEW)
+endif()
 if(POLICY QTP0004)
     qt_policy(SET QTP0004 NEW)
 endif()
@@ -236,6 +239,7 @@ endif()
 qt_add_qml_module(tde-topbar
     URI TDEMoonlight.TopBar
     VERSION 1.0
+    RESOURCE_PREFIX "/qt/qml"
     QML_FILES
         qml/topbar/TopBar.qml
         qml/topbar/StatusIcon.qml
@@ -309,6 +313,7 @@ endif()
 qt_add_qml_module(tde-dock
     URI TDEMoonlight.Dock
     VERSION 1.0
+    RESOURCE_PREFIX "/qt/qml"
     QML_FILES
         qml/dock/Dock.qml
         qml/dock/DockItem.qml
@@ -351,6 +356,7 @@ qt_add_executable(tde-wallpaper
 qt_add_qml_module(tde-wallpaper
     URI TDEMoonlight.Wallpaper
     VERSION 1.0
+    RESOURCE_PREFIX "/qt/qml"
     QML_FILES
         qml/wallpaper/WallpaperSurface.qml
     SOURCES
@@ -405,6 +411,7 @@ endif()
 qt_add_qml_module(tsettings
     URI TDEMoonlight.Settings
     VERSION 1.0
+    RESOURCE_PREFIX "/qt/qml"
     QML_FILES
         qml/settings/SettingsWindow.qml
         qml/decoration/TitleBar.qml
@@ -470,6 +477,7 @@ endif()
 qt_add_qml_module(about-tde
     URI TDEMoonlight.About
     VERSION 1.0
+    RESOURCE_PREFIX "/qt/qml"
     QML_FILES
         qml/about/AboutWindow.qml
         qml/decoration/TitleBar.qml
@@ -587,4 +595,9 @@ install(FILES assets/wallpapers/moonlight.jpg
               assets/wallpapers/dusk.jpg
               assets/wallpapers/aurora.jpg
         DESTINATION share/backgrounds/tde-moonlight)
+# Each QML module is backed by an executable, so its QML, qmldir metadata and
+# images are compiled into that binary under :/qt/qml/<URI>. QTP0001 plus the
+# explicit RESOURCE_PREFIX above make this Qt's default resource import path.
+# No build-tree QML_IMPORT_PATH or separately installed plugin directory is
+# needed after "cmake --install".
 install(TARGETS tde-topbar tde-dock tde-wallpaper tde-daemon tsettings about-tde RUNTIME DESTINATION bin)
