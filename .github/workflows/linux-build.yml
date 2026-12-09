@@ -24,6 +24,7 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
             -DTDE_ENABLE_BLUR=ON \
+            -DTDE_LEGACY_BLUR=ON \
             -DTDE_ENABLE_BACKGROUND_SAMPLING=ON \
             -DTDE_ENABLE_TOPLEVEL_TRACKING=OFF
       - name: Build all native components
