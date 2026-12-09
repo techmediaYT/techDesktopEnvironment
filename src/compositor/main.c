@@ -97,6 +97,7 @@ struct tc_layer {
     struct wl_listener unmap;
     struct wl_listener destroy;
     struct wl_listener new_popup;
+    bool mapped;
 };
 
 struct tc_server {
@@ -142,6 +143,7 @@ struct tc_server {
     struct wl_list keyboards;
     struct wl_event_source *sigint_source;
     struct wl_event_source *sigterm_source;
+    bool scene_frame_verified;
 
     enum tc_cursor_mode cursor_mode;
     struct tc_view *grabbed_view;
@@ -300,23 +302,59 @@ static void layer_commit(struct wl_listener *listener, void *data)
     struct tc_layer *layer = wl_container_of(listener, layer, commit);
     struct wlr_layer_surface_v1 *surface = layer->surface;
 
+    /* wlroots only accepts configure requests after the client's mandatory
+     * empty initial commit has initialized this layer_surface. Do not wait
+     * for a mapped buffer here: this commit is what we must answer in order
+     * for the client to be allowed to send that buffer. */
     if (!surface->initialized) {
         return;
     }
 
     struct wlr_scene_tree *target = tree_for_layer(layer->server,
                                                     surface->current.layer);
+    wlr_scene_node_set_enabled(&target->node, true);
     if (layer->scene->tree->node.parent != target) {
         wlr_scene_node_reparent(&layer->scene->tree->node, target);
     }
+
+    /* The helper computes the real requested size from the current anchors:
+     * all four wallpaper anchors resolve to the full output width x height.
+     * This is required on initial_commit for BACKGROUND just as for TOP. */
     arrange_layers(layer->output);
+    if (surface->initial_commit) {
+        wlr_log(WLR_INFO,
+                "techCompositor: configured layer namespace=%s layer=%u size=%ux%u parent=%s",
+                surface->namespace ? surface->namespace : "(unset)",
+                (unsigned)surface->current.layer,
+                surface->scheduled.width, surface->scheduled.height,
+                layer->scene->tree->node.parent == target ? "correct" : "wrong");
+    }
 }
 
 static void layer_map(struct wl_listener *listener, void *data)
 {
     (void)data;
     struct tc_layer *layer = wl_container_of(listener, layer, map);
+    struct wlr_scene_tree *target = tree_for_layer(
+        layer->server, layer->surface->current.layer);
+
+    wlr_scene_node_set_enabled(&target->node, true);
+    if (layer->scene->tree->node.parent != target) {
+        wlr_scene_node_reparent(&layer->scene->tree->node, target);
+    }
+    wlr_scene_node_set_enabled(&layer->scene->tree->node, true);
+    layer->mapped = true;
     arrange_layers(layer->output);
+
+    const int width = layer->surface->surface->current.width;
+    const int height = layer->surface->surface->current.height;
+    wlr_log(WLR_INFO,
+            "techCompositor: mapped layer namespace=%s layer=%u size=%dx%d enabled=%d parent=%s",
+            layer->surface->namespace ? layer->surface->namespace : "(unset)",
+            (unsigned)layer->surface->current.layer, width, height,
+            layer->scene->tree->node.enabled,
+            layer->scene->tree->node.parent == target &&
+            target->node.parent == &layer->server->scene->tree ? "scene-root" : "wrong");
 
     if (layer->surface->current.keyboard_interactive ==
         ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE) {
@@ -328,6 +366,8 @@ static void layer_unmap(struct wl_listener *listener, void *data)
 {
     (void)data;
     struct tc_layer *layer = wl_container_of(listener, layer, unmap);
+    layer->mapped = false;
+    wlr_scene_node_set_enabled(&layer->scene->tree->node, false);
     if (layer->server->keyboard_layer == layer->surface) {
         restore_keyboard_focus(layer->server);
     }
@@ -417,6 +457,51 @@ static void new_layer_surface(struct wl_listener *listener, void *data)
     }
 }
 
+static void verify_scene_frame(struct tc_server *server)
+{
+    if (server->scene_frame_verified) {
+        return;
+    }
+
+    unsigned xdg_visible = 0;
+    unsigned background_visible = 0;
+
+    struct tc_view *view;
+    wl_list_for_each(view, &server->views, link) {
+        const int width = view->xdg->surface->current.width;
+        const int height = view->xdg->surface->current.height;
+        if (view->mapped && view->node && view->node->enabled &&
+            view->node->parent == server->windows_layer &&
+            server->windows_layer->node.enabled &&
+            server->windows_layer->node.parent == &server->scene->tree &&
+            width > 0 && height > 0) {
+            ++xdg_visible;
+        }
+    }
+
+    struct tc_layer *layer;
+    wl_list_for_each(layer, &server->layers, link) {
+        const int width = layer->surface->surface->current.width;
+        const int height = layer->surface->surface->current.height;
+        if (layer->mapped &&
+            layer->surface->current.layer == ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND &&
+            layer->scene && layer->scene->tree->node.enabled &&
+            layer->scene->tree->node.parent == server->background_layer &&
+            server->background_layer->node.enabled &&
+            server->background_layer->node.parent == &server->scene->tree &&
+            width > 0 && height > 0) {
+            ++background_visible;
+        }
+    }
+
+    if (xdg_visible > 0 && background_visible > 0) {
+        server->scene_frame_verified = true;
+        wlr_log(WLR_INFO,
+                "techCompositor: SCENE_FRAME_OK xdg_toplevel=%u background_layer=%u",
+                xdg_visible, background_visible);
+    }
+}
+
 static void output_frame(struct wl_listener *listener, void *data)
 {
     (void)data;
@@ -427,7 +512,14 @@ static void output_frame(struct wl_listener *listener, void *data)
         return;
     }
 
-    wlr_scene_output_commit(scene_output, NULL);
+    if (!wlr_scene_output_commit(scene_output, NULL)) {
+        wlr_log(WLR_ERROR, "techCompositor: scene frame commit failed for %s",
+                output->wlr->name);
+        return;
+    }
+
+    verify_scene_frame(output->server);
+
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
     wlr_scene_output_send_frame_done(scene_output, &now);
@@ -531,8 +623,12 @@ static void view_map(struct wl_listener *listener, void *data)
     }
     wlr_scene_node_set_position(view->node, view->x, view->y);
     wlr_scene_node_raise_to_top(view->node);
-    wlr_log(WLR_INFO, "techCompositor: mapped xdg_toplevel at %d,%d (%dx%d)",
-            view->x, view->y, width, height);
+    wlr_log(WLR_INFO,
+            "techCompositor: mapped xdg_toplevel at %d,%d (%dx%d) enabled=%d parent=%s",
+            view->x, view->y, width, height, view->node->enabled,
+            view->node->parent == server->windows_layer &&
+            server->windows_layer->node.parent == &server->scene->tree
+                ? "scene-root" : "wrong");
     focus_view(view);
 }
 
