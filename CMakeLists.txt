@@ -368,6 +368,7 @@ qt_add_qml_module(tde-wallpaper
 # installation prefix differs from /usr/local.
 qt_add_resources(tde-wallpaper tde_wallpaper_assets
     PREFIX "/tde-wallpaper"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/assets/wallpapers"
     FILES
         assets/wallpapers/moonlight.jpg
         assets/wallpapers/dusk.jpg
