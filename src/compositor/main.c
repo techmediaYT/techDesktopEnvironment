@@ -505,9 +505,34 @@ static void arrange_layers(struct tc_output *output)
         ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND
     };
 
-    /* Exclusive surfaces reserve space first; non-exclusive surfaces are
-     * then placed against the full output geometry. */
-    for (int exclusive_pass = 1; exclusive_pass >= 0; --exclusive_pass) {
+    /*
+     * Pass 1: positive exclusive zones reserve space from the full output.
+     * Pass 2: exclusive_zone == -1 is the special "do not reserve space,
+     * but stretch/anchor against the full output" mode used by the wallpaper.
+     * Pass 3: exclusive_zone == 0 is non-reserving, but is still positioned
+     * inside the remaining usable area (not over the topbar/dock), which keeps
+     * launchers and other ordinary overlays below reserved panels.
+     *
+     * Passing the selected box as BOTH arguments in the latter two passes is
+     * intentional: it makes the geometry unambiguous across wlroots versions
+     * instead of relying on the helper's internal choice between full/usable.
+     */
+    for (size_t layer_index = 0;
+         layer_index < sizeof(order) / sizeof(order[0]);
+         ++layer_index) {
+        struct tc_layer *layer;
+        wl_list_for_each(layer, &output->server->layers, link) {
+            if (layer->output != output || !layer->surface->initialized ||
+                layer->surface->current.layer != order[layer_index] ||
+                layer->surface->current.exclusive_zone <= 0) {
+                continue;
+            }
+            wlr_scene_layer_surface_v1_configure(layer->scene, &full, &usable);
+        }
+    }
+
+    for (int pass = 0; pass < 2; ++pass) {
+        const bool wallpaper_full_output = pass == 0;
         for (size_t layer_index = 0;
              layer_index < sizeof(order) / sizeof(order[0]);
              ++layer_index) {
@@ -517,11 +542,14 @@ static void arrange_layers(struct tc_output *output)
                     layer->surface->current.layer != order[layer_index]) {
                     continue;
                 }
-                const bool exclusive = layer->surface->current.exclusive_zone > 0;
-                if (exclusive != (exclusive_pass == 1)) {
+                const int zone = layer->surface->current.exclusive_zone;
+                if (zone > 0 || (zone == -1) != wallpaper_full_output) {
                     continue;
                 }
-                wlr_scene_layer_surface_v1_configure(layer->scene, &full, &usable);
+                const struct wlr_box *bounds =
+                    wallpaper_full_output ? &full : &usable;
+                wlr_scene_layer_surface_v1_configure(layer->scene,
+                                                       bounds, bounds);
             }
         }
     }
