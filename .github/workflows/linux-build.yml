@@ -28,3 +28,20 @@ jobs:
             -DTDE_ENABLE_TOPLEVEL_TRACKING=OFF
       - name: Build all native components
         run: cmake --build build --parallel 2
+      - name: Smoke-test techCompositor with a headless output
+        run: |
+          runtime_dir="$(mktemp -d)"
+          chmod 700 "$runtime_dir"
+          log_file="$(mktemp)"
+          set +e
+          XDG_RUNTIME_DIR="$runtime_dir" timeout --signal=TERM --kill-after=2s 4s \
+            env WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
+            ./build/techCompositor >"$log_file" 2>&1
+          status=$?
+          set -e
+          cat "$log_file"
+          rm -rf "$runtime_dir" "$log_file"
+          if [ "$status" -ne 124 ]; then
+            echo "techCompositor did not remain running for the smoke-test window (exit $status)." >&2
+            exit 1
+          fi
