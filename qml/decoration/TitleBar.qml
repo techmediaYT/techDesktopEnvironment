@@ -193,6 +193,10 @@ Rectangle {
     // this correct even if the control cluster's own sizing changes
     // later.
     MouseArea {
+        // Keep the drag target behind the controls. The topmost drag area
+        // could intercept clicks if the layout width differed from the
+        // painted control cluster.
+        z: -1
         anchors.fill: parent
         anchors.rightMargin: windowControls.width + 24 // clear of the control cluster + its right margin
 
