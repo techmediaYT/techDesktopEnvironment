@@ -6,7 +6,6 @@
 #include <QQmlEngine>
 #include <QQmlContext>
 #include <QDebug>
-#include <QColor>
 
 #include <LayerShellQt/Window>
 
