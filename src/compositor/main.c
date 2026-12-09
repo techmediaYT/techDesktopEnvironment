@@ -10,6 +10,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <linux/input-event-codes.h>
 
 #include <wayland-server-core.h>
 #include <wlr/backend.h>
@@ -752,10 +753,12 @@ static void cursor_button(struct wl_listener *listener, void *data)
 {
     struct tc_server *server = wl_container_of(listener, server, cursor_button);
     struct wlr_pointer_button_event *event = data;
-    wlr_seat_pointer_notify_button(server->seat, event->time_msec,
-                                   event->button, event->state);
 
-    if (event->state != WL_POINTER_BUTTON_STATE_PRESSED) {
+    /* Alt+left-drag moves undecorated windows; Alt+right-drag resizes them.
+     * This gives a usable basic window manager without depending on client
+     * decorations or a host desktop's window manager. */
+    if (event->state == WLR_BUTTON_RELEASED &&
+        server->cursor_mode != TC_CURSOR_PASSTHROUGH) {
         server->cursor_mode = TC_CURSOR_PASSTHROUGH;
         server->grabbed_view = NULL;
         return;
@@ -767,6 +770,37 @@ static void cursor_button(struct wl_listener *listener, void *data)
     struct wlr_surface *surface = surface_at(server, server->cursor->x,
                                               server->cursor->y, &sx, &sy, &node);
     struct tc_view *view = node ? view_from_node(node) : NULL;
+    struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
+    const uint32_t modifiers = keyboard
+        ? wlr_keyboard_get_modifiers(keyboard) : 0;
+
+    if (event->state == WLR_BUTTON_PRESSED &&
+        (modifiers & WLR_MODIFIER_ALT) && view &&
+        (event->button == BTN_LEFT || event->button == BTN_RIGHT)) {
+        if (surface) {
+            wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
+        }
+        focus_view(view);
+        if (event->button == BTN_LEFT) {
+            begin_interactive(view, TC_CURSOR_MOVE, 0);
+        } else {
+            const struct wlr_box geometry = view->xdg->current.geometry;
+            const double local_x = server->cursor->x - (view->x + geometry.x);
+            const double local_y = server->cursor->y - (view->y + geometry.y);
+            const uint32_t edges =
+                (local_x < geometry.width / 2.0 ? WLR_EDGE_LEFT : WLR_EDGE_RIGHT) |
+                (local_y < geometry.height / 2.0 ? WLR_EDGE_TOP : WLR_EDGE_BOTTOM);
+            begin_interactive(view, TC_CURSOR_RESIZE, edges);
+        }
+        return;
+    }
+
+    wlr_seat_pointer_notify_button(server->seat, event->time_msec,
+                                   event->button, event->state);
+    if (event->state != WLR_BUTTON_PRESSED) {
+        return;
+    }
+
     if (view) {
         focus_view(view);
         return;
