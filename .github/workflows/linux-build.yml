@@ -16,7 +16,7 @@ jobs:
       - name: Install native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake g++ pkg-config wayland-protocols plasma-wayland-protocols \
+          sudo apt-get install -y cmake g++ pkg-config wayland-protocols libwlroots-0.19-dev \
             qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
             qt6-wayland-dev qml6-module-qtquick-effects \
             liblayershellqtinterface-dev
@@ -25,6 +25,6 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
             -DTDE_ENABLE_BLUR=ON \
             -DTDE_ENABLE_BACKGROUND_SAMPLING=ON \
-            -DTDE_ENABLE_TOPLEVEL_TRACKING=ON
+            -DTDE_ENABLE_TOPLEVEL_TRACKING=OFF
       - name: Build all native components
         run: cmake --build build --parallel 2
