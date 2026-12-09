@@ -6,6 +6,8 @@
 #include <QQuickWindow>
 #include <QIcon>
 #include <QFont>
+#include <QPalette>
+#include <QQuickStyle>
 
 #include "Theme.h"
 #include "DesktopPreferences.h"
@@ -28,7 +30,28 @@
 // connected to their respective Linux services.
 int main(int argc, char *argv[])
 {
+    // Use palette-driven Basic controls rather than inheriting the host
+    // desktop's light native style. tSettings draws its own dark surfaces,
+    // so mixed host styling produced bright white control rectangles.
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
     QGuiApplication app(argc, argv);
+    QPalette palette;
+    palette.setColor(QPalette::Window, QColor(QStringLiteral("#292833")));
+    palette.setColor(QPalette::WindowText, QColor(QStringLiteral("#f4f1fa")));
+    palette.setColor(QPalette::Base, QColor(QStringLiteral("#302f3a")));
+    palette.setColor(QPalette::AlternateBase, QColor(QStringLiteral("#393744")));
+    palette.setColor(QPalette::Text, QColor(QStringLiteral("#f4f1fa")));
+    palette.setColor(QPalette::Button, QColor(QStringLiteral("#393744")));
+    palette.setColor(QPalette::ButtonText, QColor(QStringLiteral("#f4f1fa")));
+    palette.setColor(QPalette::PlaceholderText, QColor(QStringLiteral("#aaa5b7")));
+    palette.setColor(QPalette::Highlight, QColor(QStringLiteral("#d85bd5")));
+    palette.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#ffffff")));
+    palette.setColor(QPalette::Mid, QColor(QStringLiteral("#565363")));
+    palette.setColor(QPalette::Dark, QColor(QStringLiteral("#1c1b23")));
+    palette.setColor(QPalette::Light, QColor(QStringLiteral("#514b5d")));
+    palette.setColor(QPalette::Disabled, QPalette::Text, QColor(QStringLiteral("#777381")));
+    palette.setColor(QPalette::Disabled, QPalette::ButtonText, QColor(QStringLiteral("#777381")));
+    app.setPalette(palette);
     app.setFont(QFont(QStringLiteral("Inter")));
     app.setApplicationName(QStringLiteral("tsettings"));
     app.setOrganizationName(QStringLiteral("tDE"));
