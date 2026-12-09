@@ -38,9 +38,14 @@ option(TDE_ENABLE_BACKGROUND_SAMPLING "Enable real background sampling for topba
 # other wlroots-based compositor, this protocol doesn't exist either,
 # and the dock falls back to its prior launched-by-us-only tracking
 # (AppModel's m_runningPids) exactly as before.
-option(TDE_ENABLE_TOPLEVEL_TRACKING "Enable real running-window tracking (KWin/Plasma only)" ON)
+# KWin-only app-window discovery is disabled by default. The native tDE
+# compositor will provide compositor-owned window tracking in a later pass;
+# leaving this OFF keeps the standalone build free of Plasma protocol packages.
+option(TDE_ENABLE_TOPLEVEL_TRACKING "Enable optional KWin/Plasma window tracking" OFF)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 QuickEffects DBus)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(WLROOTS REQUIRED IMPORTED_TARGET wlroots-0.19)
 
 # QTP0004 (NEW, Qt 6.8+): makes every QML file in a module see every
 # other QML file in that same module regardless of which subdirectory
@@ -514,6 +519,26 @@ target_link_libraries(tde-daemon PRIVATE
 target_include_directories(tde-daemon PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common
 )
+
+# -----------------------------------------------------------------------
+# techCompositor -- tDE's own Wayland compositor
+# -----------------------------------------------------------------------
+# This is the session compositor, not a desktop client. It owns the display
+# backend, input seat, output layout and scene graph, and implements xdg-shell
+# plus wlr-layer-shell for tDE's wallpaper, dock and topbar.
+add_executable(techCompositor
+    src/compositor/main.c
+)
+target_compile_definitions(techCompositor PRIVATE WLR_USE_UNSTABLE)
+target_link_libraries(techCompositor PRIVATE PkgConfig::WLROOTS)
+install(TARGETS techCompositor RUNTIME DESTINATION bin)
+
+install(PROGRAMS scripts/tde-session
+        DESTINATION bin)
+install(PROGRAMS scripts/techcompositor-session
+        DESTINATION bin)
+install(FILES packaging/techcompositor.desktop
+        DESTINATION share/wayland-sessions)
 
 install(FILES assets/icons/tsettings.svg
         DESTINATION share/icons/hicolor/scalable/apps)
