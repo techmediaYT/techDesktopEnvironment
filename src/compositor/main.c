@@ -67,6 +67,7 @@ struct tc_output {
     struct wl_listener frame;
     struct wl_listener destroy;
     struct wlr_texture *blur_texture;
+    uint32_t blur_texture_format;
     uint8_t *blur_capture;
     uint32_t blur_capture_format;
     uint32_t blur_capture_flags;
@@ -748,13 +749,6 @@ static struct wlr_scene_node *blur_surface_scene_node(
             return &layer->scene->tree->node;
         }
     }
-
-    struct tc_view *view;
-    wl_list_for_each(view, &server->views, link) {
-        if (view->mapped && view->xdg->surface == surface) {
-            return view->node;
-        }
-    }
     return NULL;
 }
 
@@ -932,7 +926,7 @@ static void blur_prepare_texture(struct tc_output *output)
     if (output->blur_texture &&
         output->blur_texture->width == (uint32_t)width &&
         output->blur_texture->height == (uint32_t)height &&
-        output->blur_capture_format == output->blur_capture_format) {
+        output->blur_texture_format == output->blur_capture_format) {
         if (!wlr_texture_write_pixels(output->blur_texture,
                 (uint32_t)stride, width, height, 0, 0, 0, 0, pixels)) {
             wlr_texture_destroy(output->blur_texture);
@@ -947,6 +941,9 @@ static void blur_prepare_texture(struct tc_output *output)
         output->blur_texture = wlr_texture_from_pixels(
             renderer, output->blur_capture_format, (uint32_t)stride,
             width, height, pixels);
+    }
+    if (output->blur_texture) {
+        output->blur_texture_format = output->blur_capture_format;
     }
 
     free(pixels);
@@ -1184,7 +1181,11 @@ static void output_frame(struct wl_listener *listener, void *data)
         return;
     }
 
-    if (!wlr_scene_output_commit(scene_output, NULL)) {
+    if (output_has_blur(output)) {
+        if (!output_render_blur_frame(output, scene_output)) {
+            return;
+        }
+    } else if (!wlr_scene_output_commit(scene_output, NULL)) {
         wlr_log(WLR_ERROR, "techCompositor: scene frame commit failed for %s",
                 output->wlr->name);
         return;
@@ -1207,6 +1208,12 @@ static void output_destroy(struct wl_listener *listener, void *data)
             layer->output = NULL;
         }
     }
+    if (output->blur_texture) {
+        wlr_texture_destroy(output->blur_texture);
+        output->blur_texture = NULL;
+    }
+    free(output->blur_capture);
+    output->blur_capture = NULL;
     wl_list_remove(&output->frame.link);
     wl_list_remove(&output->destroy.link);
     wl_list_remove(&output->link);
@@ -2010,6 +2017,23 @@ static void destroy_server(struct tc_server *server)
         wlr_allocator_destroy(server->allocator);
         server->allocator = NULL;
     }
+    /* Textures belong to the renderer, so release them before the
+     * renderer itself. Backend output destroy callbacks run later. */
+    struct tc_output *blur_output;
+    wl_list_for_each(blur_output, &server->outputs, link) {
+        if (blur_output->blur_texture) {
+            wlr_texture_destroy(blur_output->blur_texture);
+            blur_output->blur_texture = NULL;
+        }
+        free(blur_output->blur_capture);
+        blur_output->blur_capture = NULL;
+    }
+
+    if (server->background_effect_global) {
+        wl_global_destroy(server->background_effect_global);
+        server->background_effect_global = NULL;
+    }
+
     if (server->renderer) {
         wlr_renderer_destroy(server->renderer);
         server->renderer = NULL;
@@ -2039,6 +2063,12 @@ static void destroy_server(struct tc_server *server)
 
 static bool initialize_server(struct tc_server *server)
 {
+    wl_list_init(&server->outputs);
+    wl_list_init(&server->views);
+    wl_list_init(&server->layers);
+    wl_list_init(&server->keyboards);
+    wl_list_init(&server->blur_surfaces);
+
     server->display = wl_display_create();
     if (!server->display) {
         wlr_log(WLR_ERROR, "techCompositor: failed to create Wayland display");
@@ -2093,11 +2123,6 @@ static bool initialize_server(struct tc_server *server)
     server->top_layer = wlr_scene_tree_create(&server->scene->tree);
     server->overlay_layer = wlr_scene_tree_create(&server->scene->tree);
 
-    wl_list_init(&server->outputs);
-    wl_list_init(&server->views);
-    wl_list_init(&server->layers);
-    wl_list_init(&server->keyboards);
-
     server->new_output.notify = new_output;
     wl_signal_add(&server->backend->events.new_output, &server->new_output);
 
@@ -2114,6 +2139,13 @@ static bool initialize_server(struct tc_server *server)
                   &server->new_xdg_popup);
 
     server->layer_shell = wlr_layer_shell_v1_create(server->display, 4);
+    if (!server->layer_shell) {
+        wlr_log(WLR_ERROR, "techCompositor: failed to create layer-shell global");
+        return false;
+    }
+    if (!background_effect_manager_create(server)) {
+        return false;
+    }
     server->new_layer_surface.notify = new_layer_surface;
     wl_signal_add(&server->layer_shell->events.new_surface,
                   &server->new_layer_surface);
