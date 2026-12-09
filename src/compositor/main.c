@@ -1141,10 +1141,6 @@ static void destroy_server(struct tc_server *server)
         wl_display_destroy_clients(server->display);
     }
 
-    if (server->seat) {
-        wlr_seat_destroy(server->seat);
-        server->seat = NULL;
-    }
     if (server->scene) {
         wlr_scene_node_destroy(&server->scene->tree.node);
         server->scene = NULL;
@@ -1170,8 +1166,21 @@ static void destroy_server(struct tc_server *server)
         server->renderer = NULL;
     }
     if (server->backend) {
+        /* Destroy the backend while the seat is still alive. Backend-owned
+         * keyboard devices emit their final key releases as they are torn
+         * down; our keyboard listeners forward those events through
+         * server->seat. Destroying the seat first causes a use-after-free
+         * during DRM/libinput teardown (and can abort before VT restoration).
+         *
+         * The global backend/new-input listener was detached above, and
+         * per-device destroy callbacks remove their own listeners while the
+         * backend releases keyboards and outputs. */
         wlr_backend_destroy(server->backend);
         server->backend = NULL;
+    }
+    if (server->seat) {
+        wlr_seat_destroy(server->seat);
+        server->seat = NULL;
     }
     if (server->display) {
         wl_display_destroy(server->display);
