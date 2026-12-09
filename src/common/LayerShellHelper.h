@@ -90,7 +90,7 @@ public:
     // Blur the area behind `item` (rounded by `radius`). Safe to call from
     // Component.onCompleted; follows the item as it moves/resizes and
     // survives the window being hidden/shown. No-op without TDE_ENABLE_BLUR
-    // or on compositors without ext-background-effect-v1.
+    // or on compositors without techBlur.
     Q_INVOKABLE void trackBlur(QQuickItem *item, qreal radius = 0)
     {
 #ifdef TDE_BLUR_ENABLED
