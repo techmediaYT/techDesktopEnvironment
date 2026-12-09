@@ -46,7 +46,7 @@ class ToplevelTracker
     Q_PROPERTY(bool active READ active NOTIFY changed)
 
 public:
-    // Single-class pattern, matching BackgroundEffectManager in
+    // Single-class pattern, matching TechBlurManager in
     // PanelBlur.h: QWaylandClientExtensionTemplate handles the global
     // binding/version negotiation and exposes isActive(), while this
     // same object is also the generated protocol class
