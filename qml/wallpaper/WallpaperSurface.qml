@@ -1,4 +1,5 @@
 import QtQuick
+import TDEMoonlight.Wallpaper 1.0
 
 // Background-layer surface covering the whole screen. Shows the wallpaper
 // chosen in tSettings (Appearance): tde-daemon holds the choice and
