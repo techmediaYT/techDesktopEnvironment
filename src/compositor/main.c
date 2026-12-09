@@ -224,6 +224,9 @@ static void blur_surface_commit(struct wl_listener *listener, void *data)
 
     pixman_region32_copy(&effect->current_region, &effect->pending_region);
     effect->region_pending = false;
+    wlr_log(WLR_INFO,
+            "techCompositor: committed background blur region rectangles=%d",
+            pixman_region32_n_rects(&effect->current_region));
     blur_schedule_outputs(effect->server);
 }
 
@@ -584,9 +587,10 @@ static void layer_map(struct wl_listener *listener, void *data)
     const int width = layer->surface->surface->current.width;
     const int height = layer->surface->surface->current.height;
     wlr_log(WLR_INFO,
-            "techCompositor: mapped layer namespace=%s layer=%u size=%dx%d enabled=%d parent=%s",
+            "techCompositor: mapped layer namespace=%s layer=%u size=%dx%d exclusive_zone=%d enabled=%d parent=%s",
             layer->surface->namespace ? layer->surface->namespace : "(unset)",
             (unsigned)layer->surface->current.layer, width, height,
+            layer->surface->current.exclusive_zone,
             layer->scene->tree->node.enabled,
             layer->scene->tree->node.parent == target &&
             target->node.parent == &layer->server->scene->tree ? "scene-root" : "wrong");
@@ -1045,10 +1049,22 @@ static void blur_render_regions(struct tc_output *output,
         pixman_box32_t *rects =
             pixman_region32_rectangles(&effect->current_region, &rect_count);
         for (int i = 0; i < rect_count; ++i) {
-            int left = node_x + rects[i].x1;
-            int top = node_y + rects[i].y1;
-            int right = node_x + rects[i].x2;
-            int bottom = node_y + rects[i].y2;
+            int local_left = rects[i].x1;
+            int local_top = rects[i].y1;
+            int local_right = rects[i].x2;
+            int local_bottom = rects[i].y2;
+            if (local_left < 0) local_left = 0;
+            if (local_top < 0) local_top = 0;
+            if (local_right > effect->surface->current.width) {
+                local_right = effect->surface->current.width;
+            }
+            if (local_bottom > effect->surface->current.height) {
+                local_bottom = effect->surface->current.height;
+            }
+            int left = node_x + local_left;
+            int top = node_y + local_top;
+            int right = node_x + local_right;
+            int bottom = node_y + local_bottom;
 
             if (left < 0) left = 0;
             if (top < 0) top = 0;
