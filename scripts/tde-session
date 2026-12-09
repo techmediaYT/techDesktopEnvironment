@@ -138,7 +138,20 @@ write_crash_log() {
 }
 
 stop_children() {
-    kill "${DAEMON_PID:-}" "${TOPBAR_PID:-}" "${DOCK_PID:-}" "${WALLPAPER_PID:-}" 2>/dev/null
+    # Ask every session component to exit, then reap it before the
+    # compositor releases the DRM/VT backend to SDDM. Returning to the
+    # greeter while detached children are still alive can leave a blank VT.
+    local pids=()
+    for pid in "${DAEMON_PID:-}" "${TOPBAR_PID:-}" "${DOCK_PID:-}" "${WALLPAPER_PID:-}"; do
+        if [[ "$pid" =~ ^[0-9]+$ ]] && (( pid > 1 )); then
+            pids+=("$pid")
+            kill -TERM "$pid" 2>/dev/null || true
+        fi
+    done
+    for pid in "${pids[@]}"; do
+        wait "$pid" 2>/dev/null || true
+    done
+    DAEMON_PID= TOPBAR_PID= DOCK_PID= WALLPAPER_PID=
 }
 trap 'stop_children' EXIT
 trap 'exit 143' TERM INT HUP
