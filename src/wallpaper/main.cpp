@@ -70,7 +70,11 @@ int main(int argc, char *argv[])
                     LayerShellQt::Window::AnchorBottom |
                     LayerShellQt::Window::AnchorLeft |
                     LayerShellQt::Window::AnchorRight));
-            layerWindow->setExclusiveZone(0);
+            // -1 tells layer-shell to size and position wallpaper against
+            // the full output, ignoring exclusive zones reserved by the
+            // topbar and dock. Zone 0 still uses the reduced usable area,
+            // which caused the wallpaper to stop at the panel edges.
+            layerWindow->setExclusiveZone(-1);
             layerWindow->setScope(QStringLiteral("tde-moonlight-wallpaper"));
             layerWindow->setKeyboardInteractivity(
                 LayerShellQt::Window::KeyboardInteractivityNone);
