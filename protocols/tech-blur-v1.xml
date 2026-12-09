@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="tech_blur_v1">
+  <copyright>
+    Copyright (C) 2026 TechDesktopEnvironment contributors
+
+    This protocol definition is part of techDesktopEnvironment and is
+    distributed under the GNU General Public License, version 3 or later.
+  </copyright>
+
+  <description summary="techBlur compositor background blur">
+    techBlur lets a client request that the pixels behind a region of one
+    of its Wayland surfaces are blurred by the compositor. The region is
+    expressed in surface-local coordinates and takes effect on the next
+    wl_surface commit. The compositor owns the blur algorithm and quality.
+  </description>
+
+  <interface name="tech_blur_manager_v1" version="1">
+    <request name="destroy" type="destructor">
+      <description summary="release the manager object"/>
+    </request>
+
+    <request name="get_surface">
+      <description summary="create a blur object for a surface">
+        A surface may have only one tech_blur_surface_v1 object at a time.
+      </description>
+      <arg name="id" type="new_id" interface="tech_blur_surface_v1"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+    </request>
+
+    <event name="capabilities">
+      <description summary="features supported by the compositor"/>
+      <arg name="flags" type="uint" enum="capability"/>
+    </event>
+
+    <enum name="error">
+      <entry name="surface_exists" value="0"
+             summary="the surface already has a techBlur object"/>
+    </enum>
+
+    <enum name="capability" bitfield="true">
+      <entry name="blur" value="1" summary="background blur is supported"/>
+    </enum>
+  </interface>
+
+  <interface name="tech_blur_surface_v1" version="1">
+    <request name="destroy" type="destructor">
+      <description summary="release the surface blur object"/>
+    </request>
+
+    <request name="set_blur_region">
+      <description summary="set the region whose background should be blurred">
+        The region uses surface-local coordinates and is clipped to the
+        committed surface dimensions. A NULL region clears the effect.
+        The request has copy semantics: the wl_region can be destroyed
+        immediately. The new region is applied on the next wl_surface commit.
+      </description>
+      <arg name="region" type="object" interface="wl_region" allow-null="true"/>
+    </request>
+
+    <enum name="error">
+      <entry name="surface_destroyed" value="0"
+             summary="the associated wl_surface has been destroyed"/>
+    </enum>
+  </interface>
+</protocol>
