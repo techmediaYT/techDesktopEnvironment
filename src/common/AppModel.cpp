@@ -47,6 +47,8 @@ struct ParsedEntry {
     bool noDisplay = false;
     bool hidden = false;
     bool isApplication = true;
+    bool isSystemApp = false;
+    QStringList categories;
     bool valid = false;
 };
 
@@ -102,6 +104,26 @@ ParsedEntry parseDesktopFile(const QString &path)
             entry.hidden = (value.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0);
         } else if (key == QStringLiteral("Type")) {
             entry.isApplication = (value == QStringLiteral("Application"));
+        } else if (key == QStringLiteral("Categories")) {
+            entry.categories = value.split(QLatin1Char(';'), Qt::SkipEmptyParts);
+        }
+    }
+
+    // Hide administrative and system-management tools from the launcher
+    // by default, while leaving them discoverable through its filter toggle.
+    static const QSet<QString> systemCategories = {
+        QStringLiteral("System"),
+        QStringLiteral("Settings"),
+        QStringLiteral("PackageManager"),
+        QStringLiteral("Monitor"),
+        QStringLiteral("Security"),
+        QStringLiteral("HardwareSettings"),
+        QStringLiteral("X-GNOME-SystemTools"),
+    };
+    for (const QString &category : entry.categories) {
+        if (systemCategories.contains(category)) {
+            entry.isSystemApp = true;
+            break;
         }
     }
 
@@ -179,6 +201,7 @@ void AppModel::loadDesktopEntries()
                 : parsed.icon;
             item.execPath = stripFieldCodes(parsed.exec);
             item.isPinned = false; // set below, from the daemon
+            item.isSystemApp = parsed.isSystemApp;
 
             m_apps.append(item);
             seenIds.insert(id);
@@ -231,6 +254,7 @@ QVariant AppModel::data(const QModelIndex &index, int role) const
     case ExecRole: return item.execPath;
     case PinnedRole: return item.isPinned;
     case RunningRole: return isAppRunning(item);
+    case SystemRole: return item.isSystemApp;
     }
     return QVariant();
 }
@@ -244,6 +268,7 @@ QHash<int, QByteArray> AppModel::roleNames() const
         {ExecRole, "appExec"},
         {PinnedRole, "appPinned"},
         {RunningRole, "appRunning"},
+        {SystemRole, "appSystem"},
     };
 }
 
@@ -411,4 +436,31 @@ void AppModel::refresh()
     loadDesktopEntries();
     refreshPinnedStateFromDaemon();
     endResetModel();
+}
+
+AppLauncherModel::AppLauncherModel(AppModel *source, QObject *parent)
+    : QSortFilterProxyModel(parent)
+{
+    setSourceModel(source);
+    setDynamicSortFilter(true);
+}
+
+void AppLauncherModel::setShowSystemApps(bool show)
+{
+    if (m_showSystemApps == show) {
+        return;
+    }
+    m_showSystemApps = show;
+    invalidateFilter();
+    emit showSystemAppsChanged();
+}
+
+bool AppLauncherModel::filterAcceptsRow(
+    int sourceRow, const QModelIndex &sourceParent) const
+{
+    if (m_showSystemApps) {
+        return true;
+    }
+    const QModelIndex sourceIndex = sourceModel()->index(sourceRow, 0, sourceParent);
+    return !sourceIndex.data(AppModel::SystemRole).toBool();
 }
