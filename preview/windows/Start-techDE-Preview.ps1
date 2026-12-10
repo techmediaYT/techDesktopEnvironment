@@ -5,7 +5,7 @@ $Qemu = Join-Path $QemuDir 'qemu-system-x86_64.exe'
 if (-not (Test-Path $Qemu)) { $Qemu = (Get-Command 'qemu-system-x86_64.exe' -ErrorAction SilentlyContinue).Source }
 if (-not $Qemu) {
     Add-Type -AssemblyName System.Windows.Forms
-    [System.Windows.Forms.MessageBox]::Show("QEMU for Windows (64-bit) was not found.`n`nPlace qemu-system-x86_64.exe and its DLLs in runtime\qemu. No administrator installation is performed.", 'techDE Preview', 'OK', 'Information') | Out-Null
+    [System.Windows.Forms.MessageBox]::Show("QEMU for Windows (64-bit) was not found.`n`nThe portable QEMU runtime is missing; re-extract the full techDE Preview package.", 'techDE Preview', 'OK', 'Information') | Out-Null
     exit 1
 }
 $Data = Join-Path $Root 'data'
@@ -32,6 +32,6 @@ if (-not (Test-Path $Seed)) {
     Copy-Item $SeedPackage $Seed
 }
 Write-Host 'Starting techDE Preview. First boot provisions the Linux desktop and may take a while.'
-$QemuArgs = @('-L',(Join-Path $Root 'runtime\\share\\qemu'),'-name','techDE Preview','-machine','q35,accel=tcg','-cpu','max','-smp','2','-m','4096','-display','sdl,gl=off','-vga','virtio','-device','virtio-net-pci,netdev=n1','-netdev','user,id=n1','-drive',"if=virtio,format=qcow2,file=$Disk",'-drive',"file=$Seed,media=cdrom,readonly=on",'-boot','order=c','-rtc','base=utc','-no-reboot')
+$QemuArgs = @('-L',(Join-Path $Root 'runtime\share\qemu'),'-name','techDE Preview','-machine','q35,accel=tcg','-cpu','max','-smp','2','-m','4096','-display','sdl,gl=off','-vga','virtio','-device','virtio-net-pci,netdev=n1','-netdev','user,id=n1','-drive',"if=virtio,format=qcow2,file=$Disk",'-drive',"file=$Seed,media=cdrom,readonly=on",'-boot','order=c','-rtc','base=utc','-no-reboot')
 & $Qemu @QemuArgs
 exit $LASTEXITCODE
