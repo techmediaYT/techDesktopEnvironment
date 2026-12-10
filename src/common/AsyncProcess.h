@@ -25,6 +25,23 @@ inline void run(QObject *owner, const QString &program, const QStringList &args,
 {
     auto *p = new QProcess(owner);
     p->setProcessChannelMode(QProcess::SeparateChannels);
+
+    // A settings model can be destroyed while a system probe is still
+    // running (for example kscreen-doctor during application shutdown).
+    // QProcess warns and kills the child from its destructor in that case.
+    // Stop it explicitly while the owner is emitting destroyed(), and
+    // disconnect completion callbacks first so they cannot touch an owner
+    // that is already being torn down.
+    QObject::connect(owner, &QObject::destroyed, p, [p] {
+        QObject::disconnect(p, nullptr, p, nullptr);
+        if (p->state() == QProcess::NotRunning) return;
+        p->terminate();
+        if (!p->waitForFinished(300)) {
+            p->kill();
+            p->waitForFinished(1000);
+        }
+    });
+
     auto *timer = new QTimer(p);
     timer->setSingleShot(true);
     QObject::connect(timer, &QTimer::timeout, p, [p] { p->kill(); });
