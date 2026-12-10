@@ -99,9 +99,9 @@ class QemuVmController(context: Context) {
         )
 
         val env = HashMap(System.getenv())
-        val lib = File(app.applicationInfo.nativeLibraryDir, "lib")
+        val lib = File(app.applicationInfo.nativeLibraryDir)
         val share = File(runtime, "share/qemu")
-        env["LD_LIBRARY_PATH"] = lib.absolutePath
+        env["LD_LIBRARY_PATH"] = lib.absolutePath + ":" + File(runtime, "lib").absolutePath
         env["QEMU_AUDIO_DRV"] = "none"
         val builder = ProcessBuilder(args)
             .directory(root)
