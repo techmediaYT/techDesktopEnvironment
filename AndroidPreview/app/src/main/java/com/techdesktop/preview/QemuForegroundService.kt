@@ -8,10 +8,12 @@ import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 
 /** Keeps the user-started VM process important while the display Activity is backgrounded. */
 class QemuForegroundService : Service() {
     private var watcher: Thread? = null
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -32,6 +34,11 @@ class QemuForegroundService : Service() {
         }
 
         startForeground(NOTIFICATION_ID, buildNotification())
+        if (wakeLock?.isHeld != true) {
+            wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "techDEPreview:VirtualPC")
+                .apply { setReferenceCounted(false); acquire() }
+        }
         if (watcher?.isAlive != true) {
             watcher = Thread({
                 while (VmSession.controller?.status()?.running == true) {
@@ -64,6 +71,8 @@ class QemuForegroundService : Service() {
 
     override fun onDestroy() {
         watcher?.interrupt()
+        try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
+        wakeLock = null
         super.onDestroy()
     }
 
