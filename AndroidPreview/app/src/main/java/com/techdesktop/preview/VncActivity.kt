@@ -5,14 +5,13 @@ import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
-import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 
 class VncActivity : Activity() {
-    private lateinit var display: VncDisplayView
+    private lateinit var vncView: VncDisplayView
     private lateinit var status: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,11 +30,11 @@ class VncActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(10), dp(16), dp(10))
         }
-        display = VncDisplayView(this).apply {
+        vncView = VncDisplayView(this).apply {
             onConnectionState = { status.text = it }
         }
         root.addView(status, LinearLayout.LayoutParams(-1, dp(42)))
-        root.addView(display, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(vncView, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val inputRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -55,9 +54,9 @@ class VncActivity : Activity() {
             text = "Send"
             isAllCaps = false
             setOnClickListener {
-                display.sendText(textInput.text?.toString().orEmpty())
+                vncView.sendText(textInput.text?.toString().orEmpty())
                 textInput.text?.clear()
-                display.requestFocus()
+                vncView.requestFocus()
             }
         }, LinearLayout.LayoutParams(dp(82), dp(48)))
         root.addView(inputRow)
@@ -83,7 +82,7 @@ class VncActivity : Activity() {
                 isAllCaps = false
                 minWidth = 0
                 setPadding(dp(3), 0, dp(3), 0)
-                setOnClickListener { display.sendSpecialKey(symbol) }
+                setOnClickListener { vncView.sendSpecialKey(symbol) }
             }, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
                 marginStart = dp(2)
                 marginEnd = dp(2)
@@ -91,7 +90,7 @@ class VncActivity : Activity() {
         }
         root.addView(keys)
         setContentView(root)
-        display.requestFocus()
+        vncView.requestFocus()
 
         Thread({
             var connected = false
@@ -108,11 +107,11 @@ class VncActivity : Activity() {
                 }
             }
             runOnUiThread {
-                if (connected) display.connect()
+                if (connected) vncView.connect()
                 else {
                     val log = VmSession.controller?.logFile()
                     val detail = try { if (log?.isFile == true) log.readText().take(500) else "" } catch (_: Exception) { "" }
-                    status.text = if (detail.isNotBlank()) detail else "QEMU did not open its VNC display. Check the runtime package."
+                    status.text = if (detail.isNotBlank()) detail else "QEMU did not open its VNC vncView. Check the runtime package."
                 }
             }
         }, "techde-vnc-wait").start()
@@ -121,7 +120,7 @@ class VncActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
-        display.disconnect()
+        vncView.disconnect()
         super.onDestroy()
     }
 }
