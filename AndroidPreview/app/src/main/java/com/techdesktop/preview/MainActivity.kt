@@ -111,6 +111,7 @@ class MainActivity : Activity() {
         startButton = actionButton("Start virtual PC") {
             try {
                 controller.start()
+                startForegroundService(Intent(this, QemuForegroundService::class.java))
                 startActivity(Intent(this, VncActivity::class.java))
                 refresh()
             } catch (e: Exception) {
@@ -120,6 +121,7 @@ class MainActivity : Activity() {
         }
         stopButton = actionButton("Shut down virtual PC") {
             Thread({
+                startService(Intent(this, QemuForegroundService::class.java).setAction(QemuForegroundService.ACTION_STOP))
                 controller.stop()
                 runOnUiThread { toast("Virtual PC stopped."); refresh() }
             }, "techde-vm-stop").start()
