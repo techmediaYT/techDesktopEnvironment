@@ -49,9 +49,18 @@ jobs:
           set -euo pipefail
           mkdir -p preview-runtime/qemu preview-runtime/share
           cp /ucrt64/bin/qemu-system-x86_64.exe preview-runtime/qemu/
-          cp /mingw64/bin/qemu-img.exe preview-runtime/qemu/
-          cp /mingw64/bin/*.dll preview-runtime/qemu/
+          cp /ucrt64/bin/qemu-img.exe preview-runtime/qemu/
+          cp /ucrt64/bin/*.dll preview-runtime/qemu/
           cp -a /ucrt64/share/qemu preview-runtime/share/
+          # Keep the QEMU GTK/SDL display backend libraries alongside the executable.
+          for exe in preview-runtime/qemu/*.exe; do
+            ldd "$exe" | awk '/=> \/ucrt64\// {print $3} /^\/ucrt64\// {print $1}' | sort -u | while read -r dep; do
+              [ -f "$dep" ] && cp -n "$dep" preview-runtime/qemu/
+            done
+          done
+          test -s preview-runtime/qemu/qemu-system-x86_64.exe
+          test -s preview-runtime/qemu/qemu-img.exe
+          test -d preview-runtime/share/qemu
       - uses: actions/upload-artifact@v4
         with:
           name: preview-qemu-runtime
