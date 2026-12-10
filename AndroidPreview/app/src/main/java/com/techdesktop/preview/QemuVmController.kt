@@ -19,6 +19,7 @@ class QemuVmController(context: Context) {
     private val disk = File(root, "ubuntu-x86_64.raw")
     private val iso = File(root, "installer.iso")
     private val log = File(root, "qemu.log")
+    private val preferences = app.getSharedPreferences("techde-preview-vm", Context.MODE_PRIVATE)
     private val running = AtomicBoolean(false)
     @Volatile private var vmThread: Thread? = null
 
@@ -27,6 +28,7 @@ class QemuVmController(context: Context) {
         val installerSelected: Boolean,
         val diskCreated: Boolean,
         val running: Boolean,
+        val bootFromInstaller: Boolean,
         val diskPath: String
     )
 
@@ -37,6 +39,7 @@ class QemuVmController(context: Context) {
         installerSelected = iso.isFile && iso.length() > 0,
         diskCreated = disk.isFile && disk.length() >= MIN_DISK_BYTES,
         running = running.get(),
+        bootFromInstaller = preferences.getBoolean("boot_from_installer", true),
         diskPath = disk.absolutePath
     )
 
@@ -52,6 +55,11 @@ class QemuVmController(context: Context) {
             temp.copyTo(iso, overwrite = true)
             temp.delete()
         }
+        preferences.edit().putBoolean("boot_from_installer", true).apply()
+    }
+
+    fun setBootFromInstaller(enabled: Boolean) {
+        preferences.edit().putBoolean("boot_from_installer", enabled).apply()
     }
 
     @Synchronized
@@ -67,12 +75,13 @@ class QemuVmController(context: Context) {
         check(qemu.isFile) {
             "The Android ARM64 QEMU runtime is not packaged in this APK yet."
         }
-        check(iso.isFile && iso.length() > 0) { "Select an x86_64 Linux installer ISO first." }
+        val bootFromInstaller = preferences.getBoolean("boot_from_installer", true)
+        check(!bootFromInstaller || (iso.isFile && iso.length() > 0)) { "Select an x86_64 Linux installer ISO first, or switch to the installed system." }
         check(disk.isFile && disk.length() >= MIN_DISK_BYTES) { "Create the virtual disk first." }
 
         ensureFirmware()
         val roms = File(runtime, "roms")
-        val args = arrayOf(
+        val args = mutableListOf(
             "qemu-system-x86_64",
             "-name", "techDE Preview",
             "-L", roms.absolutePath,
@@ -82,10 +91,16 @@ class QemuVmController(context: Context) {
             "-m", "2048",
             "-rtc", "base=utc",
             "-drive", "if=none,id=osdisk,format=raw,file=${disk.absolutePath},cache=writeback",
-            "-device", "virtio-blk-pci,drive=osdisk",
-            "-drive", "if=none,id=install,media=cdrom,format=raw,readonly=on,file=${iso.absolutePath}",
-            "-device", "ide-cd,drive=install",
-            "-boot", "order=d,menu=on",
+            "-device", "virtio-blk-pci,drive=osdisk"
+        )
+        if (bootFromInstaller) {
+            args.addAll(listOf(
+                "-drive", "if=none,id=install,media=cdrom,format=raw,readonly=on,file=${iso.absolutePath}",
+                "-device", "ide-cd,drive=install"
+            ))
+        }
+        args.addAll(listOf(
+            "-boot", if (bootFromInstaller) "order=d,menu=on" else "order=c,menu=on",
             "-netdev", "user,id=net0",
             "-device", "virtio-net-pci,netdev=net0",
             "-usb",
@@ -97,64 +112,4 @@ class QemuVmController(context: Context) {
             "-parallel", "none",
             "-vnc", "127.0.0.1:0",
             "-no-reboot"
-        )
-
-        check(running.compareAndSet(false, true)) { "The virtual machine is already starting." }
-        val worker = Thread({
-            try {
-                val result = QemuNative.run(qemu.absolutePath, root.absolutePath, runtime.absolutePath, args)
-                log.writeText(result)
-            } catch (e: Throwable) {
-                log.writeText("QEMU native bridge failed: ${e.message}")
-            } finally {
-                running.set(false)
-            }
-        }, "techde-qemu-main-loop")
-        vmThread = worker
-        worker.start()
-    }
-
-
-    private fun ensureFirmware() {
-        val target = File(runtime, "roms")
-        target.mkdirs()
-        fun copyTree(assetPath: String, destination: File) {
-            val children = app.assets.list(assetPath) ?: emptyArray()
-            if (children.isEmpty()) {
-                try {
-                    app.assets.open(assetPath).use { input ->
-                        destination.parentFile?.mkdirs()
-                        destination.outputStream().use { output -> input.copyTo(output) }
-                    }
-                } catch (_: java.io.IOException) {
-                    // Empty asset directories are ignored; required BIOS files are validated below.
-                }
-            } else {
-                destination.mkdirs()
-                for (child in children) copyTree("$assetPath/$child", File(destination, child))
-            }
-        }
-        copyTree("qemu/roms", target)
-        check(File(target, "bios-256k.bin").isFile || File(target, "bios.bin").isFile) {
-            "The QEMU BIOS files are missing from this APK. Build and bundle the QEMU runtime first."
-        }
-    }
-
-    @Synchronized
-    fun stop() {
-        if (!running.get()) return
-        try {
-            QemuNative.stop()
-            vmThread?.join(10000)
-        } catch (_: InterruptedException) {
-            Thread.currentThread().interrupt()
-        }
-    }
-
-    fun logFile() = log
-    fun diskFile() = disk
-
-    companion object {
-        const val MIN_DISK_BYTES = 24L * 1024L * 1024L * 1024L
-    }
-}
+        ))
