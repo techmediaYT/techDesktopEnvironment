@@ -158,6 +158,19 @@ class VncDisplayView(context: Context) : View(context) {
         sendKey(keySym(keyCode), false); return true
     }
 
+    fun sendText(text: String) {
+        text.codePoints().forEach { codePoint ->
+            val symbol = if (codePoint <= 0xff) codePoint else (0x01000000 or codePoint)
+            sendKey(symbol, true)
+            sendKey(symbol, false)
+        }
+    }
+
+    fun sendSpecialKey(keySym: Int) {
+        sendKey(keySym, true)
+        sendKey(keySym, false)
+    }
+
     private fun sendPointer(mask: Int, x: Int, y: Int) {
         val out = output ?: return
         synchronized(out) {
