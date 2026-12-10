@@ -42,7 +42,7 @@ jobs:
         with:
           msystem: UCRT64
           update: true
-          install: mingw-w64-ucrt-x86_64-qemu
+          install: mingw-w64-ucrt-x86_64-qemu mingw-w64-ucrt-x86_64-qemu-image-util
       - name: Stage portable QEMU runtime
         shell: msys2 {0}
         run: |
