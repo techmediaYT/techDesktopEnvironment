@@ -44,6 +44,10 @@ jobs:
           msystem: UCRT64
           update: true
           install: mingw-w64-ucrt-x86_64-qemu mingw-w64-ucrt-x86_64-qemu-image-util
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-guest-assets
+          path: preview-assets
       - name: Stage portable QEMU runtime
         shell: msys2 {0}
         run: |
@@ -70,6 +74,12 @@ jobs:
           test -s preview-runtime/qemu/qemu-system-x86_64.exe
           test -s preview-runtime/qemu/qemu-img.exe
           test -d preview-runtime/share/qemu
+          mkdir -p preview/windows-app
+          cp -a preview-runtime preview/windows-app/runtime
+          cp -a preview-assets preview/windows-app/assets
+          cd preview/windows-app
+          7z a -tzip -mx=5 Bundle.zip runtime assets
+          cd ../..
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
@@ -84,26 +94,12 @@ jobs:
           path: preview-app/techDE Preview.exe
           if-no-files-found: error
           retention-days: 7
-      - uses: actions/upload-artifact@v4
-        with:
-          name: preview-qemu-runtime
-          path: preview-runtime/
-          if-no-files-found: error
-          retention-days: 7
 
   bundle:
     needs: [guest-assets, qemu-runtime]
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: preview-guest-assets
-          path: preview/assets
-      - uses: actions/download-artifact@v4
-        with:
-          name: preview-qemu-runtime
-          path: preview/runtime
       - uses: actions/download-artifact@v4
         with:
           name: preview-app
@@ -114,10 +110,7 @@ jobs:
           name: techDE-Preview
           path: |
             preview/README.md
-            preview/windows/
             preview/Start techDE Preview.cmd
-            preview/cloud-init/
-            preview/assets/
-            preview/runtime/
+            preview-app/techDE Preview.exe
           if-no-files-found: error
           retention-days: 30
