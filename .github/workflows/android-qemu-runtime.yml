@@ -82,7 +82,9 @@ jobs:
           # The VNC-only build does not use SDL; do not compile Limbo's SDL glue.
           sed -i '/include $(NDK_PROJECT_PATH)\/jni\/compat\/sdl-extensions\/Android.mk/d' Android.mk
           # This app uses only private POSIX paths; bypass Limbo's VMExecutor JNI callback.
-          patch -d "$GITHUB_WORKSPACE/limbo-src/limbo-android-lib/src/main/jni/compat" -p1 < "$GITHUB_WORKSPACE/techde/AndroidPreview/patches/limbo-android-private-fd-close.patch"
+          COMPAT_FS="$GITHUB_WORKSPACE/limbo-src/limbo-android-lib/src/main/jni/compat/limbo_compat_filesystem.c"
+          sed -i "s/res = create_thread_close_fd(fd);/res = close(fd);/" "$COMPAT_FS"
+          ! grep -q "res = create_thread_close_fd(fd);" "$COMPAT_FS"
           make limbo
 
       - name: Verify the Android QEMU shared library
