@@ -38,8 +38,7 @@ internal sealed class PreviewForm : Form
         BackColor = Color.FromArgb(35, 39, 49)
     };
     private Process? qemu;
-    private readonly string root = Directory.GetParent(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar))?.FullName
-                                   ?? AppContext.BaseDirectory;
+    private readonly string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "techDE Preview");
     private bool closing;
 
     public PreviewForm()
@@ -78,6 +77,8 @@ internal sealed class PreviewForm : Form
     {
         try
         {
+            SetStatus("Extracting the bundled Linux environment (first launch only)…");
+            await Task.Run(EnsurePayloadExtracted);
             string qemuDir = Path.Combine(root, "runtime", "qemu");
             string qemuExe = NeedFile(Path.Combine(qemuDir, "qemu-system-x86_64.exe"), "Portable QEMU is missing. Re-extract the complete package.");
             string qemuImg = NeedFile(Path.Combine(qemuDir, "qemu-img.exe"), "qemu-img.exe is missing from runtime\\qemu.");
@@ -168,6 +169,59 @@ internal sealed class PreviewForm : Form
         qemu.Dispose();
         qemu = null;
         return result;
+    }
+
+
+    private void EnsurePayloadExtracted()
+    {
+        const string version = "0.2.0";
+        Directory.CreateDirectory(root);
+        string marker = Path.Combine(root, ".payload-version");
+        if (File.Exists(marker) && File.ReadAllText(marker).Trim() == version &&
+            File.Exists(Path.Combine(root, "runtime", "qemu", "qemu-system-x86_64.exe")) &&
+            File.Exists(Path.Combine(root, "assets", "seed.iso")))
+            return;
+
+        string? resource = typeof(Program).Assembly.GetManifestResourceNames()
+            .FirstOrDefault(n => n.EndsWith("Bundle.zip", StringComparison.Ordinal));
+        if (resource is null) throw new InvalidOperationException("The embedded VM payload is missing from this EXE.");
+        string staging = Path.Combine(root, ".payload-staging");
+        if (Directory.Exists(staging)) Directory.Delete(staging, true);
+        Directory.CreateDirectory(staging);
+
+        using (Stream input = typeof(Program).Assembly.GetManifestResourceStream(resource)
+            ?? throw new InvalidOperationException("Could not read the embedded VM payload."))
+        using (var archive = new System.IO.Compression.ZipArchive(input, System.IO.Compression.ZipArchiveMode.Read))
+        {
+            foreach (var entry in archive.Entries)
+            {
+                string destination = Path.GetFullPath(Path.Combine(staging, entry.FullName));
+                string prefix = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
+                if (!destination.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("The embedded payload contains an unsafe path.");
+                if (entry.FullName.EndsWith("/", StringComparison.Ordinal) ||
+                    entry.FullName.EndsWith("\\", StringComparison.Ordinal))
+                {
+                    Directory.CreateDirectory(destination);
+                    continue;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                using Stream source = entry.Open();
+                using Stream target = File.Create(destination);
+                source.CopyTo(target);
+            }
+        }
+
+        foreach (string name in new[] { "runtime", "assets" })
+        {
+            string oldPath = Path.Combine(root, name);
+            string newPath = Path.Combine(staging, name);
+            if (!Directory.Exists(newPath)) throw new InvalidDataException($"Embedded payload is missing {name}.");
+            if (Directory.Exists(oldPath)) Directory.Delete(oldPath, true);
+            Directory.Move(newPath, oldPath);
+        }
+        Directory.Delete(staging, true);
+        File.WriteAllText(marker, version);
     }
 
     private void StopVm()
