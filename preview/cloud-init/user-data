@@ -1,7 +1,7 @@
 #cloud-config
 users: []
 ssh_pwauth: false
-disable_root: true
+disable_root: false
 package_update: true
 package_upgrade: false
 packages:
