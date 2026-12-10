@@ -45,7 +45,7 @@ class VncActivity : Activity() {
         val textInput = EditText(this).apply {
             hint = "Type into the Linux guest"
             textSize = 14f
-            singleLine = true
+            setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setTextColor(Color.WHITE)
             setHintTextColor(Color.LTGRAY)
