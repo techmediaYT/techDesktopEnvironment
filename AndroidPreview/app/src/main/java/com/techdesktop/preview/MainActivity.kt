@@ -1,13 +1,18 @@
 package com.techdesktop.preview
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
-import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 
 class MainActivity : Activity() {
     private val backgroundColor = Color.rgb(13, 17, 29)
@@ -15,12 +20,38 @@ class MainActivity : Activity() {
     private val muted = Color.rgb(160, 174, 196)
     private val accent = Color.rgb(113, 190, 255)
     private val warning = Color.rgb(255, 190, 110)
+    private lateinit var statusText: TextView
+    private lateinit var isoText: TextView
+    private lateinit var diskText: TextView
+    private lateinit var startButton: Button
+    private lateinit var stopButton: Button
+    private val controller: QemuVmController by lazy {
+        VmSession.controller ?: QemuVmController(this).also { VmSession.controller = it }
+    }
+
+    private val chooseIso = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {}
+            Thread({
+                try {
+                    controller.importInstaller(uri)
+                    runOnUiThread {
+                        toast("Installer ISO copied into app storage.")
+                        refresh()
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { toast("ISO import failed: ${e.message}") }
+                }
+            }, "techde-iso-import").start()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = backgroundColor
         window.navigationBarColor = backgroundColor
-        window.decorView.systemUiVisibility = 0
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -32,70 +63,110 @@ class MainActivity : Activity() {
         page.addView(label("techDE", 15, accent, true))
         page.addView(label("Preview", 34, Color.WHITE, true))
         page.addView(label(
-            "A full x86_64 PC running tDE, emulated on your Android tablet.",
+            "A real x86_64 PC, emulated on your Android tablet.",
             15, muted, false
-        ).apply { setPadding(0, dp(4), 0, dp(22)) })
+        ).apply { setPadding(0, dp(4), 0, dp(20)) })
 
-        val status = card()
-        status.addView(label("EMULATOR STATUS", 11, muted, true))
-        status.addView(label("QEMU runtime not installed", 19, warning, true).apply {
-            setPadding(0, dp(8), 0, dp(5))
+        val statusCard = card()
+        statusCard.addView(label("VIRTUAL MACHINE", 11, muted, true))
+        statusText = label("Checking QEMU runtime…", 18, warning, true).apply {
+            setPadding(0, dp(8), 0, dp(4))
+        }
+        statusCard.addView(statusText)
+        statusCard.addView(label(
+            "The app can manage a persistent PC disk and display QEMU through its local VNC server. The separate Android ARM64 QEMU runtime still has to be built and installed before the VM can boot.",
+            13, muted, false
+        ))
+        page.addView(statusCard)
+
+        page.addView(sectionTitle("1 · Choose an x86_64 Linux installer"))
+        val isoCard = card()
+        isoText = label("No installer ISO selected", 14, muted, false)
+        isoCard.addView(isoText)
+        isoCard.addView(actionButton("Choose ISO file") {
+            chooseIso.launch(arrayOf("application/x-iso9660-image", "application/octet-stream", "*/*"))
         })
-        status.addView(label(
-            "This build is the native Android launcher shell. It does not yet include QEMU, a PC firmware image, or a Linux guest disk. The Start control will appear only when the emulator runtime is packaged and verified.",
-            13, muted, false
-        ))
-        page.addView(status)
+        page.addView(isoCard)
 
-        page.addView(sectionTitle("The machine we are building"))
-        val machine = card()
-        machine.addView(label("x86_64 PC · QEMU system emulation", 17, Color.WHITE, true))
-        machine.addView(label(
-            "A real x86_64 Linux guest with an emulated PC motherboard, CPU, RAM, UEFI firmware, virtual disk and network adapter. This is not PRoot, a container, or an ARM Linux desktop.",
-            13, muted, false
-        ))
-        page.addView(machine)
+        page.addView(sectionTitle("2 · Create the persistent PC disk"))
+        val diskCard = card()
+        diskText = label("Virtual disk not created · 24 GB allocated as a sparse file", 14, muted, false)
+        diskCard.addView(diskText)
+        diskCard.addView(actionButton("Create 24 GB virtual disk") {
+            Thread({
+                try {
+                    controller.createDisk()
+                    runOnUiThread { toast("Persistent virtual disk created."); refresh() }
+                } catch (e: Exception) {
+                    runOnUiThread { toast("Disk creation failed: ${e.message}") }
+                }
+            }, "techde-disk-create").start()
+        })
+        page.addView(diskCard)
 
+        page.addView(sectionTitle("3 · Boot the PC"))
+        val bootCard = card()
+        startButton = actionButton("Start virtual PC") {
+            try {
+                controller.start()
+                startActivity(Intent(this, VncActivity::class.java))
+                refresh()
+            } catch (e: Exception) {
+                toast(e.message ?: "Could not start QEMU.")
+                refresh()
+            }
+        }
+        stopButton = actionButton("Shut down virtual PC") {
+            Thread({
+                controller.stop()
+                runOnUiThread { toast("Virtual PC stopped."); refresh() }
+            }, "techde-vm-stop").start()
+        }
+        bootCard.addView(startButton)
+        bootCard.addView(stopButton)
+        page.addView(bootCard)
+
+        page.addView(sectionTitle("Guest configuration"))
         val guest = card()
-        guest.addView(label("Ubuntu x86_64 guest", 17, Color.WHITE, true))
+        guest.addView(label("Ubuntu x86_64 · XFCE · SDDM · tDE", 17, Color.WHITE, true))
         guest.addView(label(
-            "The guest will boot its own Linux kernel and systemd. XFCE is the initial development and recovery desktop; install and select tDE through SDDM once the native tDE build is ready.",
+            "Install Ubuntu into the virtual disk. Use XFCE as the development and recovery desktop, then build and install techDesktopEnvironment inside the guest. SDDM remains the login manager so tDE can be selected as a session after installation.",
             13, muted, false
         ))
         page.addView(guest)
 
-        page.addView(sectionTitle("Display and controls"))
-        val display = card()
-        display.addView(label("QEMU framebuffer → local display", 17, Color.WHITE, true))
-        display.addView(label(
-            "The planned first display path is QEMU VNC bound to localhost, rendered inside this app with touch, hardware-keyboard and mouse input. The guest starts with software rendering; accelerated wlroots graphics are not promised.",
-            13, muted, false
-        ))
-        page.addView(display)
-
-        page.addView(sectionTitle("What to expect"))
+        page.addView(sectionTitle("Performance and graphics"))
         val performance = card()
-        performance.addView(label("CPU translation is required", 17, Color.WHITE, true))
+        performance.addView(label("Software CPU translation", 17, Color.WHITE, true))
         performance.addView(label(
-            "Your tablet uses an ARM64 processor while the guest is x86_64, so QEMU TCG must translate guest instructions. Expect substantially slower performance than a native PC, especially during builds. No root access or privileged host driver is intended.",
+            "The host tablet is ARM64 and the guest is x86_64. QEMU TCG translates guest CPU instructions, so performance—especially compiling tDE—will be significantly slower than a physical PC. The initial display is standard VGA over VNC; accelerated wlroots graphics are not included.",
             13, muted, false
         ))
         page.addView(performance)
 
-        val persistence = card()
-        persistence.addView(label("Persistent virtual disk", 17, Color.WHITE, true))
-        persistence.addView(label(
-            "The guest disk and user data will live in app-private storage and survive app restarts and updates. The large guest image is intended to be downloaded or created during setup rather than bundled into the APK.",
-            13, muted, false
-        ))
-        page.addView(persistence)
-
         page.addView(label(
-            "This screen describes the target architecture, not a working VM yet. No Start, Pause, or Shutdown controls are shown until they are connected to a tested QEMU process.",
+            "No root access or privileged Android driver is required. The guest disk is stored privately by this app and is not removed when the app is updated.",
             12, muted, false
         ).apply { setPadding(dp(4), dp(16), dp(4), 0) })
 
         setContentView(scroll)
+        refresh()
+    }
+
+    override fun onResume() { super.onResume(); if (::statusText.isInitialized) refresh() }
+
+    private fun refresh() {
+        val s = controller.status()
+        statusText.text = when {
+            s.running -> "QEMU is running"
+            !s.runtimeInstalled -> "QEMU runtime missing"
+            else -> "QEMU runtime ready"
+        }
+        statusText.setTextColor(if (s.runtimeInstalled) accent else warning)
+        isoText.text = if (s.installerSelected) "Installer ISO ready · ${FileSize.format(java.io.File(s.diskPath).parentFile?.resolve("installer.iso")?.length() ?: 0L)}" else "No installer ISO selected"
+        diskText.text = if (s.diskCreated) "Persistent 24 GB virtual disk ready" else "Virtual disk not created · 24 GB sparse disk"
+        startButton.isEnabled = s.runtimeInstalled && s.installerSelected && s.diskCreated && !s.running
+        stopButton.isEnabled = s.running
     }
 
     private fun sectionTitle(text: String) = label(text, 18, Color.WHITE, true).apply {
@@ -106,10 +177,18 @@ class MainActivity : Activity() {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(17), dp(16), dp(17), dp(16))
         setBackgroundColor(surfaceColor)
-        val params = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        )
+        val params = LinearLayout.LayoutParams(-1, -2)
         params.bottomMargin = dp(10)
+        layoutParams = params
+    }
+
+    private fun actionButton(text: String, action: () -> Unit) = Button(this).apply {
+        this.text = text
+        isAllCaps = false
+        textSize = 14f
+        setOnClickListener { action() }
+        val params = LinearLayout.LayoutParams(-1, -2)
+        params.topMargin = dp(10)
         layoutParams = params
     }
 
@@ -117,10 +196,19 @@ class MainActivity : Activity() {
         this.text = text
         textSize = size.toFloat()
         setTextColor(color)
-        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        typeface = if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
         gravity = Gravity.START
         setLineSpacing(dp(3).toFloat(), 1f)
     }
 
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+}
+
+private object FileSize {
+    fun format(bytes: Long): String = when {
+        bytes >= 1024L * 1024L * 1024L -> "${bytes / (1024L * 1024L * 1024L)} GB"
+        bytes >= 1024L * 1024L -> "${bytes / (1024L * 1024L)} MB"
+        else -> "${bytes} bytes"
+    }
 }
