@@ -28,9 +28,8 @@ if (-not (Test-Path $Disk)) {
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the virtual disk.' }
 }
 if (-not (Test-Path $Seed)) {
-    Write-Host 'Creating first-boot provisioning media...'
-    & $CloudLocalDs $Seed (Join-Path $Root 'cloud-init\user-data') (Join-Path $Root 'cloud-init\meta-data')
-    if ($LASTEXITCODE -ne 0) { throw 'Could not create cloud-init seed media.' }
+    if (-not (Test-Path $SeedPackage)) { throw 'The packaged cloud-init seed ISO is missing from assets.' }
+    Copy-Item $SeedPackage $Seed
 }
 Write-Host 'Starting techDE Preview. First boot provisions the Linux desktop and may take a while.'
 $Args = @('-name','techDE Preview','-machine','q35,accel=tcg','-cpu','max','-smp','4','-m','6144','-display','sdl,gl=off','-vga','virtio','-device','virtio-net-pci,netdev=n1','-netdev','user,id=n1','-drive',"if=virtio,format=qcow2,file=$Disk",'-drive',"file=$Seed,media=cdrom,readonly=on",'-boot','order=c','-rtc','base=utc','-no-reboot')
