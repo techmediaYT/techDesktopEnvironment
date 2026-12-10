@@ -386,6 +386,22 @@ target_include_directories(tde-wallpaper PRIVATE
 target_compile_definitions(tde-wallpaper PRIVATE
     TDE_WALLPAPER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/wallpapers")
 
+# Build metadata shared by tsettings and about-tde.
+find_package(Git QUIET)
+set(TDE_BUILD_INFO "unknown (not a git checkout)")
+if(GIT_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
+    execute_process(
+        COMMAND ${GIT_EXECUTABLE} rev-parse --short HEAD
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        OUTPUT_VARIABLE TDE_GIT_HASH
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_QUIET
+    )
+    if(TDE_GIT_HASH)
+        set(TDE_BUILD_INFO "${TDE_GIT_HASH}")
+    endif()
+endif()
+
 # -----------------------------------------------------------------------
 # tSettings (placeholder system settings app -- see
 # src/common/SettingsLauncher.h and src/tsettings/main.cpp for what this
@@ -410,6 +426,7 @@ set(TSETTINGS_QML_SOURCES
     src/common/DisplaySettingsModel.h
     src/common/AccountsModel.h
     src/common/ScreenSharingModel.h
+    src/tsettings/SystemInfo.h
 )
 if(TDE_ENABLE_BLUR)
     list(APPEND TSETTINGS_QML_SOURCES src/common/PanelBlur.h)
@@ -421,11 +438,13 @@ qt_add_qml_module(tsettings
     RESOURCE_PREFIX "/qt/qml"
     QML_FILES
         qml/settings/SettingsWindow.qml
+        qml/settings/AboutPage.qml
         qml/decoration/TitleBar.qml
         qml/decoration/TitleBarControlButton.qml
     RESOURCES
         assets/icons/tsettings.png
         assets/icons/about-tde.png
+        assets/icons/tde-logo.png
         ${TSETTINGS_ICONS}
     SOURCES
         ${TSETTINGS_QML_SOURCES}
@@ -433,6 +452,9 @@ qt_add_qml_module(tsettings
 if(TDE_ENABLE_BLUR)
     target_compile_definitions(tsettings PRIVATE TDE_BLUR_ENABLED)
 endif()
+target_compile_definitions(tsettings PRIVATE
+    TDE_VERSION_STRING="${PROJECT_VERSION}"
+    TDE_BUILD_INFO="${TDE_BUILD_INFO}")
 
 target_compile_definitions(tsettings PRIVATE
     TDE_WALLPAPER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/wallpapers")
@@ -457,21 +479,6 @@ target_include_directories(tsettings PRIVATE
 # source is a git checkout, PROJECT_VERSION otherwise), not hardcoded
 # placeholder text.
 # -----------------------------------------------------------------------
-find_package(Git QUIET)
-set(TDE_BUILD_INFO "unknown (not a git checkout)")
-if(GIT_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
-    execute_process(
-        COMMAND ${GIT_EXECUTABLE} rev-parse --short HEAD
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-        OUTPUT_VARIABLE TDE_GIT_HASH
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-        ERROR_QUIET
-    )
-    if(TDE_GIT_HASH)
-        set(TDE_BUILD_INFO "${TDE_GIT_HASH}")
-    endif()
-endif()
-
 qt_add_executable(about-tde
     src/about-tde/main.cpp
 )

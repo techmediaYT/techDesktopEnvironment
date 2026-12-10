@@ -19,6 +19,7 @@
 #include "DisplaySettingsModel.h"
 #include "AccountsModel.h"
 #include "ScreenSharingModel.h"
+#include "SystemInfo.h"
 #ifdef TDE_BLUR_ENABLED
 #include "PanelBlur.h"
 #endif
@@ -75,6 +76,9 @@ int main(int argc, char *argv[])
     WallpaperClient wallpaper;
     qmlRegisterSingletonInstance<WallpaperClient>(
         "TDEMoonlight.Settings", 1, 0, "WallpaperClient", &wallpaper);
+
+    SystemInfo systemInfo;
+    qmlRegisterSingletonInstance<SystemInfo>("TDEMoonlight.Settings", 1, 0, "SystemInfo", &systemInfo);
 
     NetworkStatusModel networkStatus;
     qmlRegisterSingletonInstance<NetworkStatusModel>("TDEMoonlight.Settings", 1, 0, "NetworkStatus", &networkStatus);

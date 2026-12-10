@@ -3,6 +3,8 @@
 #include <QObject>
 #include <QDBusConnection>
 #include <QDBusInterface>
+#include <QTimer>
+#include "AsyncDBus.h"
 #include <QDBusReply>
 #include <QDBusObjectPath>
 #include <QDBusArgument>
@@ -39,14 +41,12 @@ class BluetoothStatusModel : public QObject
 public:
     explicit BluetoothStatusModel(QObject *parent = nullptr) : QObject(parent)
     {
-        m_objectManager = new QDBusInterface(
-            QStringLiteral("org.bluez"),
-            QStringLiteral("/"),
-            QStringLiteral("org.freedesktop.DBus.ObjectManager"),
-            QDBusConnection::systemBus(),
-            this);
-
-        m_available = m_objectManager->isValid();
+        m_available = tde::serviceRegistered(QDBusConnection::systemBus(), QStringLiteral("org.bluez"));
+        // The system-wide PropertiesChanged subscription below fires for
+        // every object on the bus; coalesce bursts into one refresh.
+        m_refreshDebounce.setSingleShot(true);
+        m_refreshDebounce.setInterval(150);
+        connect(&m_refreshDebounce, &QTimer::timeout, this, [this] { refresh(); });
         if (!m_available) {
             // bluetoothd not running / no Bluetooth hardware / BlueZ
             // not installed -- honest "unavailable" state, same
@@ -162,15 +162,8 @@ public:
         if (!m_available || m_adapterPath.isEmpty() || on == m_powered) {
             return;
         }
-        QDBusInterface adapterProps(
-            QStringLiteral("org.bluez"),
-            m_adapterPath,
-            QStringLiteral("org.freedesktop.DBus.Properties"),
-            QDBusConnection::systemBus());
-        adapterProps.call(QStringLiteral("Set"),
-                           QStringLiteral("org.bluez.Adapter1"),
-                           QStringLiteral("Powered"),
-                           QVariant::fromValue(QDBusVariant(on)));
+        tde::setProperty(this, QDBusConnection::systemBus(), QStringLiteral("org.bluez"), m_adapterPath,
+                         QStringLiteral("org.bluez.Adapter1"), QStringLiteral("Powered"), on);
         // Same reasoning as NetworkStatusModel::setWifiHardwareEnabled:
         // wait for the real PropertiesChanged signal rather than
         // optimistically flipping local state.
@@ -187,14 +180,14 @@ signals:
     void devicesChanged();
 
 private slots:
-    void handleObjectsChanged() { refresh(); }
+    void handleObjectsChanged() { m_refreshDebounce.start(); }
 
     void handlePropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated)
     {
         Q_UNUSED(changed)
         Q_UNUSED(invalidated)
         if (interface == QLatin1String("org.bluez.Adapter1") || interface == QLatin1String("org.bluez.Device1")) {
-            refresh();
+            m_refreshDebounce.start();
         }
     }
 
@@ -230,18 +223,27 @@ private:
             return;
         }
 
-        bool changedAny = false;
+        QDBusMessage call = QDBusMessage::createMethodCall(
+            QStringLiteral("org.bluez"), QStringLiteral("/"),
+            QStringLiteral("org.freedesktop.DBus.ObjectManager"), QStringLiteral("GetManagedObjects"));
+        const int gen = ++m_refreshGen;
+        auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call, 4000), this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, gen, watcher] {
+            QDBusMessage msg = QDBusPendingReply<>(*watcher).reply();
+            watcher->deleteLater();
+            if (gen == m_refreshGen) applyManagedObjects(msg);
+        });
+    }
 
-        QDBusReply<QVariantMap> reply = m_objectManager->call(QStringLiteral("GetManagedObjects"));
-        // GetManagedObjects actually returns
-        // Dict<ObjectPath, Dict<String, Dict<String, Variant>>>, which
-        // doesn't fit QVariantMap directly -- pull the raw QDBusArgument
-        // out of the reply message instead of relying on QDBusReply's
-        // automatic demarshalling for this particular shape.
-        QDBusMessage msg = m_objectManager->call(QStringLiteral("GetManagedObjects"));
+    // GetManagedObjects returns Dict<ObjectPath, Dict<String, Dict<String,
+    // Variant>>>, which doesn't fit QVariantMap -- walk the raw
+    // QDBusArgument from the reply message instead.
+    void applyManagedObjects(const QDBusMessage &msg)
+    {
         if (msg.type() != QDBusMessage::ReplyMessage || msg.arguments().isEmpty()) {
             return;
         }
+        bool changedAny = false;
 
         QString newAdapterPath;
         bool newPowered = false;
@@ -286,7 +288,8 @@ private:
         }
     }
 
-    QDBusInterface *m_objectManager = nullptr;
+    int m_refreshGen = 0;
+    QTimer m_refreshDebounce;
     bool m_available = false;
     QString m_adapterPath;
     bool m_powered = false;

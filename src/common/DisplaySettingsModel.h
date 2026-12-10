@@ -2,6 +2,9 @@
 
 #include <QObject>
 #include <QProcess>
+#include <QFile>
+#include "AsyncProcess.h"
+#include <QStandardPaths>
 #include <QRegularExpression>
 #include <QVariantList>
 #include <QVariantMap>
@@ -29,15 +32,9 @@ public:
     explicit DisplaySettingsModel(QObject *parent = nullptr) : QObject(parent)
     {
         refresh();
-        QProcess which;
-        which.start(QStringLiteral("which"), {QStringLiteral("brightnessctl")});
-        which.waitForFinished(1000);
-        m_brightnessAvailable = which.exitCode() == 0;
+        m_brightnessAvailable = !QStandardPaths::findExecutable(QStringLiteral("brightnessctl")).isEmpty();
         if (m_brightnessAvailable) refreshBrightness();
-        QProcess night;
-        night.start(QStringLiteral("which"), {QStringLiteral("gammastep")});
-        night.waitForFinished(1000);
-        m_nightLightAvailable = night.exitCode() == 0;
+        m_nightLightAvailable = !QStandardPaths::findExecutable(QStringLiteral("gammastep")).isEmpty();
         QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
         m_nightLightEnabled = settings.value(QStringLiteral("display/nightLightEnabled"), false).toBool();
         m_nightLightTemperature = qBound(2700, settings.value(QStringLiteral("display/nightLightTemperature"), 4500).toInt(), 6500);
@@ -57,8 +54,11 @@ public:
     Q_INVOKABLE void setNightLightEnabled(bool enabled)
     {
         if (!m_nightLightAvailable) return;
-        const int result = enabled ? applyNightLight() : QProcess::execute(QStringLiteral("gammastep"), {QStringLiteral("-x")});
-        if (result != 0) { m_message = QStringLiteral("Could not change night-light state. Check compositor gamma-control support."); emit changed(); return; }
+        if (enabled) {
+            if (!applyNightLight()) { m_message = QStringLiteral("Could not start gammastep. Check compositor gamma-control support."); emit changed(); return; }
+        } else {
+            stopNightLight();
+        }
         m_nightLightEnabled = enabled;
         QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue(QStringLiteral("display/nightLightEnabled"), enabled);
         emit changed();
@@ -75,50 +75,124 @@ public:
     Q_INVOKABLE void refreshBrightness()
     {
         if (!m_brightnessAvailable) return;
-        QProcess process;
-        process.start(QStringLiteral("brightnessctl"), {QStringLiteral("-m")});
-        if (!process.waitForFinished(1200) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
-            if (m_brightnessAvailable) { m_brightnessAvailable = false; emit changed(); }
-            return;
-        }
-        const QString line = QString::fromUtf8(process.readAllStandardOutput()).trimmed();
-        const QStringList fields = line.split(QLatin1Char(','));
-        if (fields.size() < 5) {
-            if (m_brightnessAvailable) { m_brightnessAvailable = false; emit changed(); }
-            return;
-        }
-        QString percentage = fields.at(4).trimmed();
-        percentage.remove(QLatin1Char('%'));
-        bool ok = false;
-        const int value = percentage.toInt(&ok);
-        if (ok && value != m_brightnessPercent) { m_brightnessPercent = qBound(0, value, 100); emit changed(); }
+        tde::run(this, QStringLiteral("brightnessctl"), {QStringLiteral("-m")}, [this](bool ok, const QString &output) {
+            const QStringList fields = output.trimmed().split(QLatin1Char(','));
+            if (!ok || fields.size() < 5) {
+                if (m_brightnessAvailable) { m_brightnessAvailable = false; emit changed(); }
+                return;
+            }
+            QString percentage = fields.at(4).trimmed();
+            percentage.remove(QLatin1Char('%'));
+            bool conv = false;
+            const int value = percentage.toInt(&conv);
+            if (conv && value != m_brightnessPercent) { m_brightnessPercent = qBound(0, value, 100); emit changed(); }
+        });
     }
 
     Q_INVOKABLE void setBrightnessPercent(int percent)
     {
         if (!m_brightnessAvailable) return;
         const int value = qBound(1, percent, 100);
-        if (QProcess::execute(QStringLiteral("brightnessctl"), {QStringLiteral("set"), QStringLiteral("%1%").arg(value)}) == 0) refreshBrightness();
+        if (value != m_brightnessPercent) { m_brightnessPercent = value; emit changed(); } // optimistic
+        m_wantBrightness = value;
+        pumpBrightness();
     }
 
     Q_INVOKABLE void refresh()
     {
-        QProcess process;
-        process.start(QStringLiteral("wlr-randr"));
-        if (!process.waitForFinished(1800) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
-            QProcess kscreen;
-            kscreen.start(QStringLiteral("kscreen-doctor"), {QStringLiteral("-o")});
-            if (!kscreen.waitForFinished(2500) || kscreen.exitStatus() != QProcess::NormalExit || kscreen.exitCode() != 0) {
-                m_available = false;
-                m_outputs.clear();
-                m_message = QStringLiteral("No supported display backend found. Install wlr-randr (wlroots) or kscreen-doctor (KDE Plasma).");
-                emit changed();
-                return;
-            }
-            QVariantList kdeOutputs;
+        if (m_refreshing) { m_refreshAgain = true; return; }
+        m_refreshing = true;
+        tde::run(this, QStringLiteral("wlr-randr"), {}, [this](bool ok, const QString &output) {
+            if (ok) { parseWlr(output); finishRefresh(); return; }
+            tde::run(this, QStringLiteral("kscreen-doctor"), {QStringLiteral("-o")}, [this](bool kok, const QString &kdeText) {
+                if (kok) {
+                    parseKscreen(kdeText);
+                } else {
+                    m_available = false;
+                    m_outputs.clear();
+                    m_message = QStringLiteral("No supported display backend found. Install wlr-randr (wlroots) or kscreen-doctor (KDE Plasma).");
+                    emit changed();
+                }
+                finishRefresh();
+            }, 6000);
+        }, 6000);
+    }
+
+    Q_INVOKABLE void setScale(const QString &output, const QString &scale)
+    {
+        if (!m_available || output.isEmpty()) return;
+        bool ok = false;
+        const double value = scale.toDouble(&ok);
+        if (!ok || value < 0.5 || value > 3.0) return;
+        if (m_backend == QStringLiteral("kscreen"))
+            apply(QStringLiteral("kscreen-doctor"), {QStringLiteral("output.") + output + QStringLiteral(".scale.") + QString::number(value, 'f', 2)},
+                  QStringLiteral("Display scale updated"), QStringLiteral("Could not change display scale"));
+        else
+            apply(QStringLiteral("wlr-randr"), {QStringLiteral("--output"), output, QStringLiteral("--scale"), QString::number(value, 'f', 2)},
+                  QStringLiteral("Display scale updated"), QStringLiteral("Could not change display scale"));
+    }
+
+    Q_INVOKABLE void setTransform(const QString &output, const QString &transform)
+    {
+        const QStringList allowed{QStringLiteral("normal"), QStringLiteral("90"), QStringLiteral("180"), QStringLiteral("270"), QStringLiteral("flipped"), QStringLiteral("flipped-90"), QStringLiteral("flipped-180"), QStringLiteral("flipped-270")};
+        if (!m_available || output.isEmpty() || !allowed.contains(transform)) return;
+        if (m_backend == QStringLiteral("kscreen")) {
+            const QString rotation = transform == QStringLiteral("90") ? QStringLiteral("4") :
+                transform == QStringLiteral("180") ? QStringLiteral("3") :
+                transform == QStringLiteral("270") ? QStringLiteral("2") : QStringLiteral("1");
+            apply(QStringLiteral("kscreen-doctor"), {QStringLiteral("output.") + output + QStringLiteral(".rotation.") + rotation},
+                  QStringLiteral("Display orientation updated"), QStringLiteral("Could not change display orientation"));
+        } else {
+            apply(QStringLiteral("wlr-randr"), {QStringLiteral("--output"), output, QStringLiteral("--transform"), transform},
+                  QStringLiteral("Display orientation updated"), QStringLiteral("Could not change display orientation"));
+        }
+    }
+
+    Q_INVOKABLE void setOutputEnabled(const QString &output, bool enabled)
+    {
+        if (!m_available || output.isEmpty()) return;
+        const QString okMsg = enabled ? QStringLiteral("Display output enabled") : QStringLiteral("Display output disabled");
+        if (m_backend == QStringLiteral("kscreen"))
+            apply(QStringLiteral("kscreen-doctor"), {QStringLiteral("output.") + output + (enabled ? QStringLiteral(".enable") : QStringLiteral(".disable"))},
+                  okMsg, QStringLiteral("Could not change output state"));
+        else
+            apply(QStringLiteral("wlr-randr"), {QStringLiteral("--output"), output, enabled ? QStringLiteral("--on") : QStringLiteral("--off")},
+                  okMsg, QStringLiteral("Could not change output state"));
+    }
+
+    Q_INVOKABLE void setMode(const QString &output, const QString &mode)
+    {
+        if (!m_available || output.isEmpty() || mode.isEmpty()) return;
+        const int at = mode.indexOf(QLatin1Char('@'));
+        const int hz = mode.lastIndexOf(QStringLiteral("Hz"));
+        if (at <= 0 || hz <= at) return;
+        const QString resolution = mode.left(at);
+        const QString rate = mode.mid(at + 1, hz - at - 1);
+        const QString failMsg = QStringLiteral("Could not change the mode for %1").arg(output);
+        if (m_backend == QStringLiteral("kscreen"))
+            apply(QStringLiteral("kscreen-doctor"), {QStringLiteral("output.") + output + QStringLiteral(".mode.") + resolution + QStringLiteral("@") + rate},
+                  QStringLiteral("Display mode updated"), failMsg);
+        else
+            apply(QStringLiteral("wlr-randr"), {QStringLiteral("--output"), output,
+                  QStringLiteral("--mode"), resolution + QStringLiteral("@") + rate + QStringLiteral("Hz")},
+                  QStringLiteral("Display mode updated"), failMsg);
+    }
+
+signals:
+    void changed();
+
+private:
+    void finishRefresh()
+    {
+        m_refreshing = false;
+        if (m_refreshAgain) { m_refreshAgain = false; refresh(); }
+    }
+
+    void parseKscreen(const QString &kdeText)
+    {
+        QVariantList kdeOutputs;
             QVariantMap currentOutput;
             QStringList kdeModes;
-            const QString kdeText = QString::fromUtf8(kscreen.readAllStandardOutput());
             const QRegularExpression headerRe(QStringLiteral("^Output:\\s+(\\d+)\\s+(\\S+)\\s+(enabled|disabled)\\s+(connected|disconnected)"));
             const QRegularExpression kdeModeRe(QStringLiteral("(\\d+x\\d+@[0-9.]+)(\\*)?"));
             auto commitKdeOutput = [&]() {
@@ -164,14 +238,14 @@ public:
             m_message = m_available ? QStringLiteral("%1 display output(s) detected through KDE KScreen").arg(kdeOutputs.size())
                                     : QStringLiteral("KScreen did not report any display outputs.");
             emit changed();
-            return;
-        }
+    }
 
+    void parseWlr(const QString &output)
+    {
         m_backend = QStringLiteral("wlr-randr");
         QVariantList result;
         QVariantMap current;
         QStringList modes;
-        const QString output = QString::fromUtf8(process.readAllStandardOutput());
         const QStringList lines = output.split(QLatin1Char('\n'));
         const QRegularExpression modeRe(QStringLiteral("^\\s+(\\d+x\\d+) px,\\s*([0-9.]+) Hz(.*)$"));
         auto commitOutput = [&]() {
@@ -215,93 +289,59 @@ public:
         emit changed();
     }
 
-    Q_INVOKABLE void setScale(const QString &output, const QString &scale)
+    void pumpBrightness()
     {
-        if (!m_available || output.isEmpty()) return;
-        bool ok = false;
-        const double value = scale.toDouble(&ok);
-        if (!ok || value < 0.5 || value > 3.0) return;
-        QProcess process;
-        if (m_backend == QStringLiteral("kscreen"))
-            process.start(QStringLiteral("kscreen-doctor"), {QStringLiteral("output.") + output + QStringLiteral(".scale.") + QString::number(value, 'f', 2)});
-        else
-            process.start(QStringLiteral("wlr-randr"), {QStringLiteral("--output"), output, QStringLiteral("--scale"), QString::number(value, 'f', 2)});
-        if (!process.waitForFinished(2500) || process.exitCode() != 0) {
-            m_message = QStringLiteral("Could not change display scale");
-            emit changed();
-            return;
-        }
-        m_message = QStringLiteral("Display scale updated");
-        refresh();
+        if (m_brightnessBusy || m_wantBrightness < 0) return;
+        const int v = m_wantBrightness;
+        m_wantBrightness = -1;
+        m_brightnessBusy = true;
+        tde::run(this, QStringLiteral("brightnessctl"), {QStringLiteral("set"), QStringLiteral("%1%").arg(v)}, [this](bool, const QString &) {
+            m_brightnessBusy = false;
+            if (m_wantBrightness >= 0) pumpBrightness(); else refreshBrightness();
+        });
     }
 
-    Q_INVOKABLE void setTransform(const QString &output, const QString &transform)
+    // On Wayland (wlr-gamma-control) the colour ramp only lasts while the
+    // client that set it stays alive, so gammastep is left running
+    // detached -- not tied to tSettings' lifetime -- and tracked by PID
+    // (same approach as the swayidle manager in PowerManager).
+    void killNightLight()
     {
-        const QStringList allowed{QStringLiteral("normal"), QStringLiteral("90"), QStringLiteral("180"), QStringLiteral("270"), QStringLiteral("flipped"), QStringLiteral("flipped-90"), QStringLiteral("flipped-180"), QStringLiteral("flipped-270")};
-        if (!m_available || output.isEmpty() || !allowed.contains(transform)) return;
-        QProcess process;
-        if (m_backend == QStringLiteral("kscreen")) {
-            const QString rotation = transform == QStringLiteral("90") ? QStringLiteral("4") :
-                transform == QStringLiteral("180") ? QStringLiteral("3") :
-                transform == QStringLiteral("270") ? QStringLiteral("2") : QStringLiteral("1");
-            process.start(QStringLiteral("kscreen-doctor"), {QStringLiteral("output.") + output + QStringLiteral(".rotation.") + rotation});
-        } else {
-            process.start(QStringLiteral("wlr-randr"), {QStringLiteral("--output"), output, QStringLiteral("--transform"), transform});
+        QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
+        const qint64 oldPid = settings.value(QStringLiteral("display/gammastepPid"), 0).toLongLong();
+        if (oldPid > 1) {
+            QFile cmdline(QStringLiteral("/proc/%1/cmdline").arg(oldPid));
+            if (cmdline.open(QIODevice::ReadOnly) && cmdline.readAll().contains("gammastep"))
+                tde::run(this, QStringLiteral("kill"), {QStringLiteral("-TERM"), QString::number(oldPid)});
         }
-        if (!process.waitForFinished(2500) || process.exitCode() != 0) {
-            m_message = QStringLiteral("Could not change display orientation");
-            emit changed();
-            return;
-        }
-        m_message = QStringLiteral("Display orientation updated");
-        refresh();
+        settings.remove(QStringLiteral("display/gammastepPid"));
     }
-
-    Q_INVOKABLE void setOutputEnabled(const QString &output, bool enabled)
+    bool applyNightLight()
     {
-        if (!m_available || output.isEmpty()) return;
-        QProcess process;
-        if (m_backend == QStringLiteral("kscreen"))
-            process.start(QStringLiteral("kscreen-doctor"), {QStringLiteral("output.") + output + (enabled ? QStringLiteral(".enable") : QStringLiteral(".disable"))});
-        else
-            process.start(QStringLiteral("wlr-randr"), {QStringLiteral("--output"), output, enabled ? QStringLiteral("--on") : QStringLiteral("--off")});
-        if (!process.waitForFinished(2500) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
-            m_message = QStringLiteral("Could not change output state");
-            emit changed();
-            return;
-        }
-        m_message = enabled ? QStringLiteral("Display output enabled") : QStringLiteral("Display output disabled");
-        refresh();
+        killNightLight();
+        qint64 pid = 0;
+        const bool started = QProcess::startDetached(QStringLiteral("gammastep"),
+            {QStringLiteral("-O"), QString::number(m_nightLightTemperature)}, QString(), &pid);
+        if (started) QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue(QStringLiteral("display/gammastepPid"), pid);
+        return started;
     }
-
-    Q_INVOKABLE void setMode(const QString &output, const QString &mode)
+    void stopNightLight()
     {
-        if (!m_available || output.isEmpty() || mode.isEmpty()) return;
-        const int at = mode.indexOf(QLatin1Char('@'));
-        const int hz = mode.lastIndexOf(QStringLiteral("Hz"));
-        if (at <= 0 || hz <= at) return;
-        const QString resolution = mode.left(at);
-        const QString rate = mode.mid(at + 1, hz - at - 1);
-        QProcess process;
-        if (m_backend == QStringLiteral("kscreen"))
-            process.start(QStringLiteral("kscreen-doctor"), {QStringLiteral("output.") + output + QStringLiteral(".mode.") + resolution + QStringLiteral("@") + rate});
-        else
-            process.start(QStringLiteral("wlr-randr"), {QStringLiteral("--output"), output,
-                          QStringLiteral("--mode"), resolution + QStringLiteral("@") + rate + QStringLiteral("Hz")});
-        if (!process.waitForFinished(2500) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
-            m_message = QStringLiteral("Could not change the mode for %1: %2").arg(output, QString::fromUtf8(process.readAllStandardError()).trimmed());
-            emit changed();
-            return;
-        }
-        m_message = QStringLiteral("Display mode updated");
-        refresh();
+        killNightLight();
+        tde::run(this, QStringLiteral("gammastep"), {QStringLiteral("-x")}); // reset ramps (X11/one-shot case)
     }
-
-signals:
-    void changed();
-
-private:
-    int applyNightLight() { return QProcess::execute(QStringLiteral("gammastep"), {QStringLiteral("-O"), QString::number(m_nightLightTemperature)}); }
+    // Runs a display-tool command, then reports and re-reads outputs.
+    void apply(const QString &program, const QStringList &args, const QString &okMessage, const QString &failMessage)
+    {
+        tde::run(this, program, args, [this, okMessage, failMessage](bool ok, const QString &) {
+            m_message = ok ? okMessage : failMessage;
+            if (ok) refresh(); else emit changed();
+        }, 6000);
+    }
+    bool m_refreshing = false;
+    bool m_refreshAgain = false;
+    bool m_brightnessBusy = false;
+    int m_wantBrightness = -1;
     bool m_available = false;
     bool m_brightnessAvailable = false;
     int m_brightnessPercent = 100;

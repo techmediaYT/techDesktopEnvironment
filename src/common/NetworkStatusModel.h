@@ -9,6 +9,10 @@
 #include <QDBusPendingCallWatcher>
 #include <QDebug>
 #include <QProcess>
+#include "AsyncProcess.h"
+#include "AsyncDBus.h"
+#include <QTimer>
+#include <memory>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -43,14 +47,10 @@ class NetworkStatusModel : public QObject
 public:
     explicit NetworkStatusModel(QObject *parent = nullptr) : QObject(parent)
     {
-        m_iface = new QDBusInterface(
-            QStringLiteral("org.freedesktop.NetworkManager"),
-            QStringLiteral("/org/freedesktop/NetworkManager"),
-            QStringLiteral("org.freedesktop.NetworkManager"),
-            QDBusConnection::systemBus(),
-            this);
-
-        m_available = m_iface->isValid();
+        m_available = tde::serviceRegistered(QDBusConnection::systemBus(), QStringLiteral("org.freedesktop.NetworkManager"));
+        m_refreshDebounce.setSingleShot(true);
+        m_refreshDebounce.setInterval(150);
+        connect(&m_refreshDebounce, &QTimer::timeout, this, [this] { refresh(); });
         if (!m_available) {
             // No system bus / NetworkManager not running (e.g. a
             // container or minimal test image) -- every property below
@@ -138,44 +138,50 @@ public:
     Q_INVOKABLE void disconnectWifi()
     {
         if (!m_available || !m_wifiConnected) return;
-        QProcess status;
-        status.start(QStringLiteral("nmcli"), {QStringLiteral("--terse"), QStringLiteral("--escape"), QStringLiteral("no"),
-                     QStringLiteral("--fields"), QStringLiteral("DEVICE,TYPE,STATE"), QStringLiteral("device"), QStringLiteral("status")});
-        if (!status.waitForFinished(1800) || status.exitCode() != 0) {
-            m_operationMessage = QStringLiteral("Could not read NetworkManager device status.");
-            emit networksChanged();
-            return;
-        }
-        QString wifiDevice;
-        const QString output = QString::fromUtf8(status.readAllStandardOutput());
-        for (const QString &line : output.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
-            const QStringList fields = line.split(QLatin1Char(':'));
-            if (fields.size() >= 3 && fields.at(1) == QStringLiteral("wifi") && fields.at(2) == QStringLiteral("connected")) {
-                wifiDevice = fields.first();
-                break;
+        tde::run(this, QStringLiteral("nmcli"),
+                 {QStringLiteral("--terse"), QStringLiteral("--escape"), QStringLiteral("no"),
+                  QStringLiteral("--fields"), QStringLiteral("DEVICE,TYPE,STATE"), QStringLiteral("device"), QStringLiteral("status")},
+                 [this](bool ok, const QString &output) {
+            if (!ok) {
+                m_operationMessage = QStringLiteral("Could not read NetworkManager device status.");
+                emit networksChanged();
+                return;
             }
-        }
-        if (wifiDevice.isEmpty()) {
-            m_operationMessage = QStringLiteral("No connected Wi-Fi device was found.");
-        } else if (QProcess::execute(QStringLiteral("nmcli"), {QStringLiteral("device"), QStringLiteral("disconnect"), wifiDevice}) == 0) {
-            m_operationMessage = QStringLiteral("Wi-Fi disconnected");
-            refresh();
-        } else {
-            m_operationMessage = QStringLiteral("Could not disconnect Wi-Fi.");
-        }
-        emit networksChanged();
+            QString wifiDevice;
+            for (const QString &line : output.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+                const QStringList fields = line.split(QLatin1Char(':'));
+                if (fields.size() >= 3 && fields.at(1) == QStringLiteral("wifi") && fields.at(2) == QStringLiteral("connected")) {
+                    wifiDevice = fields.first();
+                    break;
+                }
+            }
+            if (wifiDevice.isEmpty()) {
+                m_operationMessage = QStringLiteral("No connected Wi-Fi device was found.");
+                emit networksChanged();
+                return;
+            }
+            tde::run(this, QStringLiteral("nmcli"), {QStringLiteral("device"), QStringLiteral("disconnect"), wifiDevice},
+                     [this](bool done, const QString &) {
+                m_operationMessage = done ? QStringLiteral("Wi-Fi disconnected") : QStringLiteral("Could not disconnect Wi-Fi.");
+                if (done) refresh();
+                emit networksChanged();
+            });
+        });
     }
 
     Q_INVOKABLE void refreshConnections()
     {
-        if (!m_available) return;
-        QProcess process;
-        process.start(QStringLiteral("nmcli"), {QStringLiteral("--terse"), QStringLiteral("--escape"), QStringLiteral("no"),
-            QStringLiteral("--fields"), QStringLiteral("NAME,TYPE,DEVICE"), QStringLiteral("connection"), QStringLiteral("show")});
-        if (!process.waitForFinished(2500) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) return;
+        if (!m_available || m_connectionsBusy) return;
+        m_connectionsBusy = true;
+        tde::run(this, QStringLiteral("nmcli"),
+                 {QStringLiteral("--terse"), QStringLiteral("--escape"), QStringLiteral("no"),
+                  QStringLiteral("--fields"), QStringLiteral("NAME,TYPE,DEVICE"), QStringLiteral("connection"), QStringLiteral("show")},
+                 [this](bool ok, const QString &output) {
+            m_connectionsBusy = false;
+            if (!ok) return;
         QVariantList vpns;
         bool hotspot = false;
-        for (const QString &line : QString::fromUtf8(process.readAllStandardOutput()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+        for (const QString &line : output.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
             const QStringList fields = line.split(QLatin1Char(':'));
             if (fields.size() < 2) continue;
             const QString type = fields.at(fields.size() - 2);
@@ -187,24 +193,31 @@ public:
             vpns.append(item);
         }
         if (vpns != m_vpnConnections || hotspot != m_hotspotActive) { m_vpnConnections = vpns; m_hotspotActive = hotspot; emit networksChanged(); }
+        });
     }
 
     Q_INVOKABLE void activateVpn(const QString &name)
     {
         if (!m_available || name.trimmed().isEmpty()) return;
-        const int result = QProcess::execute(QStringLiteral("nmcli"), {QStringLiteral("connection"), QStringLiteral("up"), QStringLiteral("id"), name});
-        m_operationMessage = result == 0 ? QStringLiteral("VPN connected: %1").arg(name) : QStringLiteral("Could not connect VPN: %1").arg(name);
-        refreshConnections();
+        m_operationMessage = QStringLiteral("Connecting VPN: %1…").arg(name);
         emit networksChanged();
+        tde::run(this, QStringLiteral("nmcli"), {QStringLiteral("connection"), QStringLiteral("up"), QStringLiteral("id"), name},
+                 [this, name](bool ok, const QString &) {
+            m_operationMessage = ok ? QStringLiteral("VPN connected: %1").arg(name) : QStringLiteral("Could not connect VPN: %1").arg(name);
+            refreshConnections();
+            emit networksChanged();
+        }, 30000);
     }
 
     Q_INVOKABLE void deactivateVpn(const QString &name)
     {
         if (!m_available || name.trimmed().isEmpty()) return;
-        const int result = QProcess::execute(QStringLiteral("nmcli"), {QStringLiteral("connection"), QStringLiteral("down"), QStringLiteral("id"), name});
-        m_operationMessage = result == 0 ? QStringLiteral("VPN disconnected: %1").arg(name) : QStringLiteral("Could not disconnect VPN: %1").arg(name);
-        refreshConnections();
-        emit networksChanged();
+        tde::run(this, QStringLiteral("nmcli"), {QStringLiteral("connection"), QStringLiteral("down"), QStringLiteral("id"), name},
+                 [this, name](bool ok, const QString &) {
+            m_operationMessage = ok ? QStringLiteral("VPN disconnected: %1").arg(name) : QStringLiteral("Could not disconnect VPN: %1").arg(name);
+            refreshConnections();
+            emit networksChanged();
+        });
     }
 
     Q_INVOKABLE void startHotspot(const QString &ssid, const QString &password)
@@ -214,30 +227,38 @@ public:
             emit networksChanged();
             return;
         }
-        const int result = QProcess::execute(QStringLiteral("nmcli"), {QStringLiteral("device"), QStringLiteral("wifi"), QStringLiteral("hotspot"),
-            QStringLiteral("ifname"), m_wifiDevice, QStringLiteral("ssid"), ssid, QStringLiteral("password"), password});
-        m_hotspotActive = result == 0;
-        m_operationMessage = result == 0 ? QStringLiteral("Wi-Fi hotspot started") : QStringLiteral("Could not start hotspot. Check Wi-Fi hardware and NetworkManager.");
+        m_operationMessage = QStringLiteral("Starting hotspot…");
         emit networksChanged();
+        tde::run(this, QStringLiteral("nmcli"), {QStringLiteral("device"), QStringLiteral("wifi"), QStringLiteral("hotspot"),
+            QStringLiteral("ifname"), m_wifiDevice, QStringLiteral("ssid"), ssid, QStringLiteral("password"), password},
+                 [this](bool ok, const QString &) {
+            m_hotspotActive = ok;
+            m_operationMessage = ok ? QStringLiteral("Wi-Fi hotspot started") : QStringLiteral("Could not start hotspot. Check Wi-Fi hardware and NetworkManager.");
+            emit networksChanged();
+        }, 20000);
     }
 
     Q_INVOKABLE void stopHotspot()
     {
         if (!m_available) return;
-        const int result = QProcess::execute(QStringLiteral("nmcli"), {QStringLiteral("connection"), QStringLiteral("down"), QStringLiteral("Hotspot")});
-        if (result == 0) m_hotspotActive = false;
-        m_operationMessage = result == 0 ? QStringLiteral("Hotspot stopped") : QStringLiteral("Could not stop hotspot");
-        emit networksChanged();
+        tde::run(this, QStringLiteral("nmcli"), {QStringLiteral("connection"), QStringLiteral("down"), QStringLiteral("Hotspot")},
+                 [this](bool ok, const QString &) {
+            if (ok) m_hotspotActive = false;
+            m_operationMessage = ok ? QStringLiteral("Hotspot stopped") : QStringLiteral("Could not stop hotspot");
+            emit networksChanged();
+        });
     }
 
     Q_INVOKABLE void toggleEthernet()
     {
         if (!m_available || m_ethernetDevice.isEmpty()) return;
         const QString command = m_ethernetConnected ? QStringLiteral("disconnect") : QStringLiteral("connect");
-        const int result = QProcess::execute(QStringLiteral("nmcli"), {QStringLiteral("device"), command, m_ethernetDevice});
-        m_operationMessage = result == 0 ? QStringLiteral("Ethernet device state updated") : QStringLiteral("Could not change Ethernet state");
-        refresh();
-        emit networksChanged();
+        tde::run(this, QStringLiteral("nmcli"), {QStringLiteral("device"), command, m_ethernetDevice},
+                 [this](bool ok, const QString &) {
+            m_operationMessage = ok ? QStringLiteral("Ethernet device state updated") : QStringLiteral("Could not change Ethernet state");
+            refresh();
+            emit networksChanged();
+        });
     }
 
     Q_INVOKABLE void connectWifi(const QString &ssid, const QString &password)
@@ -278,7 +299,9 @@ public:
         if (!m_available || enabled == m_wifiHardwareEnabled) {
             return;
         }
-        m_iface->setProperty("WirelessEnabled", enabled);
+        tde::setProperty(this, QDBusConnection::systemBus(), QStringLiteral("org.freedesktop.NetworkManager"),
+                         QStringLiteral("/org/freedesktop/NetworkManager"), QStringLiteral("org.freedesktop.NetworkManager"),
+                         QStringLiteral("WirelessEnabled"), enabled);
         // Don't flip m_wifiHardwareEnabled locally here -- wait for the
         // PropertiesChanged signal NetworkManager sends back, so the UI
         // reflects what actually happened rather than what we asked
@@ -303,95 +326,105 @@ private slots:
         Q_UNUSED(interface)
         Q_UNUSED(changed)
         Q_UNUSED(invalidated)
-        refresh();
+        m_refreshDebounce.start(); // NM can emit bursts of these
     }
 
 private:
+    struct NetState {
+        bool hw = false;
+        bool wifiConnected = false;
+        bool ethConnected = false;
+        QString ssid, ethernetDevice, wifiDevice;
+        int pending = 0;
+    };
+
+    static inline const QString kNm = QStringLiteral("org.freedesktop.NetworkManager");
+
+    // Fully asynchronous: a handful of D-Bus round trips that never block
+    // the UI. `gen` drops results of a refresh that a newer one replaced.
     void refresh()
     {
-        if (!m_available) {
-            return;
-        }
-
-        bool changedAny = false;
-
-        const bool newWifiHw = m_iface->property("WirelessEnabled").toBool();
-        if (newWifiHw != m_wifiHardwareEnabled) {
-            m_wifiHardwareEnabled = newWifiHw;
-            changedAny = true;
-        }
-
-        // Walk GetDevices() rather than trust just PrimaryConnection --
-        // PrimaryConnection only names ONE active connection (whichever
-        // NM currently treats as the default route), but both Wi-Fi and
-        // Ethernet can be active at once, and the status pill needs to
-        // know about both independently to decide which icon to show.
-        bool newWifiConnected = false;
-        bool newEthConnected = false;
-        QString newSsid;
-        QString newEthernetDevice;
-        QString newWifiDevice;
-
-        QDBusReply<QList<QDBusObjectPath>> devicesReply = m_iface->call(QStringLiteral("GetDevices"));
-        if (devicesReply.isValid()) {
-            for (const QDBusObjectPath &devicePath : devicesReply.value()) {
-                QDBusInterface deviceProps(
-                    QStringLiteral("org.freedesktop.NetworkManager"),
-                    devicePath.path(),
-                    QStringLiteral("org.freedesktop.NetworkManager.Device"),
-                    QDBusConnection::systemBus());
-                if (!deviceProps.isValid()) {
-                    continue;
-                }
-
-                const uint deviceType = deviceProps.property("DeviceType").toUInt();
-                const uint deviceState = deviceProps.property("State").toUInt();
-                const bool isActivated = (deviceState == 100); // NM_DEVICE_STATE_ACTIVATED
-
-                if (deviceType == 2) {
-                    if (newWifiDevice.isEmpty()) newWifiDevice = devicePath.path().section(QLatin1Char(47), -1);
-                    if (isActivated) { // Wi-Fi
-                    newWifiConnected = true;
-                    QDBusInterface wifiIface(
-                        QStringLiteral("org.freedesktop.NetworkManager"),
-                        devicePath.path(),
-                        QStringLiteral("org.freedesktop.NetworkManager.Device.Wireless"),
-                        QDBusConnection::systemBus());
-                    if (wifiIface.isValid()) {
-                        const QDBusObjectPath apPath =
-                            wifiIface.property("ActiveAccessPoint").value<QDBusObjectPath>();
-                        if (!apPath.path().isEmpty() && apPath.path() != QStringLiteral("/")) {
-                            QDBusInterface apIface(
-                                QStringLiteral("org.freedesktop.NetworkManager"),
-                                apPath.path(),
-                                QStringLiteral("org.freedesktop.NetworkManager.AccessPoint"),
-                                QDBusConnection::systemBus());
-                            if (apIface.isValid()) {
-                                const QByteArray ssidBytes = apIface.property("Ssid").toByteArray();
-                                newSsid = QString::fromUtf8(ssidBytes);
-                            }
-                        }
-                    }
-                    }
-                } else if (deviceType == 1) { // Ethernet
-                    if (isActivated) newEthConnected = true;
-                    if (newEthernetDevice.isEmpty()) newEthernetDevice = devicePath.path().section(QLatin1Char(47), -1);
-                }
-            }
-        }
-
-        if (newWifiConnected != m_wifiConnected) { m_wifiConnected = newWifiConnected; changedAny = true; }
-        if (newEthConnected != m_ethernetConnected) { m_ethernetConnected = newEthConnected; changedAny = true; }
-        if (newSsid != m_wifiSsid) { m_wifiSsid = newSsid; changedAny = true; }
-        if (newEthernetDevice != m_ethernetDevice) { m_ethernetDevice = newEthernetDevice; changedAny = true; }
-        if (newWifiDevice != m_wifiDevice) { m_wifiDevice = newWifiDevice; changedAny = true; }
-
-        if (changedAny) {
-            emit changed();
-        }
+        if (!m_available) return;
+        const int gen = ++m_refreshGen;
+        auto st = std::make_shared<NetState>();
+        auto bus = QDBusConnection::systemBus();
+        tde::getAll(this, bus, kNm, QStringLiteral("/org/freedesktop/NetworkManager"), kNm,
+                    [this, gen, st](const QVariantMap &props) {
+            if (gen != m_refreshGen) return;
+            st->hw = props.value(QStringLiteral("WirelessEnabled")).toBool();
+            // Walk GetDevices() rather than trust PrimaryConnection: both
+            // Wi-Fi and Ethernet can be active at once and the status pill
+            // needs both independently.
+            QDBusMessage m = QDBusMessage::createMethodCall(kNm, QStringLiteral("/org/freedesktop/NetworkManager"), kNm, QStringLiteral("GetDevices"));
+            auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(m, 3000), this);
+            connect(w, &QDBusPendingCallWatcher::finished, this, [this, gen, st, w] {
+                QDBusPendingReply<QList<QDBusObjectPath>> r = *w;
+                w->deleteLater();
+                if (gen != m_refreshGen) return;
+                if (!r.isValid() || r.value().isEmpty()) { finishRefresh(*st); return; }
+                const auto devices = r.value();
+                st->pending = devices.size();
+                for (const QDBusObjectPath &dp : devices) inspectDevice(gen, st, dp.path());
+            });
+        });
     }
 
-    QDBusInterface *m_iface = nullptr;
+    void deviceDone(int gen, const std::shared_ptr<NetState> &st)
+    {
+        if (gen != m_refreshGen) return;
+        if (--st->pending == 0) finishRefresh(*st);
+    }
+
+    void inspectDevice(int gen, const std::shared_ptr<NetState> &st, const QString &path)
+    {
+        auto bus = QDBusConnection::systemBus();
+        tde::getAll(this, bus, kNm, path, QStringLiteral("org.freedesktop.NetworkManager.Device"),
+                    [this, gen, st, path](const QVariantMap &d) {
+            if (gen != m_refreshGen) return;
+            const uint type = d.value(QStringLiteral("DeviceType")).toUInt();
+            const bool active = d.value(QStringLiteral("State")).toUInt() == 100; // NM_DEVICE_STATE_ACTIVATED
+            const QString name = path.section(QLatin1Char('/'), -1);
+            if (type == 2) { // Wi-Fi
+                if (st->wifiDevice.isEmpty()) st->wifiDevice = name;
+                if (active) {
+                    st->wifiConnected = true;
+                    tde::getAll(this, QDBusConnection::systemBus(), kNm, path,
+                                QStringLiteral("org.freedesktop.NetworkManager.Device.Wireless"),
+                                [this, gen, st](const QVariantMap &wl) {
+                        const QString ap = wl.value(QStringLiteral("ActiveAccessPoint")).value<QDBusObjectPath>().path();
+                        if (ap.isEmpty() || ap == QLatin1String("/")) { deviceDone(gen, st); return; }
+                        tde::getAll(this, QDBusConnection::systemBus(), kNm, ap,
+                                    QStringLiteral("org.freedesktop.NetworkManager.AccessPoint"),
+                                    [this, gen, st](const QVariantMap &a) {
+                            st->ssid = QString::fromUtf8(a.value(QStringLiteral("Ssid")).toByteArray());
+                            deviceDone(gen, st);
+                        });
+                    });
+                    return;
+                }
+            } else if (type == 1) { // Ethernet
+                if (active) st->ethConnected = true;
+                if (st->ethernetDevice.isEmpty()) st->ethernetDevice = name;
+            }
+            deviceDone(gen, st);
+        });
+    }
+
+    void finishRefresh(const NetState &st)
+    {
+        bool changedAny = false;
+        if (st.hw != m_wifiHardwareEnabled) { m_wifiHardwareEnabled = st.hw; changedAny = true; }
+        if (st.wifiConnected != m_wifiConnected) { m_wifiConnected = st.wifiConnected; changedAny = true; }
+        if (st.ethConnected != m_ethernetConnected) { m_ethernetConnected = st.ethConnected; changedAny = true; }
+        if (st.ssid != m_wifiSsid) { m_wifiSsid = st.ssid; changedAny = true; }
+        if (st.ethernetDevice != m_ethernetDevice) { m_ethernetDevice = st.ethernetDevice; changedAny = true; }
+        if (st.wifiDevice != m_wifiDevice) { m_wifiDevice = st.wifiDevice; changedAny = true; }
+        if (changedAny) emit changed();
+    }
+
+    int m_refreshGen = 0;
+    bool m_connectionsBusy = false;
+    QTimer m_refreshDebounce;
     bool m_available = false;
     bool m_wifiHardwareEnabled = false;
     bool m_wifiConnected = false;

@@ -2,6 +2,8 @@
 
 #include <QObject>
 #include <QProcess>
+#include "AsyncProcess.h"
+#include <QStandardPaths>
 #include <QTimer>
 #include <QRegularExpression>
 #include <QDebug>
@@ -43,10 +45,7 @@ public:
         // individually anyway, but checking once up front lets
         // `available` reflect that cleanly instead of guessing from
         // repeated process-start failures.
-        QProcess which;
-        which.start(QStringLiteral("which"), {QStringLiteral("wpctl")});
-        which.waitForFinished(1000);
-        m_available = (which.exitCode() == 0);
+        m_available = !QStandardPaths::findExecutable(QStringLiteral("wpctl")).isEmpty();
 
         if (!m_available) {
             qWarning() << "VolumeModel: wpctl not found on PATH -- volume tile will show as unavailable";
@@ -76,15 +75,104 @@ public:
 
     Q_INVOKABLE void refreshDevices()
     {
+        if (!m_available || m_devicesBusy) return;
+        m_devicesBusy = true;
+        tde::run(this, QStringLiteral("wpctl"), {QStringLiteral("status"), QStringLiteral("-n")},
+                 [this](bool ok, const QString &output) {
+                     m_devicesBusy = false;
+                     if (ok) parseDevices(output);
+                 });
+    }
+
+    Q_INVOKABLE void setDefaultOutput(const QString &id)
+    {
+        if (!m_available || id.isEmpty()) return;
+        tde::run(this, QStringLiteral("wpctl"), {QStringLiteral("set-default"), id}, [this](bool ok, const QString &) { if (ok) refreshDevices(); });
+    }
+    Q_INVOKABLE void setDefaultInput(const QString &id)
+    {
+        if (!m_available || id.isEmpty()) return;
+        tde::run(this, QStringLiteral("wpctl"), {QStringLiteral("set-default"), id}, [this](bool ok, const QString &) { if (ok) refreshDevices(); });
+    }
+
+    Q_INVOKABLE void setInputVolumePercent(int percent)
+    {
         if (!m_available) return;
-        QProcess process;
-        process.start(QStringLiteral("wpctl"), {QStringLiteral("status"), QStringLiteral("-n")});
-        if (!process.waitForFinished(1800) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) return;
+        const QString fraction = QString::number(qBound(0, percent, 100) / 100.0, 'f', 2);
+        m_inputVolumePercent = qBound(0, percent, 100);
+        emit changed();
+        tde::run(this, QStringLiteral("wpctl"), {QStringLiteral("set-volume"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@"), fraction},
+                 [this](bool, const QString &) { refresh(); });
+    }
+
+    Q_INVOKABLE void setInputMuted(bool muted)
+    {
+        if (!m_available) return;
+        m_inputMuted = muted;
+        emit changed();
+        tde::run(this, QStringLiteral("wpctl"), {QStringLiteral("set-mute"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@"), muted ? QStringLiteral("1") : QStringLiteral("0")},
+                 [this](bool, const QString &) { refresh(); });
+    }
+
+    Q_INVOKABLE void setApplicationVolume(const QString &id, int percent)
+    {
+        if (!m_available || id.isEmpty()) return;
+        const QString fraction = QString::number(qBound(0, percent, 150) / 100.0, 'f', 2);
+        tde::run(this, QStringLiteral("wpctl"), {QStringLiteral("set-volume"), id, fraction},
+                 [this](bool, const QString &) { refreshDevices(); });
+    }
+
+    Q_INVOKABLE void setApplicationMuted(const QString &id, bool muted)
+    {
+        if (!m_available || id.isEmpty()) return;
+        tde::run(this, QStringLiteral("wpctl"), {QStringLiteral("set-mute"), id, muted ? QStringLiteral("1") : QStringLiteral("0")},
+                 [this](bool, const QString &) { refreshDevices(); });
+    }
+
+    void setVolumePercent(int percent)
+    {
+        if (!m_available) {
+            return;
+        }
+        // Optimistic: the slider/tile updates at once; commands are
+        // coalesced so a drag keeps at most one wpctl process in flight.
+        const int clamped = qBound(0, percent, 100);
+        if (clamped != m_volumePercent) { m_volumePercent = clamped; emit changed(); }
+        m_wantVolume = clamped;
+        pumpVolume();
+    }
+
+    void setMuted(bool muted)
+    {
+        if (!m_available) {
+            return;
+        }
+        m_muted = muted;
+        emit changed();
+        tde::run(this, QStringLiteral("wpctl"),
+                 {QStringLiteral("set-mute"), QStringLiteral("@DEFAULT_AUDIO_SINK@"),
+                  muted ? QStringLiteral("1") : QStringLiteral("0")},
+                 [this](bool, const QString &) { refresh(); });
+    }
+
+public slots:
+    Q_INVOKABLE void toggleMute() { setMuted(!m_muted); }
+    // +/-5 steps match the increment most desktops bind to media keys,
+    // so a click on the volume tile's step buttons feels familiar.
+    Q_INVOKABLE void increaseVolume() { setVolumePercent(m_volumePercent + 5); }
+    Q_INVOKABLE void decreaseVolume() { setVolumePercent(m_volumePercent - 5); }
+
+signals:
+    void changed();
+    void devicesChanged();
+
+private:
+    void parseDevices(const QString &output)
+    {
         QVariantList outputs;
         QVariantList inputs;
         QVariantList streams;
         QString section;
-        const QString output = QString::fromUtf8(process.readAllStandardOutput());
         const QRegularExpression rowRe(QStringLiteral("^\\s*[*]?\\s*(\\d+)\\.\\s+(.+?)(?:\\s+\\[vol:.*)?$"));
         for (const QString &line : output.split(QLatin1Char('\n'))) {
             if (line.contains(QStringLiteral("Sinks:"))) { section = QStringLiteral("sink"); continue; }
@@ -118,126 +206,65 @@ public:
         }
     }
 
-    Q_INVOKABLE void setDefaultOutput(const QString &id)
+    void pumpVolume()
     {
-        if (!m_available || id.isEmpty()) return;
-        if (QProcess::execute(QStringLiteral("wpctl"), {QStringLiteral("set-default"), id}) == 0) refreshDevices();
-    }
-    Q_INVOKABLE void setDefaultInput(const QString &id)
-    {
-        if (!m_available || id.isEmpty()) return;
-        if (QProcess::execute(QStringLiteral("wpctl"), {QStringLiteral("set-default"), id}) == 0) refreshDevices();
-    }
-
-    Q_INVOKABLE void setInputVolumePercent(int percent)
-    {
-        if (!m_available) return;
-        const QString fraction = QString::number(qBound(0, percent, 100) / 100.0, 'f', 2);
-        QProcess::execute(QStringLiteral("wpctl"), {QStringLiteral("set-volume"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@"), fraction});
-        refresh();
+        if (m_volumeBusy || m_wantVolume < 0) return;
+        const QString fraction = QString::number(m_wantVolume / 100.0, 'f', 2);
+        m_wantVolume = -1;
+        m_volumeBusy = true;
+        tde::run(this, QStringLiteral("wpctl"),
+                 {QStringLiteral("set-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@"), fraction},
+                 [this](bool, const QString &) {
+                     m_volumeBusy = false;
+                     if (m_wantVolume >= 0) pumpVolume(); else refresh();
+                 });
     }
 
-    Q_INVOKABLE void setInputMuted(bool muted)
-    {
-        if (!m_available) return;
-        QProcess::execute(QStringLiteral("wpctl"), {QStringLiteral("set-mute"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@"), muted ? QStringLiteral("1") : QStringLiteral("0")});
-        refresh();
-    }
-
-    Q_INVOKABLE void setApplicationVolume(const QString &id, int percent)
-    {
-        if (!m_available || id.isEmpty()) return;
-        const QString fraction = QString::number(qBound(0, percent, 150) / 100.0, 'f', 2);
-        QProcess::execute(QStringLiteral("wpctl"), {QStringLiteral("set-volume"), id, fraction});
-        refreshDevices();
-    }
-
-    Q_INVOKABLE void setApplicationMuted(const QString &id, bool muted)
-    {
-        if (!m_available || id.isEmpty()) return;
-        QProcess::execute(QStringLiteral("wpctl"), {QStringLiteral("set-mute"), id, muted ? QStringLiteral("1") : QStringLiteral("0")});
-        refreshDevices();
-    }
-
-    void setVolumePercent(int percent)
-    {
-        if (!m_available) {
-            return;
-        }
-        const int clamped = qBound(0, percent, 100);
-        // wpctl takes a 0.0-1.0 fraction, not a percent, for
-        // set-volume.
-        const QString fraction = QString::number(clamped / 100.0, 'f', 2);
-        QProcess::execute(QStringLiteral("wpctl"),
-                           {QStringLiteral("set-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@"), fraction});
-        refresh();
-    }
-
-    void setMuted(bool muted)
-    {
-        if (!m_available) {
-            return;
-        }
-        QProcess::execute(QStringLiteral("wpctl"),
-                           {QStringLiteral("set-mute"), QStringLiteral("@DEFAULT_AUDIO_SINK@"),
-                            muted ? QStringLiteral("1") : QStringLiteral("0")});
-        refresh();
-    }
-
-public slots:
-    Q_INVOKABLE void toggleMute() { setMuted(!m_muted); }
-    // +/-5 steps match the increment most desktops bind to media keys,
-    // so a click on the volume tile's step buttons feels familiar.
-    Q_INVOKABLE void increaseVolume() { setVolumePercent(m_volumePercent + 5); }
-    Q_INVOKABLE void decreaseVolume() { setVolumePercent(m_volumePercent - 5); }
-
-signals:
-    void changed();
-    void devicesChanged();
-
-private:
     void refresh()
     {
-        QProcess getVolume;
-        getVolume.start(QStringLiteral("wpctl"),
-                         {QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@")});
-        if (!getVolume.waitForFinished(1000)) {
-            return;
-        }
-        // Output looks like: "Volume: 0.45" or "Volume: 0.45 [MUTED]"
-        const QString output = QString::fromUtf8(getVolume.readAllStandardOutput());
-        const QRegularExpression re(QStringLiteral("Volume:\\s*([0-9.]+)"));
-        const QRegularExpressionMatch match = re.match(output);
-
-        bool changedAny = false;
-
-        if (match.hasMatch()) {
-            const double fraction = match.captured(1).toDouble();
-            const int newPercent = qRound(fraction * 100.0);
-            if (newPercent != m_volumePercent) { m_volumePercent = newPercent; changedAny = true; }
-        }
-
-        QProcess getInput;
-        getInput.start(QStringLiteral("wpctl"), {QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@")});
-        if (getInput.waitForFinished(1000) && getInput.exitStatus() == QProcess::NormalExit && getInput.exitCode() == 0) {
-            const QString inputOutput = QString::fromUtf8(getInput.readAllStandardOutput());
-            const auto inputMatch = re.match(inputOutput);
-            if (inputMatch.hasMatch()) {
-                const int nextInput = qRound(inputMatch.captured(1).toDouble() * 100.0);
-                if (nextInput != m_inputVolumePercent) { m_inputVolumePercent = nextInput; changedAny = true; }
+        if (m_refreshing) return;
+        m_refreshing = true;
+        tde::run(this, QStringLiteral("wpctl"),
+                 {QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@")},
+                 [this](bool ok, const QString &output) {
+            // Output looks like: "Volume: 0.45" or "Volume: 0.45 [MUTED]"
+            static const QRegularExpression re(QStringLiteral("Volume:\\s*([0-9.]+)"));
+            bool changedAny = false;
+            // Skip applying while a user change is in flight, or the
+            // slider would briefly jump back to the old value.
+            if (ok && !m_volumeBusy && m_wantVolume < 0) {
+                const auto match = re.match(output);
+                if (match.hasMatch()) {
+                    const int newPercent = qRound(match.captured(1).toDouble() * 100.0);
+                    if (newPercent != m_volumePercent) { m_volumePercent = newPercent; changedAny = true; }
+                }
+                const bool newMuted = output.contains(QStringLiteral("[MUTED]"));
+                if (newMuted != m_muted) { m_muted = newMuted; changedAny = true; }
             }
-            const bool nextInputMuted = inputOutput.contains(QStringLiteral("[MUTED]"));
-            if (nextInputMuted != m_inputMuted) { m_inputMuted = nextInputMuted; changedAny = true; }
-        }
-        const bool newMuted = output.contains(QStringLiteral("[MUTED]"));
-        if (newMuted != m_muted) { m_muted = newMuted; changedAny = true; }
-
-        if (changedAny) {
-            emit changed();
-        }
+            tde::run(this, QStringLiteral("wpctl"),
+                     {QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@")},
+                     [this, changedAny](bool ok2, const QString &inputOutput) {
+                bool changed2 = changedAny;
+                if (ok2) {
+                    const auto inputMatch = re.match(inputOutput);
+                    if (inputMatch.hasMatch()) {
+                        const int nextInput = qRound(inputMatch.captured(1).toDouble() * 100.0);
+                        if (nextInput != m_inputVolumePercent) { m_inputVolumePercent = nextInput; changed2 = true; }
+                    }
+                    const bool nextInputMuted = inputOutput.contains(QStringLiteral("[MUTED]"));
+                    if (nextInputMuted != m_inputMuted) { m_inputMuted = nextInputMuted; changed2 = true; }
+                }
+                m_refreshing = false;
+                if (changed2) emit changed();
+            }, 1500);
+        }, 1500);
     }
 
     bool m_available = false;
+    bool m_refreshing = false;
+    bool m_devicesBusy = false;
+    bool m_volumeBusy = false;
+    int m_wantVolume = -1;
     int m_volumePercent = 0;
     bool m_muted = false;
     int m_inputVolumePercent = 0;

@@ -7,6 +7,8 @@
 #include <QDBusReply>
 #include <QDebug>
 #include <QProcess>
+#include "AsyncProcess.h"
+#include "AsyncDBus.h"
 #include <QRegularExpression>
 #include <QStringList>
 #include <QSettings>
@@ -57,34 +59,26 @@ public:
         m_idleLockSeconds = idleSettings.value(QStringLiteral("power/idleLockSeconds"), 0).toInt();
         m_screenOffSeconds = idleSettings.value(QStringLiteral("power/screenOffSeconds"), 0).toInt();
         if (m_idleActionsAvailable && (m_idleLockSeconds > 0 || m_screenOffSeconds > 0)) applyIdleActions();
-        m_managerIface = new QDBusInterface(
-            QStringLiteral("org.freedesktop.login1"),
-            QStringLiteral("/org/freedesktop/login1"),
-            QStringLiteral("org.freedesktop.login1.Manager"),
-            QDBusConnection::systemBus(),
-            this);
-
-        m_available = m_managerIface->isValid();
+        m_available = tde::serviceRegistered(QDBusConnection::systemBus(), QStringLiteral("org.freedesktop.login1"));
         if (!m_available) {
             qWarning() << "PowerManager: could not reach org.freedesktop.login1"
                        << "-- power menu actions will show as unavailable";
             return;
         }
 
-        // Also need the session-locking capability, which lives on the
-        // Session object for the session we're actually running in, not
-        // on the Manager -- look that up once at startup rather than on
-        // every open of the power menu.
-        QDBusInterface sessionLookup(
-            QStringLiteral("org.freedesktop.login1"),
-            QStringLiteral("/org/freedesktop/login1"),
-            QStringLiteral("org.freedesktop.login1.Manager"),
-            QDBusConnection::systemBus());
-        QDBusReply<QDBusObjectPath> sessionPathReply =
-            sessionLookup.call(QStringLiteral("GetSessionByPID"), (uint)QCoreApplication::applicationPid());
-        if (sessionPathReply.isValid()) {
-            m_sessionPath = sessionPathReply.value().path();
-        }
+        // The session-locking capability lives on the Session object for
+        // the session we're running in, not on the Manager -- look it up
+        // once at startup (asynchronously; canLock turns true when it lands).
+        QDBusMessage lookup = QDBusMessage::createMethodCall(
+            QStringLiteral("org.freedesktop.login1"), QStringLiteral("/org/freedesktop/login1"),
+            QStringLiteral("org.freedesktop.login1.Manager"), QStringLiteral("GetSessionByPID"));
+        lookup << static_cast<uint>(QCoreApplication::applicationPid());
+        auto *lw = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(lookup, 3000), this);
+        connect(lw, &QDBusPendingCallWatcher::finished, this, [this, lw] {
+            QDBusPendingReply<QDBusObjectPath> r = *lw;
+            if (r.isValid()) { m_sessionPath = r.value().path(); emit changed(); }
+            lw->deleteLater();
+        });
 
         refreshCapabilities();
     }
@@ -117,37 +111,40 @@ public:
 
     Q_INVOKABLE void refreshProfiles()
     {
-        QProcess list;
-        list.start(QStringLiteral("powerprofilesctl"), {QStringLiteral("list")});
-        if (!list.waitForFinished(1500) || list.exitStatus() != QProcess::NormalExit || list.exitCode() != 0) {
-            if (m_profilesAvailable) { m_profilesAvailable = false; m_powerProfiles.clear(); m_activeProfile.clear(); emit changed(); }
-            return;
-        }
-        QStringList profiles;
-        const QRegularExpression profileRe(QStringLiteral("^\\s*[*]?\\s*([A-Za-z0-9_-]+):\\s*$"));
-        const QString output = QString::fromUtf8(list.readAllStandardOutput());
-        for (const QString &line : output.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
-            const auto match = profileRe.match(line);
-            if (match.hasMatch()) profiles.append(match.captured(1));
-        }
-        QProcess get;
-        get.start(QStringLiteral("powerprofilesctl"), {QStringLiteral("get")});
-        QString active;
-        if (get.waitForFinished(1000) && get.exitStatus() == QProcess::NormalExit && get.exitCode() == 0)
-            active = QString::fromUtf8(get.readAllStandardOutput()).trimmed();
-        if (profiles != m_powerProfiles || active != m_activeProfile || !m_profilesAvailable) {
-            m_powerProfiles = profiles;
-            m_activeProfile = active;
-            m_profilesAvailable = !profiles.isEmpty();
-            emit changed();
-        }
+        if (m_profilesBusy) return;
+        m_profilesBusy = true;
+        tde::run(this, QStringLiteral("powerprofilesctl"), {QStringLiteral("list")}, [this](bool ok, const QString &output) {
+            if (!ok) {
+                m_profilesBusy = false;
+                if (m_profilesAvailable) { m_profilesAvailable = false; m_powerProfiles.clear(); m_activeProfile.clear(); emit changed(); }
+                return;
+            }
+            QStringList profiles;
+            static const QRegularExpression profileRe(QStringLiteral("^\\s*[*]?\\s*([A-Za-z0-9_-]+):\\s*$"));
+            for (const QString &line : output.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+                const auto match = profileRe.match(line);
+                if (match.hasMatch()) profiles.append(match.captured(1));
+            }
+            tde::run(this, QStringLiteral("powerprofilesctl"), {QStringLiteral("get")}, [this, profiles](bool ok2, const QString &out) {
+                m_profilesBusy = false;
+                const QString active = ok2 ? out.trimmed() : QString();
+                if (profiles != m_powerProfiles || active != m_activeProfile || !m_profilesAvailable) {
+                    m_powerProfiles = profiles;
+                    m_activeProfile = active;
+                    m_profilesAvailable = !profiles.isEmpty();
+                    emit changed();
+                }
+            });
+        });
     }
 
     Q_INVOKABLE void setPowerProfile(const QString &profile)
     {
         if (!m_profilesAvailable || !m_powerProfiles.contains(profile)) return;
-        if (QProcess::execute(QStringLiteral("powerprofilesctl"), {QStringLiteral("set"), profile}) == 0)
-            refreshProfiles();
+        m_activeProfile = profile; // optimistic; confirmed by refresh below
+        emit changed();
+        tde::run(this, QStringLiteral("powerprofilesctl"), {QStringLiteral("set"), profile},
+                 [this](bool, const QString &) { refreshProfiles(); });
     }
 
 public slots:
@@ -158,57 +155,50 @@ public slots:
     // need to authenticate.
     Q_INVOKABLE void powerOff()
     {
-        if (m_available) m_managerIface->call(QStringLiteral("PowerOff"), true);
+        if (m_available) managerCall(QStringLiteral("PowerOff"));
     }
     Q_INVOKABLE void reboot()
     {
-        if (m_available) m_managerIface->call(QStringLiteral("Reboot"), true);
+        if (m_available) managerCall(QStringLiteral("Reboot"));
     }
     Q_INVOKABLE void suspend()
     {
-        if (m_available) m_managerIface->call(QStringLiteral("Suspend"), true);
+        if (m_available) managerCall(QStringLiteral("Suspend"));
     }
     Q_INVOKABLE void hibernate()
     {
-        if (m_available) m_managerIface->call(QStringLiteral("Hibernate"), true);
+        if (m_available) managerCall(QStringLiteral("Hibernate"));
     }
-    Q_INVOKABLE void lockSession()
-    {
-        if (m_sessionPath.isEmpty()) {
-            return;
-        }
-        QDBusInterface sessionIface(
-            QStringLiteral("org.freedesktop.login1"),
-            m_sessionPath,
-            QStringLiteral("org.freedesktop.login1.Session"),
-            QDBusConnection::systemBus());
-        if (sessionIface.isValid()) {
-            sessionIface.call(QStringLiteral("Lock"));
-        }
-    }
+    Q_INVOKABLE void lockSession() { sessionCall(QStringLiteral("Lock")); }
     // Ends the current graphical session without powering the machine
     // off -- logind's Session.Terminate is the correct call for "log
     // out" (as opposed to Manager.PowerOff/Reboot, which affect the
     // whole machine).
-    Q_INVOKABLE void logOut()
-    {
-        if (m_sessionPath.isEmpty()) {
-            return;
-        }
-        QDBusInterface sessionIface(
-            QStringLiteral("org.freedesktop.login1"),
-            m_sessionPath,
-            QStringLiteral("org.freedesktop.login1.Session"),
-            QDBusConnection::systemBus());
-        if (sessionIface.isValid()) {
-            sessionIface.call(QStringLiteral("Terminate"));
-        }
-    }
+    Q_INVOKABLE void logOut() { sessionCall(QStringLiteral("Terminate")); }
 
 signals:
     void changed();
 
 private:
+    // Fire-and-forget: a polkit auth prompt (interactive=true) can stay
+    // open for a long time and must never freeze the UI while it does.
+    void managerCall(const QString &method)
+    {
+        QDBusMessage m = QDBusMessage::createMethodCall(
+            QStringLiteral("org.freedesktop.login1"), QStringLiteral("/org/freedesktop/login1"),
+            QStringLiteral("org.freedesktop.login1.Manager"), method);
+        m << true;
+        QDBusConnection::systemBus().asyncCall(m, 120000);
+    }
+    void sessionCall(const QString &method)
+    {
+        if (m_sessionPath.isEmpty()) return;
+        QDBusMessage m = QDBusMessage::createMethodCall(
+            QStringLiteral("org.freedesktop.login1"), m_sessionPath,
+            QStringLiteral("org.freedesktop.login1.Session"), method);
+        QDBusConnection::systemBus().asyncCall(m, 5000);
+    }
+
     void applyIdleActions()
     {
         QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
@@ -216,7 +206,7 @@ private:
         if (oldPid > 1) {
             QFile cmdline(QStringLiteral("/proc/%1/cmdline").arg(oldPid));
             if (cmdline.open(QIODevice::ReadOnly) && cmdline.readAll().contains("swayidle"))
-                QProcess::execute(QStringLiteral("kill"), {QStringLiteral("-TERM"), QString::number(oldPid)});
+                tde::run(this, QStringLiteral("kill"), {QStringLiteral("-TERM"), QString::number(oldPid)});
         }
         settings.remove(QStringLiteral("power/swayidlePid"));
         if (m_idleLockSeconds <= 0 && m_screenOffSeconds <= 0) return;
@@ -233,41 +223,29 @@ private:
             settings.setValue(QStringLiteral("power/swayidlePid"), pid);
     }
 
+    // Each Can* call replies "yes" / "no" / "challenge" (challenge =
+    // allowed after a polkit prompt) -- treat "challenge" as available.
     void refreshCapabilities()
     {
-        bool changedAny = false;
-
-        // Each Can* call replies with one of "yes" / "no" / "challenge"
-        // (challenge = allowed after a polkit auth prompt) -- treat
-        // "challenge" as available too, same as "yes", since the
-        // interactive=true argument on the action calls above is
-        // exactly what lets that prompt happen rather than the call
-        // just failing outright.
-        auto checkCan = [this](const QString &method) -> bool {
-            QDBusReply<QString> reply = m_managerIface->call(method);
-            if (!reply.isValid()) {
-                return false;
-            }
-            const QString result = reply.value();
-            return result == QLatin1String("yes") || result == QLatin1String("challenge");
+        const auto check = [this](const QString &method, bool PowerManager::*flag) {
+            QDBusMessage m = QDBusMessage::createMethodCall(
+                QStringLiteral("org.freedesktop.login1"), QStringLiteral("/org/freedesktop/login1"),
+                QStringLiteral("org.freedesktop.login1.Manager"), method);
+            auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(m, 3000), this);
+            connect(w, &QDBusPendingCallWatcher::finished, this, [this, w, flag] {
+                QDBusPendingReply<QString> r = *w;
+                const bool can = r.isValid() && (r.value() == QLatin1String("yes") || r.value() == QLatin1String("challenge"));
+                if (this->*flag != can) { this->*flag = can; emit changed(); }
+                w->deleteLater();
+            });
         };
-
-        const bool newPowerOff = checkCan(QStringLiteral("CanPowerOff"));
-        const bool newReboot = checkCan(QStringLiteral("CanReboot"));
-        const bool newSuspend = checkCan(QStringLiteral("CanSuspend"));
-        const bool newHibernate = checkCan(QStringLiteral("CanHibernate"));
-
-        if (newPowerOff != m_canPowerOff) { m_canPowerOff = newPowerOff; changedAny = true; }
-        if (newReboot != m_canReboot) { m_canReboot = newReboot; changedAny = true; }
-        if (newSuspend != m_canSuspend) { m_canSuspend = newSuspend; changedAny = true; }
-        if (newHibernate != m_canHibernate) { m_canHibernate = newHibernate; changedAny = true; }
-
-        if (changedAny) {
-            emit changed();
-        }
+        check(QStringLiteral("CanPowerOff"), &PowerManager::m_canPowerOff);
+        check(QStringLiteral("CanReboot"), &PowerManager::m_canReboot);
+        check(QStringLiteral("CanSuspend"), &PowerManager::m_canSuspend);
+        check(QStringLiteral("CanHibernate"), &PowerManager::m_canHibernate);
     }
 
-    QDBusInterface *m_managerIface = nullptr;
+    bool m_profilesBusy = false;
     QString m_sessionPath;
     bool m_available = false;
     bool m_canPowerOff = false;

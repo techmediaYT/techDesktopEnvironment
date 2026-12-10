@@ -11,6 +11,8 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QTimer>
+#include <QFileSystemWatcher>
+#include <QFileInfo>
 
 // Shared visual design tokens used across every surface (topbar, dock,
 // app menu, control panel, power menu). A single QObject singleton
@@ -70,9 +72,20 @@ public:
         QSettings s(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
         m_theme = s.value("appearance/theme", "dark").toString();
         m_accent = s.value("appearance/accent", "magenta").toString();
+        // Other tDE processes (tSettings) write the same QSettings file;
+        // watch it instead of waking up every few seconds. The timer only
+        // runs while "system" theme needs to follow the portal setting.
+        const QString file = s.fileName();
+        if (!QFileInfo::exists(file)) { s.setValue("appearance/theme", m_theme); s.sync(); }
+        m_fileWatcher.addPath(file);
+        connect(&m_fileWatcher, &QFileSystemWatcher::fileChanged, this, [this, file](const QString &) {
+            // Atomic-replace saves drop the watch; re-add it.
+            if (!m_fileWatcher.files().contains(file)) m_fileWatcher.addPath(file);
+            refreshPreferences();
+        });
         m_systemTimer.setInterval(3000);
         connect(&m_systemTimer, &QTimer::timeout, this, &Theme::refreshPreferences);
-        m_systemTimer.start();
+        if (m_theme == "system") m_systemTimer.start();
         if (m_theme == "system") refreshSystemAppearance();
     }
     qreal cornerRadius() const { return 9.0; }
@@ -91,7 +104,7 @@ public:
     QColor mutedTextColor() const { return effectiveLight() ? QColor("#686875") : QColor("#aaaab5"); }
     Q_INVOKABLE void setTheme(const QString &v) {
         if (v != "dark" && v != "light" && v != "system") return;
-        if (m_theme == v) return; m_theme = v; QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue("appearance/theme", m_theme); if (m_theme == "system") refreshSystemAppearance(); emit appearanceChanged();
+        if (m_theme == v) return; m_theme = v; syncTimer(); QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue("appearance/theme", m_theme); if (m_theme == "system") refreshSystemAppearance(); emit appearanceChanged();
     }
     Q_INVOKABLE void setAccent(const QString &v) {
         if (v != "magenta" && v != "violet" && v != "blue" && v != "teal" && v != "rose") return;
@@ -106,7 +119,7 @@ private:
         const QString theme = settings.value(QStringLiteral("appearance/theme"), QStringLiteral("dark")).toString();
         const QString accent = settings.value(QStringLiteral("appearance/accent"), QStringLiteral("magenta")).toString();
         bool any = false;
-        if ((theme == "dark" || theme == "light" || theme == "system") && theme != m_theme) { m_theme = theme; any = true; }
+        if ((theme == "dark" || theme == "light" || theme == "system") && theme != m_theme) { m_theme = theme; syncTimer(); any = true; }
         if (accent != m_accent) { m_accent = accent; any = true; }
         if (m_theme == "system") refreshSystemAppearance();
         if (any) emit appearanceChanged();
@@ -146,4 +159,6 @@ private:
     bool m_systemLight = false;
     bool m_systemReadPending = false;
     QTimer m_systemTimer;
+    QFileSystemWatcher m_fileWatcher;
+    void syncTimer() { if (m_theme == "system") m_systemTimer.start(); else m_systemTimer.stop(); }
 };

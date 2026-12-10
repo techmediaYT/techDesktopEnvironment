@@ -624,34 +624,7 @@ Window {
         Text { text: qsTr("Your choices are saved automatically."); color: Theme.mutedTextColor; font.pixelSize: 12 }
     } }
 
-    Component { id: aboutPanel; ColumnLayout { spacing: 12
-        Rectangle { Layout.fillWidth: true; implicitHeight: 174; radius: Theme.cornerRadius
-            gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#54208d" } GradientStop { position: 0.55; color: "#a52cae" } GradientStop { position: 1; color: "#e06bc8" } }
-            RowLayout { anchors.fill: parent; anchors.margins: 20; spacing: 18
-                Image { Layout.preferredWidth: 82; Layout.preferredHeight: 82; source: "qrc:/qt/qml/TDEMoonlight/Settings/assets/icons/about-tde.png"; fillMode: Image.PreserveAspectFit; smooth: true }
-                ColumnLayout { Layout.fillWidth: true; spacing: 5
-                    Text { text: "techDesktopEnvironment"; color: "white"; font.pixelSize: 23; font.weight: Font.DemiBold; wrapMode: Text.Wrap }
-                    Text { text: qsTr("Moonlight · Linux desktop environment"); color: "#f5dff5"; font.pixelSize: 13 }
-                    Text { text: qsTr("Developed by tCorporation"); color: "#f5dff5"; font.pixelSize: 12 }
-                }
-            }
-        }
-        Text { text: qsTr("System information"); color: Theme.textColor; font.pixelSize: 17; font.weight: Font.DemiBold }
-        GridLayout { Layout.fillWidth: true; columns: 2; columnSpacing: 9; rowSpacing: 9
-            Repeater { model: [{k:qsTr("Operating system"),v:Qt.platform.os},{k:qsTr("Qt framework"),v:"Qt 6"},{k:qsTr("Desktop"),v:"tDE Moonlight"},{k:qsTr("Display"),v:Screen.width + " × " + Screen.height},{k:qsTr("Theme"),v:Theme.themeName},{k:qsTr("Accent"),v:Theme.accentName},{k:qsTr("Window system"),v:"Wayland-first"},{k:qsTr("Project status"),v:qsTr("Early development")}]
-                delegate: Rectangle { required property var modelData; Layout.fillWidth: true; Layout.preferredHeight: 62; radius: Theme.cornerRadius; color: Qt.rgba(1,1,1,0.07)
-                    ColumnLayout { anchors.fill: parent; anchors.margins: 9; spacing: 3
-                        Text { text: modelData.k; color: Theme.mutedTextColor; font.pixelSize: 11 }
-                        Text { text: modelData.v; color: Theme.textColor; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                    }
-                }
-            }
-        }
-        Text { text: qsTr("About the project"); color: Theme.textColor; font.pixelSize: 17; font.weight: Font.DemiBold }
-        Text { Layout.fillWidth: true; text: qsTr("tDE is a modular, Wayland-first Linux desktop environment built with Qt 6 and Qt Quick. Moonlight is its visual edition. This project is in early development, so some hardware integrations and session controls are still being implemented."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap }
-        Text { text: "GPL-3.0 · Qt 6 · Wayland-first"; color: Theme.mutedTextColor; font.pixelSize: 11 }
-        Text { text: "github.com/techmediaYT/techDesktopEnvironment"; color: Theme.accentColor; font.pixelSize: 12 }
-    } }
+    Component { id: aboutPanel; AboutPage { } }
 
     function openPage(id) {
         for (let p of pages) {
