@@ -44,6 +44,8 @@ Java_com_techdesktop_preview_QemuNative_run(JNIEnv *env, jobject thiz, jstring l
             for (jsize j = 0; j < i; ++j) free(argv[j]);
             free(argv);
             (*env)->ReleaseStringUTFChars(env, library_path, path);
+            if (storage) (*env)->ReleaseStringUTFChars(env, storage_dir, storage);
+            if (base) (*env)->ReleaseStringUTFChars(env, base_dir, base);
             return (*env)->NewStringUTF(env, "Out of memory copying QEMU arguments.");
         }
     }
@@ -118,8 +120,8 @@ Java_com_techdesktop_preview_QemuNative_run(JNIEnv *env, jobject thiz, jstring l
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_techdesktop_preview_QemuNative_stop(JNIEnv *env, jclass clazz) {
-    (void) clazz;
+Java_com_techdesktop_preview_QemuNative_stop(JNIEnv *env, jobject thiz) {
+    (void) thiz;
     pthread_mutex_lock(&qemu_mutex);
     if (!qemu_running || qemu_handle == NULL) {
         pthread_mutex_unlock(&qemu_mutex);
