@@ -88,10 +88,15 @@ jobs:
         run: |
           set -euxo pipefail
           OUT="$GITHUB_WORKSPACE/techde/AndroidPreviewRuntime"
-          mkdir -p "$OUT/jniLibs/arm64-v8a" "$OUT/assets/qemu/roms"
+          mkdir -p "$OUT/jniLibs/arm64-v8a" "$OUT/assets/qemu/roms" "$OUT/assets/third_party"
           cp -av limbo-src/limbo-android-lib/src/main/jniLibs/arm64-v8a/*.so "$OUT/jniLibs/arm64-v8a/"
           cp -av limbo-src/limbo-android-x86/src/main/jniLibs/arm64-v8a/libqemu-system-x86_64.so "$OUT/jniLibs/arm64-v8a/"
           cp -av limbo-src/limbo-android-x86/src/main/assets/roms/. "$OUT/assets/qemu/roms/"
+          cp -av limbo-src/COPYING "$OUT/assets/third_party/Limbo-COPYING"
+          cp -av limbo-src/limbo-android-lib/src/main/jni/qemu/COPYING "$OUT/assets/third_party/QEMU-COPYING"
+          cp -av limbo-src/limbo-android-lib/src/main/jni/glib/COPYING "$OUT/assets/third_party/GLib-COPYING"
+          cp -av limbo-src/limbo-android-lib/src/main/jni/pixman/COPYING "$OUT/assets/third_party/Pixman-COPYING"
+          cp -av limbo-src/limbo-android-lib/src/main/jni/libffi/LICENSE "$OUT/assets/third_party/libffi-LICENSE"
           test -s "$OUT/jniLibs/arm64-v8a/libqemu-system-x86_64.so"
           test -s "$OUT/assets/qemu/roms/bios-256k.bin" || find "$OUT/assets/qemu/roms" -maxdepth 1 -type f -print
           (cd "$OUT" && sha256sum jniLibs/arm64-v8a/*.so > SHA256SUMS.txt)
