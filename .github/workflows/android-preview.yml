@@ -42,6 +42,19 @@ jobs:
           path: AndroidPreview/app/src/main
           if_no_artifact_found: warn
 
+      - name: Download and verify bundled Ubuntu 26.04.1 x86_64 installer
+        run: |
+          set -euo pipefail
+          mkdir -p AndroidPreview/app/src/main/assets/ubuntu
+          cd AndroidPreview/app/src/main/assets/ubuntu
+          base="https://releases.ubuntu.com/26.04.1"
+          file="ubuntu-26.04.1-live-server-amd64.iso"
+          curl --fail --location --retry 5 --retry-all-errors --output "$file" "$base/$file"
+          curl --fail --location --retry 5 --retry-all-errors --output SHA256SUMS "$base/SHA256SUMS"
+          grep " $file$" SHA256SUMS | sha256sum --check -
+          test "$(stat -c %s "$file")" -gt 2000000000
+          rm SHA256SUMS
+
       - name: Build debug APK
         working-directory: AndroidPreview
         run: gradle assembleDebug
