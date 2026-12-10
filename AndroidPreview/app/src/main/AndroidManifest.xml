@@ -8,8 +8,7 @@
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:label="techDE Preview"
         android:usesCleartextTraffic="false"
-        android:allowBackup="true"
-        android:extractNativeLibs="true">
+        android:allowBackup="true">
         <service
             android:name=".QemuForegroundService"
             android:exported="false"
