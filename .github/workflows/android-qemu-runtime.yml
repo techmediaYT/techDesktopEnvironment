@@ -70,6 +70,7 @@ jobs:
           USE_AAUDIO: "false"
           USE_KVM: "false"
           BUILD_THREADS: "2"
+          APP_ALLOW_MISSING_DEPS: "true"
         run: |
           set -euxo pipefail
           export NDK_ROOT="${ANDROID_SDK_ROOT}/ndk/23.2.8568313"
