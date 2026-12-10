@@ -77,11 +77,11 @@ class MainActivity : Activity() {
         ))
         page.addView(statusCard)
 
-        page.addView(sectionTitle("1 · Choose an x86_64 Linux installer"))
+        page.addView(sectionTitle("1 · Included Ubuntu installer"))
         val isoCard = card()
-        isoText = label("No installer ISO selected", 14, muted, false)
+        isoText = label("Preparing bundled Ubuntu 26.04.1 Server ISO…", 14, muted, false)
         isoCard.addView(isoText)
-        isoCard.addView(actionButton("Choose ISO file") {
+        isoCard.addView(actionButton("Choose a different ISO") {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "*/*"
@@ -165,6 +165,21 @@ class MainActivity : Activity() {
 
         setContentView(scroll)
         refresh()
+        if (!controller.status().installerSelected) {
+            isoText.text = "Copying bundled Ubuntu 26.04.1 installer to app storage…"
+            Thread({
+                try {
+                    controller.prepareBundledInstaller()
+                    runOnUiThread { toast("Bundled Ubuntu installer is ready."); refresh() }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        isoText.text = "Bundled installer unavailable: " + e.message
+                        toast("Could not prepare bundled Ubuntu ISO: " + e.message)
+                        refresh()
+                    }
+                }
+            }, "techde-bundled-iso").start()
+        }
     }
 
     override fun onResume() { super.onResume(); if (::statusText.isInitialized) refresh() }
