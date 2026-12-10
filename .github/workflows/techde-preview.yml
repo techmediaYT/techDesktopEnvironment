@@ -38,6 +38,7 @@ jobs:
   qemu-runtime:
     runs-on: windows-2022
     steps:
+      - uses: actions/checkout@v4
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -69,6 +70,21 @@ jobs:
           test -s preview-runtime/qemu/qemu-system-x86_64.exe
           test -s preview-runtime/qemu/qemu-img.exe
           test -d preview-runtime/share/qemu
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Publish standalone Windows app
+        shell: pwsh
+        run: |
+          dotnet publish preview/windows-app/TechDEPreview.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o preview-app
+          if ($LASTEXITCODE -ne 0) { throw "techDE Preview EXE publish failed" }
+          Copy-Item "preview-app/techDE Preview.exe" "preview-app/techDE Preview.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-app
+          path: preview-app/techDE Preview.exe
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: preview-qemu-runtime
@@ -89,6 +105,10 @@ jobs:
         with:
           name: preview-qemu-runtime
           path: preview/runtime
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-app
+          path: preview/windows
       - name: Upload portable Windows package contents
         uses: actions/upload-artifact@v4
         with:
