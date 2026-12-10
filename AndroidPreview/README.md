@@ -13,7 +13,7 @@ techDE Preview is intended to run tDE as it runs on a normal x86_64 PC, inside a
 - **Desktop:** XFCE first, as the development and recovery desktop. SDDM remains available so the user can select tDE after building and installing it.
 - **tDE workflow:** build and install the native `techDesktopEnvironment` source inside the x86_64 guest. Keep XFCE available if tDE fails.
 - **Display/input:** QEMU VNC bound to localhost, with an in-app raw-framebuffer viewer, touch pointer, hardware keyboard, Android soft-keyboard text entry and navigation-key controls.
-- **Storage:** persistent guest disk in app-private storage. The large guest disk is created/downloaded on first setup, not embedded in the APK.
+- **Storage:** persistent guest disk in app-private storage. The 24 GiB sparse guest disk is created on first setup and is not embedded in the APK.
 - **Graphics:** start with software rendering. Hardware-accelerated wlroots rendering on Android is a separate investigation and is not guaranteed by the initial emulator.
 
 ## Performance and compatibility
@@ -24,30 +24,34 @@ The first release does not claim GPU acceleration, usable audio, suspend/resume 
 
 ## Current implementation status
 
-**The Android app plumbing is implemented; the QEMU runtime is still being built and must pass CI before this becomes bootable.** Until that runtime artifact is bundled, the Start button remains unavailable.
+**The Android ARM64 QEMU runtime and APK build both pass CI.** The APK includes the x86_64 system-emulator shared library, its Android ARM64 dependencies, the JNI bridge and SeaBIOS ROM files. The APK has not yet been boot-tested on the physical tablet, so a successful build must not be mistaken for a verified running guest.
 
-Implemented in the Android project:
+Implemented:
 - A persistent 24 GiB sparse raw disk in app-private storage.
 - An Android document-picker flow that imports an x86_64 installer ISO into app storage.
-- A boot-source switch between the installer ISO and the installed guest disk, so the installer does not have to boot on every launch.
-- A native JNI bridge designed to load QEMU as an Android ARM64 shared library and run its system-emulation main loop on a worker thread.
-- A foreground service for a user-started VM.
-- QEMU arguments for Q35 + TCG, 4 virtual CPUs, 2 GiB guest RAM, virtio disk/network, USB tablet, VGA and localhost-only VNC.
-- An in-app RFB/VNC viewer requesting raw framebuffer updates, forwarding touch and hardware-keyboard events, and providing soft-keyboard text entry plus Esc/Tab/Enter/arrow controls.
-- Runtime assets and third-party notices are packaged separately from the APK source. The build workflow targets QEMU 5.1.0 from the pinned Limbo Android port, with its ARM64 dependencies and BIOS ROM data.
+- A boot-source switch between the installer ISO and the installed guest disk.
+- A native JNI bridge that loads QEMU as an Android ARM64 shared library and runs its system-emulation main loop on a worker thread.
+- A foreground service and partial wake lock for a user-started VM.
+- QEMU 5.1.0 from the pinned Limbo Android port, targeting x86_64 system emulation with TCG, Q35, virtio disk/network, USB tablet, standard VGA and localhost-only VNC.
+- An in-app RFB/VNC viewer with touch, hardware keyboard, Android soft-keyboard text entry and Esc/Tab/Enter/arrow controls.
+- Bundled BIOS ROMs, dependent shared libraries and third-party license texts.
 
-Still required before a verified guest release:
-1. Complete the Android ARM64 QEMU build and verify that the QEMU library exports the expected entry points and all dependent shared libraries are packaged.
-2. Build the APK with that runtime artifact, then test QEMU startup and VNC rendering on a physical ARM64 Android tablet.
-3. Install an x86_64 Ubuntu guest, add XFCE + SDDM, and verify building/installing tDE and selecting it as a session.
+To try it, install an x86_64 Ubuntu 26.04+ ISO (current tDE sources require Qt 6.5 or newer), create the virtual disk, and start in installer mode. After Ubuntu is installed, switch the boot source to the installed disk. Inside Ubuntu, install XFCE and SDDM, then build/install tDE from the native repository and select the tDE session at login.
+
+Still required before calling the guest verified:
+1. Boot the APK on a physical ARM64 Android tablet and verify QEMU startup, VNC display, touch and keyboard input.
+2. Complete an Ubuntu installation and verify the installed-disk boot path and user-mode networking.
+3. Verify XFCE + SDDM and build/install/select tDE inside the x86_64 guest.
 4. Add OVMF UEFI firmware and test it separately; the initial boot path uses SeaBIOS.
-5. Test long-running operation, clean shutdown, storage persistence and performance on the tablet.
+5. Test long-running operation, clean shutdown, storage persistence and actual performance.
 
-A successful APK compile alone does not prove that QEMU or the Linux guest works.
+**Graphics limitation:** this VM has no host GPU passthrough or virgl acceleration. Guest Mesa llvmpipe may provide software OpenGL, but tDE's Qt Quick effects and compositor performance are not guaranteed and may be very slow.
 
-## Build the current launcher shell
+A successful APK compile verifies packaging and native linking only; it does not prove that the VM boots or that tDE works inside the guest.
 
-Open this directory in Android Studio, or run:
+## Build techDE Preview for Android
+
+The Android GitHub Actions workflow automatically downloads the latest successful QEMU runtime artifact before building the APK. For a local Android Studio build, first extract the `techDE-Preview-QEMU-Android-arm64` workflow artifact into `app/src/main/` so its `jniLibs/` and `assets/` directories are present. Then run:
 
 ```sh
 gradle assembleDebug
