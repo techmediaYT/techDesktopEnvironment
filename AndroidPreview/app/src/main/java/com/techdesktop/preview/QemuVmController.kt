@@ -70,6 +70,7 @@ class QemuVmController(context: Context) {
         check(iso.isFile && iso.length() > 0) { "Select an x86_64 Linux installer ISO first." }
         check(disk.isFile && disk.length() >= MIN_DISK_BYTES) { "Create the virtual disk first." }
 
+        ensureFirmware()
         val roms = File(runtime, "roms")
         val args = arrayOf(
             "qemu-system-x86_64",
@@ -108,6 +109,32 @@ class QemuVmController(context: Context) {
         }, "techde-qemu-main-loop")
         vmThread = worker
         worker.start()
+    }
+
+
+    private fun ensureFirmware() {
+        val target = File(runtime, "roms")
+        target.mkdirs()
+        fun copyTree(assetPath: String, destination: File) {
+            val children = app.assets.list(assetPath) ?: emptyArray()
+            if (children.isEmpty()) {
+                try {
+                    app.assets.open(assetPath).use { input ->
+                        destination.parentFile?.mkdirs()
+                        destination.outputStream().use { output -> input.copyTo(output) }
+                    }
+                } catch (_: java.io.IOException) {
+                    // Empty asset directories are ignored; required BIOS files are validated below.
+                }
+            } else {
+                destination.mkdirs()
+                for (child in children) copyTree("$assetPath/$child", File(destination, child))
+            }
+        }
+        copyTree("qemu/roms", target)
+        check(File(target, "bios-256k.bin").isFile || File(target, "bios.bin").isFile) {
+            "The QEMU BIOS files are missing from this APK. Build and bundle the QEMU runtime first."
+        }
     }
 
     @Synchronized
