@@ -13,16 +13,16 @@ New-Item -ItemType Directory -Force -Path $Data | Out-Null
 $Disk = Join-Path $Data 'techde-preview.qcow2'
 $Seed = Join-Path $Data 'seed.iso'
 $Base = Join-Path $Data 'ubuntu-26.04-cloudimg-amd64.img'
-$BaseUrl = 'https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img'
+$BasePackage = Join-Path $Root 'assets\ubuntu-26.04-cloudimg-amd64.img'
+$SeedPackage = Join-Path $Root 'assets\seed.iso'
 $QemuImg = Join-Path $QemuDir 'qemu-img.exe'
 if (-not (Test-Path $QemuImg)) { $QemuImg = (Get-Command 'qemu-img.exe' -ErrorAction SilentlyContinue).Source }
 if (-not $QemuImg) { throw 'qemu-img.exe is missing from the QEMU runtime.' }
 $CloudLocalDs = Join-Path $QemuDir 'cloud-localds.exe'
 if (-not (Test-Path $CloudLocalDs)) { throw 'cloud-localds.exe is missing from runtime\qemu.' }
 if (-not (Test-Path $Base)) {
-    Write-Host 'Downloading official Ubuntu 26.04 cloud image (first run only)...'
-    Invoke-WebRequest -Uri $BaseUrl -OutFile ($Base + '.part')
-    Move-Item ($Base + '.part') $Base
+    if (-not (Test-Path $BasePackage)) { throw 'The packaged Ubuntu cloud image is missing from assets.' }
+    Copy-Item $BasePackage $Base
 }
 if (-not (Test-Path $Disk)) {
     Write-Host 'Creating the techDE Preview virtual disk...'
