@@ -28,7 +28,7 @@ The first release does not claim GPU acceleration, usable audio, suspend/resume 
 
 Implemented:
 - A persistent 24 GiB sparse raw disk in app-private storage.
-- An Android document-picker flow that imports an x86_64 installer ISO into app storage.
+- A bundled, checksum-verified Ubuntu 26.04.1 x86_64 Server installer ISO, copied into app-private storage on first launch. A document-picker remains available for choosing a different ISO.
 - A boot-source switch between the installer ISO and the installed guest disk.
 - A native JNI bridge that loads QEMU as an Android ARM64 shared library and runs its system-emulation main loop on a worker thread.
 - A foreground service and partial wake lock for a user-started VM.
@@ -36,7 +36,7 @@ Implemented:
 - An in-app RFB/VNC viewer with touch, hardware keyboard, Android soft-keyboard text entry and Esc/Tab/Enter/arrow controls.
 - Bundled BIOS ROMs, dependent shared libraries and third-party license texts.
 
-To try it, install an x86_64 Ubuntu 26.04+ ISO (current tDE sources require Qt 6.5 or newer), create the virtual disk, and start in installer mode. After Ubuntu is installed, switch the boot source to the installed disk. Inside Ubuntu, install XFCE and SDDM, then build/install tDE from the native repository and select the tDE session at login.
+The APK build downloads and verifies the official Ubuntu 26.04.1 x86_64 Server ISO (about 2.7 GiB) and embeds it as an uncompressed asset. On first launch the app copies it into private storage, so allow several additional gigabytes of free space. Create the virtual disk and start in installer mode. After installation, install XFCE and SDDM (current tDE sources require Qt 6.5 or newer), then build/install tDE. After Ubuntu is installed, switch the boot source to the installed disk. Inside Ubuntu, install XFCE and SDDM, then build/install tDE from the native repository and select the tDE session at login.
 
 Still required before calling the guest verified:
 1. Boot the APK on a physical ARM64 Android tablet and verify QEMU startup, VNC display, touch and keyboard input.
@@ -57,4 +57,4 @@ The Android GitHub Actions workflow automatically downloads the latest successfu
 gradle assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. It is several gigabytes because the Ubuntu installer ISO is bundled.
