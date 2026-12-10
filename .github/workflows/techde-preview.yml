@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   guest-assets:
@@ -75,9 +75,8 @@ jobs:
           test -s preview-runtime/qemu/qemu-system-x86_64.exe
           test -s preview-runtime/qemu/qemu-img.exe
           test -d preview-runtime/share/qemu
-          mkdir -p preview/windows-app
-          cp -a preview-runtime/. preview/windows-app/runtime/
           mkdir -p preview/windows-app/runtime preview/windows-app/assets
+          cp -a preview-runtime/. preview/windows-app/runtime/
           cp -a preview-assets/. preview/windows-app/assets/
       - name: Embed QEMU and Ubuntu assets into one payload archive
         shell: pwsh
@@ -107,7 +106,29 @@ jobs:
         with:
           name: preview-app
           path: preview/windows
-      - name: Upload portable Windows package contents
+      - name: Generate SHA-256 checksum
+        run: |
+          cd preview/windows
+          sha256sum "techDE Preview.exe" > "techDE Preview.exe.sha256"
+      - name: Publish direct-download prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: techde-preview-latest
+          target_commitish: feature/techde-preview
+          name: techDE Preview (latest development build)
+          body: |
+            Automated development build of techDE Preview.
+
+            Download **techDE Preview.exe** directly. This is the standalone Windows x64 executable with the portable QEMU runtime and Ubuntu guest assets embedded. No ZIP extraction is required.
+
+            The EXE is not yet verified on a physical Windows installation. This is a prerelease build.
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true
+          files: |
+            preview/windows/techDE Preview.exe
+            preview/windows/techDE Preview.exe.sha256
+      - name: Keep Actions artifact as backup
         uses: actions/upload-artifact@v4
         with:
           name: techDE-Preview-Single-EXE
