@@ -19,15 +19,18 @@ static void *qemu_handle = NULL;
 static int qemu_running = 0;
 
 JNIEXPORT jstring JNICALL
-Java_com_techdesktop_preview_QemuNative_run(JNIEnv *env, jclass clazz, jstring library_path, jobjectArray arguments) {
-    (void) clazz;
+Java_com_techdesktop_preview_QemuNative_run(JNIEnv *env, jobject thiz, jstring library_path, jstring storage_dir, jstring base_dir, jobjectArray arguments) {
     const char *path = (*env)->GetStringUTFChars(env, library_path, NULL);
     if (path == NULL) return (*env)->NewStringUTF(env, "Could not read QEMU library path.");
 
+    const char *storage = (*env)->GetStringUTFChars(env, storage_dir, NULL);
+    const char *base = (*env)->GetStringUTFChars(env, base_dir, NULL);
     jsize count = (*env)->GetArrayLength(env, arguments);
     char **argv = calloc((size_t) count + 1, sizeof(char *));
     if (argv == NULL) {
         (*env)->ReleaseStringUTFChars(env, library_path, path);
+        if (storage) (*env)->ReleaseStringUTFChars(env, storage_dir, storage);
+        if (base) (*env)->ReleaseStringUTFChars(env, base_dir, base);
         return (*env)->NewStringUTF(env, "Out of memory preparing QEMU arguments.");
     }
 
@@ -51,6 +54,8 @@ Java_com_techdesktop_preview_QemuNative_run(JNIEnv *env, jclass clazz, jstring l
         for (jsize i = 0; i < count; ++i) free(argv[i]);
         free(argv);
         (*env)->ReleaseStringUTFChars(env, library_path, path);
+        if (storage) (*env)->ReleaseStringUTFChars(env, storage_dir, storage);
+        if (base) (*env)->ReleaseStringUTFChars(env, base_dir, base);
         return (*env)->NewStringUTF(env, "QEMU is already running.");
     }
     void *handle = dlopen(path, RTLD_NOW | RTLD_LOCAL);
@@ -62,6 +67,8 @@ Java_com_techdesktop_preview_QemuNative_run(JNIEnv *env, jclass clazz, jstring l
         for (jsize i = 0; i < count; ++i) free(argv[i]);
         free(argv);
         (*env)->ReleaseStringUTFChars(env, library_path, path);
+        if (storage) (*env)->ReleaseStringUTFChars(env, storage_dir, storage);
+        if (base) (*env)->ReleaseStringUTFChars(env, base_dir, base);
         LOGE("%s", message);
         return (*env)->NewStringUTF(env, message);
     }
@@ -78,15 +85,23 @@ Java_com_techdesktop_preview_QemuNative_run(JNIEnv *env, jclass clazz, jstring l
         for (jsize i = 0; i < count; ++i) free(argv[i]);
         free(argv);
         (*env)->ReleaseStringUTFChars(env, library_path, path);
+        if (storage) (*env)->ReleaseStringUTFChars(env, storage_dir, storage);
+        if (base) (*env)->ReleaseStringUTFChars(env, base_dir, base);
         LOGE("%s", message);
         return (*env)->NewStringUTF(env, message);
     }
+
+    typedef void (*set_jni_fn)(JNIEnv *, jobject, jclass, const char *, const char *);
+    set_jni_fn set_jni = (set_jni_fn) dlsym(handle, "set_jni");
+    if (set_jni != NULL) set_jni(env, thiz, (*env)->GetObjectClass(env, thiz), storage, base);
 
     qemu_handle = handle;
     qemu_running = 1;
     pthread_mutex_unlock(&qemu_mutex);
 
     (*env)->ReleaseStringUTFChars(env, library_path, path);
+    if (storage) (*env)->ReleaseStringUTFChars(env, storage_dir, storage);
+    if (base) (*env)->ReleaseStringUTFChars(env, base_dir, base);
     init((int) count, argv, NULL);
     main_loop();
     cleanup();
