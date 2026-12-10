@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  package:
+  guest-assets:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
@@ -20,20 +20,67 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y cloud-image-utils
-      - name: Assemble portable preview bundle
+      - name: Prepare Ubuntu guest assets
         run: |
           set -euo pipefail
-          mkdir -p preview/assets
+          mkdir -p assets
           curl --fail --location --retry 3 \
             https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img \
-            -o preview/assets/ubuntu-26.04-cloudimg-amd64.img
-          cloud-localds preview/assets/seed.iso preview/cloud-init/user-data preview/cloud-init/meta-data
+            -o assets/ubuntu-26.04-cloudimg-amd64.img
+          cloud-localds assets/seed.iso preview/cloud-init/user-data preview/cloud-init/meta-data
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-guest-assets
+          path: assets/
+          if-no-files-found: error
+          retention-days: 7
+
+  qemu-runtime:
+    runs-on: windows-2022
+    steps:
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-qemu
+      - name: Stage portable QEMU runtime
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          mkdir -p preview-runtime/qemu preview-runtime/share
+          cp /mingw64/bin/qemu-system-x86_64.exe preview-runtime/qemu/
+          cp /mingw64/bin/qemu-img.exe preview-runtime/qemu/
+          cp /mingw64/bin/*.dll preview-runtime/qemu/
+          cp -a /mingw64/share/qemu preview-runtime/share/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-qemu-runtime
+          path: preview-runtime/
+          if-no-files-found: error
+          retention-days: 7
+
+  bundle:
+    needs: [guest-assets, qemu-runtime]
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-guest-assets
+          path: preview/assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-qemu-runtime
+          path: preview/runtime
+      - name: Assemble portable Windows package
+        run: |
+          set -euo pipefail
           mkdir -p dist
           cd preview
-          zip -r ../dist/techDE-Preview-linux-guest.zip README.md windows cloud-init assets
+          zip -r ../dist/techDE-Preview.zip README.md windows "Start techDE Preview.cmd" cloud-init assets runtime
       - uses: actions/upload-artifact@v4
         with:
           name: techDE-Preview
-          path: dist/techDE-Preview-linux-guest.zip
+          path: dist/techDE-Preview.zip
           if-no-files-found: error
           retention-days: 30
