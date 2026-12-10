@@ -23,6 +23,16 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
+      - name: Download latest verified Android QEMU runtime
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: android-qemu-runtime.yml
+          workflow_conclusion: success
+          branch: feature/android-techde-preview
+          name: techDE-Preview-QEMU-Android-arm64
+          path: AndroidPreview/app/src/main
+          if_no_artifact_found: warn
+
       - name: Build debug APK
         working-directory: AndroidPreview
         run: gradle assembleDebug
