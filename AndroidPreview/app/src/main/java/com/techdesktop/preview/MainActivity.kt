@@ -12,7 +12,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 
 class MainActivity : Activity() {
     private val backgroundColor = Color.rgb(13, 17, 29)
@@ -29,18 +28,15 @@ class MainActivity : Activity() {
         VmSession.controller ?: QemuVmController(this).also { VmSession.controller = it }
     }
 
-    private val chooseIso = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            try {
-                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) {}
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_ISO && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             Thread({
                 try {
                     controller.importInstaller(uri)
-                    runOnUiThread {
-                        toast("Installer ISO copied into app storage.")
-                        refresh()
-                    }
+                    runOnUiThread { toast("Installer ISO copied into app storage."); refresh() }
                 } catch (e: Exception) {
                     runOnUiThread { toast("ISO import failed: ${e.message}") }
                 }
@@ -84,7 +80,13 @@ class MainActivity : Activity() {
         isoText = label("No installer ISO selected", 14, muted, false)
         isoCard.addView(isoText)
         isoCard.addView(actionButton("Choose ISO file") {
-            chooseIso.launch(arrayOf("application/x-iso9660-image", "application/octet-stream", "*/*"))
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/x-iso9660-image", "application/octet-stream"))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            }
+            startActivityForResult(intent, REQUEST_ISO)
         })
         page.addView(isoCard)
 
@@ -200,6 +202,8 @@ class MainActivity : Activity() {
         gravity = Gravity.START
         setLineSpacing(dp(3).toFloat(), 1f)
     }
+
+    companion object { private const val REQUEST_ISO = 1001 }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
