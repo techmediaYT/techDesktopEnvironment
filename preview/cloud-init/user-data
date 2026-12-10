@@ -32,6 +32,9 @@ packages:
   - sddm
   - xserver-xorg
   - xserver-xorg-video-all
+  - xfce4
+  - xfce4-goodies
+  - xfce4-terminal
   - dbus-x11
 runcmd:
   - [ bash, -lc, "printf 'techDE ALL=(ALL) NOPASSWD:ALL\\n' > /etc/sudoers.d/techde-preview; chmod 0440 /etc/sudoers.d/techde-preview" ]
