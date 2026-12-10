@@ -83,6 +83,18 @@ jobs:
           sed -i '/include $(NDK_PROJECT_PATH)\/jni\/compat\/sdl-extensions\/Android.mk/d' Android.mk
           make limbo
 
+      - name: Verify the Android QEMU shared library
+        shell: bash
+        run: |
+          set -euxo pipefail
+          QEMU_LIB="limbo-src/limbo-android-x86/src/main/jniLibs/arm64-v8a/libqemu-system-x86_64.so"
+          file "$QEMU_LIB"
+          readelf -h "$QEMU_LIB" | grep -q "AArch64"
+          for symbol in qemu_init qemu_main_loop qemu_cleanup qemu_system_shutdown_request; do
+            nm -D "$QEMU_LIB" | grep -q " $symbol$"
+          done
+          find limbo-src/limbo-android-lib/src/main/jniLibs/arm64-v8a -maxdepth 1 -name '*.so' -printf '%f\n'
+
       - name: Assemble runtime payload
         shell: bash
         run: |
