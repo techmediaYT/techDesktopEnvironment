@@ -24,18 +24,22 @@ The first release must not claim GPU acceleration, usable audio, suspend/resume,
 
 ## Current implementation status
 
-**Not a working emulator yet.** The current Android project is a native launcher/status shell only. It does not include or launch QEMU, does not create a virtual disk, does not ship UEFI firmware, and does not boot a Linux guest. The app deliberately has no fake Start/Pause/Shutdown controls.
+**Not a bootable emulator release yet.** The Android app now has real VM setup and display plumbing, but the QEMU executable/runtime has not yet been built or bundled, so it cannot boot a guest at this point.
 
-The next engineering milestones are:
+Implemented in the Android project:
+- A persistent 24 GiB sparse raw disk in app-private storage.
+- An Android document-picker flow that imports an x86_64 installer ISO into app storage.
+- A QEMU process controller configured for Q35 + TCG, 4 virtual CPUs, 4 GiB RAM, virtio storage/network, USB tablet input and localhost-only VNC.
+- An in-app RFB/VNC viewer requesting raw framebuffer updates and forwarding touch and basic hardware-keyboard input.
+- QEMU is expected as a packaged ARM64 native executable in `libqemu-system-x86_64.so` under Android's extracted native-library directory; runtime data is kept separately under app-private storage.
 
-1. Build and package an ARM64 Android-compatible `qemu-system-x86_64` binary with TCG and the required block, network, USB-tablet and VNC components.
-2. Add and verify the required QEMU runtime data and x86_64 UEFI firmware. Audit all third-party licenses and notices.
-3. Implement an app-private persistent disk setup flow and a supervised QEMU process lifecycle.
-4. Implement an in-app VNC framebuffer viewer with touch, keyboard and mouse input.
-5. Boot and test an x86_64 Ubuntu guest on a physical ARM64 Android device.
-6. Add the XFCE-to-tDE build/install workflow inside that guest and verify SDDM session selection.
+Still required before this can boot:
+1. Build QEMU for Android ARM64/bionic with `x86_64-softmmu`, TCG, VNC, user-mode networking and the required storage devices. Package its complete shared-library closure and runtime data; do not use a Termux binary with Termux's hard-coded private paths.
+2. Include and verify x86_64 UEFI firmware (OVMF) and configure the VM to boot through it.
+3. Build and test the APK, then test QEMU startup and VNC rendering on a physical ARM64 Android tablet.
+4. Install an x86_64 Ubuntu guest, add XFCE + SDDM, and verify building/installing tDE and selecting it as a session.
 
-A successful Android APK build only verifies the launcher shell. It does not prove that the QEMU runtime or guest works.
+The current APK build verifies Android code compilation only. It does not prove QEMU or the guest works.
 
 ## Build the current launcher shell
 
