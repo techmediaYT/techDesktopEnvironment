@@ -1,0 +1,39 @@
+name: Build techDE Preview package
+
+on:
+  push:
+    branches: ["feature/techde-preview"]
+    paths:
+      - "preview/**"
+      - ".github/workflows/techde-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cloud-init image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cloud-image-utils
+      - name: Assemble portable preview bundle
+        run: |
+          set -euo pipefail
+          mkdir -p preview/assets
+          curl --fail --location --retry 3 \
+            https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img \
+            -o preview/assets/ubuntu-26.04-cloudimg-amd64.img
+          cloud-localds preview/assets/seed.iso preview/cloud-init/user-data preview/cloud-init/meta-data
+          mkdir -p dist
+          cd preview
+          zip -r ../dist/techDE-Preview-linux-guest.zip README.md windows cloud-init assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: techDE-Preview
+          path: dist/techDE-Preview-linux-guest.zip
+          if-no-files-found: error
+          retention-days: 30
