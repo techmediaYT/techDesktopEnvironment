@@ -36,14 +36,14 @@ class VncActivity : Activity() {
         display.requestFocus()
         Thread({
             var connected = false
-            repeat(30) {
+            for (attempt in 0 until 30) {
                 if (isFinishing) return@Thread
                 try {
                     java.net.Socket().use { socket ->
                         socket.connect(java.net.InetSocketAddress("127.0.0.1", 5900), 400)
                     }
                     connected = true
-                    return@repeat
+                    break
                 } catch (_: Exception) {
                     Thread.sleep(500)
                 }
