@@ -44,8 +44,32 @@ jobs:
           if_no_artifact_found: warn
 
       - name: Install Ubuntu cloud-image tools
+        shell: bash
         run: |
+          set -euo pipefail
+          . /etc/os-release
+          if [[ "${ID}" != "ubuntu" ]]; then
+            echo "Expected an Ubuntu GitHub runner, found: ${PRETTY_NAME}" >&2
+            exit 1
+          fi
+          # Some runner images may retain Microsoft's apt source while losing
+          # the Ubuntu archive entries. Restore the official Ubuntu repositories
+          # explicitly so qemu-utils and cloud-image-utils can be resolved.
+          sudo tee /etc/apt/sources.list.d/techde-ubuntu.sources >/dev/null <<EOF
+          Types: deb
+          URIs: http://archive.ubuntu.com/ubuntu
+          Suites: ${VERSION_CODENAME} ${VERSION_CODENAME}-updates
+          Components: main universe
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+          Types: deb
+          URIs: http://security.ubuntu.com/ubuntu
+          Suites: ${VERSION_CODENAME}-security
+          Components: main universe
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+          EOF
           sudo apt-get update
+          apt-cache policy qemu-utils cloud-image-utils
           sudo apt-get install -y qemu-utils cloud-image-utils
 
       - name: Prepare unattended Ubuntu 26.04 guest image
