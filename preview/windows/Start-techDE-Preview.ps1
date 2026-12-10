@@ -32,6 +32,6 @@ if (-not (Test-Path $Seed)) {
     Copy-Item $SeedPackage $Seed
 }
 Write-Host 'Starting techDE Preview. First boot provisions the Linux desktop and may take a while.'
-$QemuArgs = @('-L',(Join-Path $Root 'runtime\share\qemu'),'-name','techDE Preview','-machine','pc,accel=tcg','-cpu','qemu64,-apic','-no-hpet','-smp','2','-m','4096','-display','sdl,gl=off','-vga','virtio','-device','virtio-net-pci,netdev=n1','-netdev','user,id=n1','-drive',"if=virtio,format=qcow2,file=$Disk",'-drive',"file=$Seed,media=cdrom,readonly=on",'-boot','order=c','-rtc','base=utc','-no-reboot')
+$QemuArgs = @('-L',(Join-Path $Root 'runtime\share\qemu'),'-name','techDE Preview','-machine','pc,accel=tcg','-cpu','qemu64,-apic','-smp','2','-m','4096','-display','sdl,gl=off','-vga','virtio','-device','virtio-net-pci,netdev=n1','-netdev','user,id=n1','-drive',"if=virtio,format=qcow2,file=$Disk",'-drive',"file=$Seed,media=cdrom,readonly=on",'-boot','order=c','-rtc','base=utc','-no-reboot')
 & $Qemu @QemuArgs
 exit $LASTEXITCODE
