@@ -5,6 +5,7 @@ on:
     branches: ["feature/android-techde-preview"]
     paths:
       - "AndroidPreview/**"
+      - "preview/cloud-init/**"
       - ".github/workflows/android-preview.yml"
   workflow_dispatch:
 
@@ -42,18 +43,24 @@ jobs:
           path: AndroidPreview/app/src/main
           if_no_artifact_found: warn
 
-      - name: Download and verify bundled Ubuntu 26.04.1 x86_64 installer
+      - name: Install Ubuntu cloud-image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-utils cloud-image-utils
+
+      - name: Prepare unattended Ubuntu 26.04 guest image
         run: |
           set -euo pipefail
           mkdir -p AndroidPreview/app/src/main/assets/ubuntu
           cd AndroidPreview/app/src/main/assets/ubuntu
-          base="https://releases.ubuntu.com/26.04.1"
-          file="ubuntu-26.04.1-live-server-amd64.iso"
-          curl --fail --location --retry 5 --retry-all-errors --output "$file" "$base/$file"
-          curl --fail --location --retry 5 --retry-all-errors --output SHA256SUMS "$base/SHA256SUMS"
-          grep " $file$" SHA256SUMS | sha256sum --check -
-          test "$(stat -c %s "$file")" -gt 2000000000
-          rm SHA256SUMS
+          image="ubuntu-26.04-cloudimg-amd64.img"
+          curl --fail --location --retry 5 --retry-all-errors \
+            "https://cloud-images.ubuntu.com/releases/26.04/release/$image" -o "$image"
+          qemu-img info "$image"
+          qemu-img resize "$image" 24G
+          cloud-localds seed.iso "$GITHUB_WORKSPACE/preview/cloud-init/user-data" "$GITHUB_WORKSPACE/preview/cloud-init/meta-data"
+          test "$(stat -c %s "$image")" -gt 300000000
+          test "$(stat -c %s seed.iso)" -gt 1024
 
       - name: Build debug APK
         working-directory: AndroidPreview
