@@ -8,6 +8,9 @@
         android:usesCleartextTraffic="false"
         android:allowBackup="true">
         <activity
+            android:name=".VncActivity"
+            android:exported="false" />
+        <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:screenOrientation="unspecified"
