@@ -72,7 +72,7 @@ class MainActivity : Activity() {
         }
         statusCard.addView(statusText)
         statusCard.addView(label(
-            "The app can manage a persistent PC disk and display QEMU through its local VNC server. The separate Android ARM64 QEMU runtime still has to be built and installed before the VM can boot.",
+            "QEMU is bundled in this APK. The guest installer ISO and persistent PC disk are stored privately by the app. No separate QEMU installation or Android root access is needed.",
             13, muted, false
         ))
         page.addView(statusCard)
@@ -142,9 +142,9 @@ class MainActivity : Activity() {
 
         page.addView(sectionTitle("Guest configuration"))
         val guest = card()
-        guest.addView(label("Ubuntu x86_64 · XFCE · SDDM · tDE", 17, Color.WHITE, true))
+        guest.addView(label("Ubuntu 26.04+ x86_64 · XFCE · SDDM · tDE", 17, Color.WHITE, true))
         guest.addView(label(
-            "Install Ubuntu into the virtual disk. Use XFCE as the development and recovery desktop, then build and install techDesktopEnvironment inside the guest. SDDM remains the login manager so tDE can be selected as a session after installation.",
+            "Use an x86_64 Ubuntu 26.04+ installer; current tDE sources require Qt 6.5 or newer. Install XFCE as the development and recovery desktop and SDDM as the login manager. Then build and install tDE inside the guest and select its session at login. Keep XFCE available as the fallback.",
             13, muted, false
         ))
         page.addView(guest)
@@ -153,7 +153,7 @@ class MainActivity : Activity() {
         val performance = card()
         performance.addView(label("Software CPU translation", 17, Color.WHITE, true))
         performance.addView(label(
-            "The host tablet is ARM64 and the guest is x86_64. QEMU TCG translates guest CPU instructions, so performance—especially compiling tDE—will be significantly slower than a physical PC. The initial display is standard VGA over VNC; accelerated wlroots graphics are not included.",
+            "The host tablet is ARM64 and the guest is x86_64. QEMU TCG translates guest CPU instructions, so compiling tDE and running the desktop will be much slower than on a physical PC. The VM uses standard VGA over VNC, with no GPU passthrough or virgl acceleration. Guest Mesa llvmpipe may provide software OpenGL, but tDE's Qt Quick effects and compositor performance are not guaranteed.",
             13, muted, false
         ))
         page.addView(performance)
