@@ -7,6 +7,6 @@ package com.techdesktop.preview
 object QemuNative {
     init { System.loadLibrary("techde-vm") }
 
-    external fun run(libraryPath: String, arguments: Array<String>): String
+    external fun run(libraryPath: String, storageDirectory: String, baseDirectory: String, arguments: Array<String>): String
     external fun stop(): String
 }
