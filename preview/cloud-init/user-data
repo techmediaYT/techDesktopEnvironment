@@ -1,0 +1,37 @@
+#cloud-config
+users: []
+ssh_pwauth: false
+disable_root: true
+package_update: true
+package_upgrade: false
+packages:
+  - build-essential
+  - cmake
+  - pkg-config
+  - git
+  - wayland-protocols
+  - libwlroots-0.19-dev
+  - libpixman-1-dev
+  - qt6-base-dev
+  - qt6-base-private-dev
+  - qt6-declarative-dev
+  - qt6-wayland-dev
+  - qml6-module-qtquick
+  - qml6-module-qtquick-window
+  - qml6-module-qtquick-layouts
+  - qml6-module-qtquick-controls
+  - qml6-module-qtquick-effects
+  - dbus-daemon
+  - liblayershellqtinterface-dev
+  - sddm
+  - xserver-xorg
+  - xserver-xorg-video-all
+  - dbus-x11
+runcmd:
+  - [ bash, -lc, "useradd --create-home --shell /bin/bash --groups sudo techDE || true; echo 'techDE:tech.DE' | chpasswd; printf 'techDE ALL=(ALL) NOPASSWD:ALL\\n' > /etc/sudoers.d/techde-preview; chmod 0440 /etc/sudoers.d/techde-preview" ]
+  - [ bash, -lc, "git clone --depth 1 https://github.com/techmediaYT/techDesktopEnvironment.git /opt/techDesktopEnvironment" ]
+  - [ bash, -lc, "cmake -S /opt/techDesktopEnvironment -B /opt/techDesktopEnvironment/build -DCMAKE_BUILD_TYPE=Release -DTDE_ENABLE_BLUR=ON -DTDE_ENABLE_BACKGROUND_SAMPLING=ON -DTDE_ENABLE_TOPLEVEL_TRACKING=OFF && cmake --build /opt/techDesktopEnvironment/build --parallel 2 && cmake --install /opt/techDesktopEnvironment/build" ]
+  - [ bash, -lc, "install -d /usr/share/wayland-sessions; printf '[Desktop Entry]\\nName=tDE Moonlight\\nComment=tDE Preview Wayland session\\nExec=techcompositor-session\\nType=Application\\n' > /usr/share/wayland-sessions/techde.desktop" ]
+  - [ bash, -lc, "install -d /etc/sddm.conf.d; printf '[General]\\nDisplayServer=x11\\n' > /etc/sddm.conf.d/10-techde-preview.conf; printf '[Users]\\nRememberLastUser=true\\n' >> /etc/sddm.conf.d/10-techde-preview.conf" ]
+  - [ bash, -lc, "printf '\\nWLR_RENDERER=pixman\\nWLR_NO_HARDWARE_CURSORS=1\\n' >> /etc/environment; systemctl set-default graphical.target; systemctl enable sddm; touch /var/lib/techde-preview-provisioned" ]
+final_message: "techDE Preview guest provisioning finished. Select tDE Moonlight at the SDDM greeter."
