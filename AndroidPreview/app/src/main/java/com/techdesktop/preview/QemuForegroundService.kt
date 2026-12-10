@@ -23,9 +23,11 @@ class QemuForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            VmSession.controller?.stop()
             stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf(startId)
+            Thread({
+                VmSession.controller?.stop()
+                stopSelf(startId)
+            }, "techde-vm-stop-service").start()
             return START_NOT_STICKY
         }
 
