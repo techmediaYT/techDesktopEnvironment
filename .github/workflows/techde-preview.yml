@@ -89,15 +89,16 @@ jobs:
         with:
           name: preview-qemu-runtime
           path: preview/runtime
-      - name: Assemble portable Windows package
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          cd preview
-          zip -r ../dist/techDE-Preview.zip README.md windows "Start techDE Preview.cmd" cloud-init assets runtime
-      - uses: actions/upload-artifact@v4
+      - name: Upload portable Windows package contents
+        uses: actions/upload-artifact@v4
         with:
           name: techDE-Preview
-          path: dist/techDE-Preview.zip
+          path: |
+            preview/README.md
+            preview/windows/
+            preview/Start techDE Preview.cmd
+            preview/cloud-init/
+            preview/assets/
+            preview/runtime/
           if-no-files-found: error
           retention-days: 30
