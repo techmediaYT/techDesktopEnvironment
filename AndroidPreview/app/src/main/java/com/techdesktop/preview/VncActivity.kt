@@ -111,7 +111,7 @@ class VncActivity : Activity() {
                 else {
                     val log = VmSession.controller?.logFile()
                     val detail = try { if (log?.isFile == true) log.readText().take(500) else "" } catch (_: Exception) { "" }
-                    status.text = if (detail.isNotBlank()) detail else "QEMU did not open its VNC vncView. Check the runtime package."
+                    status.text = if (detail.isNotBlank()) detail else "QEMU did not open its VNC display. Check the runtime package."
                 }
             }
         }, "techde-vnc-wait").start()
