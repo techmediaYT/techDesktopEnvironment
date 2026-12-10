@@ -1,0 +1,13 @@
+--- a/limbo_compat_filesystem.c
++++ b/limbo_compat_filesystem.c
+@@
+ #ifdef ENABLE_ASF
+-	res = create_thread_close_fd(fd);
++	/* techDE Preview uses app-private filesystem paths, never SAF /content URIs.
++	 * Close ordinary POSIX descriptors directly. The upstream callback expects
++	 * a VMExecutor.close_fd(int) Java method and aborts when hosted by QemuNative.
++	 */
++	res = close(fd);
+ #else
+ 	res = close(fd);
+ #endif
