@@ -18,7 +18,8 @@ class QemuVmController(context: Context) {
     private val app = context.applicationContext
     private val root = File(app.filesDir, "techde-vm")
     private val runtime = File(app.filesDir, "qemu")
-    // Android permits packaged native executables from nativeLibraryDir; filesDir is data-only.\n    private val qemu = File(app.applicationInfo.nativeLibraryDir, "libqemu-system-x86_64.so")
+    // Android permits packaged native executables from nativeLibraryDir; filesDir is data-only.
+    private val qemu = File(app.applicationInfo.nativeLibraryDir, "libqemu-system-x86_64.so")
     private val disk = File(root, "ubuntu-x86_64.raw")
     private val iso = File(root, "installer.iso")
     private val log = File(root, "qemu.log")
