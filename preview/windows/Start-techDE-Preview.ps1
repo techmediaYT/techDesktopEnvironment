@@ -18,8 +18,6 @@ $SeedPackage = Join-Path $Root 'assets\seed.iso'
 $QemuImg = Join-Path $QemuDir 'qemu-img.exe'
 if (-not (Test-Path $QemuImg)) { $QemuImg = (Get-Command 'qemu-img.exe' -ErrorAction SilentlyContinue).Source }
 if (-not $QemuImg) { throw 'qemu-img.exe is missing from the QEMU runtime.' }
-$CloudLocalDs = Join-Path $QemuDir 'cloud-localds.exe'
-if (-not (Test-Path $CloudLocalDs)) { throw 'cloud-localds.exe is missing from runtime\qemu.' }
 if (-not (Test-Path $Base)) {
     if (-not (Test-Path $BasePackage)) { throw 'The packaged Ubuntu cloud image is missing from assets.' }
     Copy-Item $BasePackage $Base
