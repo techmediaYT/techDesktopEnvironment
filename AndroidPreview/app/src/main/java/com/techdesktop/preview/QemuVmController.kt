@@ -92,6 +92,9 @@ class QemuVmController(context: Context) {
             "-device", "usb-tablet",
             "-vga", "std",
             "-display", "none",
+            "-monitor", "none",
+            "-serial", "none",
+            "-parallel", "none",
             "-vnc", "127.0.0.1:0",
             "-no-reboot"
         )
