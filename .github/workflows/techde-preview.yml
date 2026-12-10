@@ -47,14 +47,22 @@ jobs:
         shell: msys2 {0}
         run: |
           set -euo pipefail
+          echo "MSYSTEM=${MSYSTEM:-unset} MINGW_PREFIX=${MINGW_PREFIX:-unset}"
+          pacman -Q mingw-w64-ucrt-x86_64-qemu mingw-w64-ucrt-x86_64-qemu-image-util
           mkdir -p preview-runtime/qemu preview-runtime/share
-          cp /ucrt64/bin/qemu-system-x86_64.exe preview-runtime/qemu/
-          cp /ucrt64/bin/qemu-img.exe preview-runtime/qemu/
-          cp /ucrt64/bin/*.dll preview-runtime/qemu/
-          cp -a /ucrt64/share/qemu preview-runtime/share/
+          # Resolve tools from the active MSYS2 environment instead of assuming
+          # /mingw64 or /ucrt64; the package layout differs between environments.
+          QEMU_SYSTEM="$(command -v qemu-system-x86_64)"
+          QEMU_IMG="$(command -v qemu-img)"
+          test -s "$QEMU_SYSTEM"
+          test -s "$QEMU_IMG"
+          cp "$QEMU_SYSTEM" preview-runtime/qemu/
+          cp "$QEMU_IMG" preview-runtime/qemu/
+          cp "$MINGW_PREFIX"/bin/*.dll preview-runtime/qemu/
+          cp -a "$MINGW_PREFIX"/share/qemu preview-runtime/share/
           # Keep the QEMU GTK/SDL display backend libraries alongside the executable.
           for exe in preview-runtime/qemu/*.exe; do
-            ldd "$exe" | awk '/=> \/ucrt64\// {print $3} /^\/ucrt64\// {print $1}' | sort -u | while read -r dep; do
+            ldd "$exe" | awk '/=> \/ucrt64\// {print $3} /^\/ucrt64\// {print $1} /=> \/mingw64\// {print $3} /^\/mingw64\// {print $1}' | sort -u | while read -r dep; do
               [ -f "$dep" ] && cp -n "$dep" preview-runtime/qemu/
             done
           done
