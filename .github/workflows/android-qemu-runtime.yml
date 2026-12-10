@@ -83,8 +83,22 @@ jobs:
           sed -i '/include $(NDK_PROJECT_PATH)\/jni\/compat\/sdl-extensions\/Android.mk/d' Android.mk
           # This app uses only private POSIX paths; bypass Limbo's VMExecutor JNI callback.
           COMPAT_FS="$GITHUB_WORKSPACE/limbo-src/limbo-android-lib/src/main/jni/compat/limbo_compat_filesystem.c"
-          sed -i "s/res = create_thread_close_fd(fd);/res = close(fd);/" "$COMPAT_FS"
-          ! grep -q "res = create_thread_close_fd(fd);" "$COMPAT_FS"
+          # The upstream close_fd() callback expects VMExecutor.close_fd(int).
+          # techDE Preview uses private POSIX files only, so never call into Java.
+          python3 - "$COMPAT_FS" <<'PY'
+          import pathlib, re, sys
+          path = pathlib.Path(sys.argv[1])
+          source = path.read_text()
+          pattern = r'int close_fd\(int fd\)\s*\{.*?\n\}'
+          replacement = 'int close_fd(int fd) {\n\treturn close(fd);\n}'
+          source, count = re.subn(pattern, replacement, source, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Could not replace Limbo close_fd() JNI callback")
+          source = source.replace('res = create_thread_close_fd(fd);', 'res = close(fd);')
+          path.write_text(source)
+          PY
+          ! grep -A3 -q 'int close_fd(int fd)' "$COMPAT_FS" || grep -A3 'int close_fd(int fd)' "$COMPAT_FS" | grep -q 'return close(fd);'
+          ! grep -q 'GetMethodID(env, cls, "close_fd"' "$COMPAT_FS"
           make limbo
 
       - name: Verify the Android QEMU shared library
