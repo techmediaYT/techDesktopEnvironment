@@ -39,7 +39,7 @@ jobs:
       - name: Install native build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y make autoconf automake git python3 binutils libtool libtool-bin pkg-config flex bison gettext texinfo rsync wget patch
+          sudo apt-get install -y make autoconf automake git python3 binutils libtool libtool-bin pkg-config flex bison gettext texinfo rsync wget patch gtk-doc-tools
 
       - name: Download pinned QEMU and dependency sources
         working-directory: limbo-src/limbo-android-lib/src/main/jni
