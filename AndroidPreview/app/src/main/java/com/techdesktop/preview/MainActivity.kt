@@ -10,22 +10,22 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
-    private val background = Color.rgb(13, 17, 29)
-    private val surface = Color.rgb(25, 32, 49)
+    private val backgroundColor = Color.rgb(13, 17, 29)
+    private val surfaceColor = Color.rgb(25, 32, 49)
     private val muted = Color.rgb(160, 174, 196)
     private val accent = Color.rgb(113, 190, 255)
     private val warning = Color.rgb(255, 190, 110)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = background
-        window.navigationBarColor = background
+        window.statusBarColor = backgroundColor
+        window.navigationBarColor = backgroundColor
         window.decorView.systemUiVisibility = 0
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(28), dp(22), dp(24))
-            setBackgroundColor(background)
+            setBackgroundColor(backgroundColor)
         }
         val scroll = ScrollView(this).apply { addView(page) }
 
@@ -105,7 +105,7 @@ class MainActivity : Activity() {
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(17), dp(16), dp(17), dp(16))
-        setBackgroundColor(surface)
+        setBackgroundColor(surfaceColor)
         val params = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         )
