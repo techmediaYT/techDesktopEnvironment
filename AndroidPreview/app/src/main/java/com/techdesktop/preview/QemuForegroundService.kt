@@ -56,7 +56,7 @@ class QemuForegroundService : Service() {
             .setContentText("The x86_64 virtual PC is active.")
             .setContentIntent(open)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Stop VM", stop).build())
+            .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause), "Stop VM", stop).build())
             .build()
     }
 
