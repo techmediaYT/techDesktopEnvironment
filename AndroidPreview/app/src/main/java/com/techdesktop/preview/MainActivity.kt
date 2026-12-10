@@ -22,6 +22,8 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var isoText: TextView
     private lateinit var diskText: TextView
+    private lateinit var bootModeText: TextView
+    private lateinit var switchBootButton: Button
     private lateinit var startButton: Button
     private lateinit var stopButton: Button
     private val controller: QemuVmController by lazy {
@@ -108,6 +110,14 @@ class MainActivity : Activity() {
 
         page.addView(sectionTitle("3 · Boot the PC"))
         val bootCard = card()
+        bootModeText = label("Boot mode: installer", 13, muted, false)
+        bootCard.addView(bootModeText)
+        switchBootButton = actionButton("Switch to installed system") {
+            val next = !controller.status().bootFromInstaller
+            controller.setBootFromInstaller(next)
+            refresh()
+        }
+        bootCard.addView(switchBootButton)
         startButton = actionButton("Start virtual PC") {
             try {
                 controller.start()
@@ -169,7 +179,10 @@ class MainActivity : Activity() {
         statusText.setTextColor(if (s.runtimeInstalled) accent else warning)
         isoText.text = if (s.installerSelected) "Installer ISO ready · ${FileSize.format(java.io.File(s.diskPath).parentFile?.resolve("installer.iso")?.length() ?: 0L)}" else "No installer ISO selected"
         diskText.text = if (s.diskCreated) "Persistent 24 GB virtual disk ready" else "Virtual disk not created · 24 GB sparse disk"
-        startButton.isEnabled = s.runtimeInstalled && s.installerSelected && s.diskCreated && !s.running
+        bootModeText.text = if (s.bootFromInstaller) "Boot mode: installer ISO" else "Boot mode: installed virtual disk"
+        switchBootButton.text = if (s.bootFromInstaller) "Switch to installed system" else "Switch back to installer ISO"
+        switchBootButton.isEnabled = s.installerSelected
+        startButton.isEnabled = s.runtimeInstalled && s.diskCreated && (!s.bootFromInstaller || s.installerSelected) && !s.running
         stopButton.isEnabled = s.running
     }
 
