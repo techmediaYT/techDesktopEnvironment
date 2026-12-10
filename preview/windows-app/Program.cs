@@ -58,13 +58,13 @@ internal sealed class PreviewForm : Form
 
     private void Write(string message)
     {
-        if (InvokeRequired) { BeginInvoke(() => Write(message)); return; }
+        if (InvokeRequired) { BeginInvoke(new Action(() => Write(message))); return; }
         log.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
     }
 
     private void SetStatus(string message)
     {
-        if (InvokeRequired) { BeginInvoke(() => SetStatus(message)); return; }
+        if (InvokeRequired) { BeginInvoke(new Action(() => SetStatus(message))); return; }
         status.Text = message;
     }
 
