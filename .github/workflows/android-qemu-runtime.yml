@@ -75,6 +75,8 @@ jobs:
           set -euxo pipefail
           export NDK_ROOT="${ANDROID_SDK_ROOT}/ndk/23.2.8568313"
           test -x "$NDK_ROOT/ndk-build"
+          # The VNC-only build does not use SDL; do not compile Limbo's SDL glue.
+          sed -i '/include $(NDK_PROJECT_PATH)\/jni\/compat\/sdl-extensions\/Android.mk/d' Android.mk
           make limbo
 
       - name: Assemble runtime payload
