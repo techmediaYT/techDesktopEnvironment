@@ -43,6 +43,28 @@ class QemuVmController(context: Context) {
         diskPath = disk.absolutePath
     )
 
+    /**
+     * Copies the bundled Ubuntu Server installer out of the APK on first launch.
+     * It is kept in app-private storage so QEMU can open it as a normal file.
+     */
+    fun prepareBundledInstaller() {
+        if (iso.isFile && iso.length() > 2_000_000_000L) return
+        root.mkdirs()
+        val temp = File(root, "installer.iso.part")
+        temp.delete()
+        app.assets.open("ubuntu/ubuntu-26.04.1-live-server-amd64.iso").use { input ->
+            FileOutputStream(temp).use { output -> input.copyTo(output) }
+        }
+        check(temp.length() > 2_000_000_000L) {
+            "The bundled Ubuntu installer is incomplete or missing."
+        }
+        if (!temp.renameTo(iso)) {
+            temp.copyTo(iso, overwrite = true)
+            temp.delete()
+        }
+        preferences.edit().putBoolean("boot_from_installer", true).apply()
+    }
+
     fun importInstaller(uri: Uri) {
         root.mkdirs()
         val temp = File(root, "installer.iso.part")
