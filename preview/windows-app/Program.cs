@@ -139,7 +139,7 @@ internal sealed class PreviewForm : Form
 
     private Process StartProcess(string exe, IEnumerable<string> args, bool redirect)
     {
-        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = !redirect };
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true };
         foreach (string arg in args) psi.ArgumentList.Add(arg);
         if (redirect) { psi.RedirectStandardOutput = true; psi.RedirectStandardError = true; }
         return Process.Start(psi) ?? throw new InvalidOperationException($"Could not start {Path.GetFileName(exe)}.");
