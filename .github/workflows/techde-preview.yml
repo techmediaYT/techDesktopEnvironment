@@ -83,11 +83,18 @@ jobs:
             done < <(find preview-runtime/qemu -maxdepth 1 -type f | sort)
             [ "$changed" -eq 1 ] || break
           done
+          # QEMU's UCRT64 build links against the MSYS2 ncurses runtime.
+          # It lives in /usr/bin, not /ucrt64/bin, and ldd cannot resolve it
+          # from the staged directory until it is copied explicitly.
+          test -f /usr/bin/libncursesw6.dll
+          cp -f /usr/bin/libncursesw6.dll preview-runtime/qemu/
+          # api-ms-win-* and ext-ms-win-* are Windows API-set contracts,
+          # not redistributable DLLs; the Windows loader resolves them itself.
           # Fail the package if any non-Windows DLL dependency remains unresolved.
           for bin in preview-runtime/qemu/*.exe; do
             ldd "$bin" | tee -a dependency-report.txt
           done
-          if grep -Eiq 'not found' dependency-report.txt; then
+          if grep -Ei 'not found' dependency-report.txt | grep -Eiv 'api-ms-win-|ext-ms-win-' | grep -q .; then
             cat dependency-report.txt
             echo "Unresolved QEMU DLL dependency detected."
             exit 1
