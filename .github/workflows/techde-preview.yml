@@ -36,6 +36,7 @@ jobs:
           retention-days: 7
 
   qemu-runtime:
+    needs: [guest-assets]
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -75,11 +76,13 @@ jobs:
           test -s preview-runtime/qemu/qemu-img.exe
           test -d preview-runtime/share/qemu
           mkdir -p preview/windows-app
-          cp -a preview-runtime preview/windows-app/runtime
-          cp -a preview-assets preview/windows-app/assets
-          cd preview/windows-app
-          7z a -tzip -mx=5 Bundle.zip runtime assets
-          cd ../..
+          cp -a preview-runtime/. preview/windows-app/runtime/
+          mkdir -p preview/windows-app/assets
+          cp -a preview-assets/. preview/windows-app/assets/
+      - name: Embed QEMU and Ubuntu assets into one payload archive
+        shell: pwsh
+        run: |
+          Compress-Archive -Path preview/windows-app/runtime,preview/windows-app/assets -DestinationPath preview/windows-app/Bundle.zip -CompressionLevel Fastest
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
@@ -107,10 +110,7 @@ jobs:
       - name: Upload portable Windows package contents
         uses: actions/upload-artifact@v4
         with:
-          name: techDE-Preview
-          path: |
-            preview/README.md
-            preview/Start techDE Preview.cmd
-            preview-app/techDE Preview.exe
+          name: techDE-Preview-Single-EXE
+          path: preview/windows/techDE Preview.exe
           if-no-files-found: error
           retention-days: 30
