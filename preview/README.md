@@ -9,8 +9,8 @@ techDE Preview is a portable Windows-hosted Linux development VM for working on 
 - Recommended: 8 GB host RAM. QEMU software emulation is slower than hardware acceleration.
 
 ## First launch
-1. Extract the package.
-2. Double-click `Start techDE Preview.cmd`.
+1. Download the single `techDE Preview.exe` and double-click it (or use the included CMD launcher).
+2. On first launch, the EXE extracts its embedded QEMU runtime, Ubuntu image, and cloud-init seed into `%LOCALAPPDATA%\\techDE Preview`. This can take a while and requires several GB of free space.
 3. First boot provisions Ubuntu, XFCE, SDDM, development dependencies, and the tDE source tree.
 4. Sign in at SDDM using:
    - Username: `techDE`
@@ -19,7 +19,7 @@ techDE Preview is a portable Windows-hosted Linux development VM for working on 
 
 The desktop includes **Build and Install tDE** for rebuilding after source changes. Once installed, select the tDE session in SDDM to test it; select XFCE to return to the development desktop.
 
-The VM disk is stored in `data/techde-preview.qcow2`. Delete `data/` to reset. Shut down Linux from its desktop before closing the VM window.
+The VM disk is stored in `%LOCALAPPDATA%\\techDE Preview\\data\\techde-preview.qcow2`. Delete that `data` folder to reset. Shut down Linux from its desktop before closing the VM window.
 
 ## Safety and limitations
 The login is a public demo credential. Do not reuse it or store sensitive personal data in this preview. Networking uses QEMU user-mode NAT with no inbound port forwarding. This is an experimental development environment, not a secure general-purpose Linux installation.

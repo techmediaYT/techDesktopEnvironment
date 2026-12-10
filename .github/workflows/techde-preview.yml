@@ -36,13 +36,19 @@ jobs:
           retention-days: 7
 
   qemu-runtime:
+    needs: [guest-assets]
     runs-on: windows-2022
     steps:
+      - uses: actions/checkout@v4
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
           update: true
           install: mingw-w64-ucrt-x86_64-qemu mingw-w64-ucrt-x86_64-qemu-image-util
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-guest-assets
+          path: preview-assets
       - name: Stage portable QEMU runtime
         shell: msys2 {0}
         run: |
@@ -69,10 +75,26 @@ jobs:
           test -s preview-runtime/qemu/qemu-system-x86_64.exe
           test -s preview-runtime/qemu/qemu-img.exe
           test -d preview-runtime/share/qemu
+          mkdir -p preview/windows-app
+          cp -a preview-runtime/. preview/windows-app/runtime/
+          mkdir -p preview/windows-app/runtime preview/windows-app/assets
+          cp -a preview-assets/. preview/windows-app/assets/
+      - name: Embed QEMU and Ubuntu assets into one payload archive
+        shell: pwsh
+        run: |
+          Compress-Archive -Path preview/windows-app/runtime,preview/windows-app/assets -DestinationPath preview/windows-app/Bundle.zip -CompressionLevel Fastest
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Publish standalone Windows app
+        shell: pwsh
+        run: |
+          dotnet publish preview/windows-app/TechDEPreview.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o preview-app
+          if ($LASTEXITCODE -ne 0) { throw "techDE Preview EXE publish failed" }
       - uses: actions/upload-artifact@v4
         with:
-          name: preview-qemu-runtime
-          path: preview-runtime/
+          name: preview-app
+          path: preview-app/techDE Preview.exe
           if-no-files-found: error
           retention-days: 7
 
@@ -83,21 +105,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: preview-guest-assets
-          path: preview/assets
-      - uses: actions/download-artifact@v4
+          name: preview-app
+          path: preview/windows
+      - name: Upload portable Windows package contents
+        uses: actions/upload-artifact@v4
         with:
-          name: preview-qemu-runtime
-          path: preview/runtime
-      - name: Assemble portable Windows package
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          cd preview
-          zip -r ../dist/techDE-Preview.zip README.md windows "Start techDE Preview.cmd" cloud-init assets runtime
-      - uses: actions/upload-artifact@v4
-        with:
-          name: techDE-Preview
-          path: dist/techDE-Preview.zip
+          name: techDE-Preview-Single-EXE
+          path: preview/windows/techDE Preview.exe
           if-no-files-found: error
           retention-days: 30

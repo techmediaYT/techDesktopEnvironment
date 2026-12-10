@@ -1,5 +1,11 @@
 #cloud-config
-users: []
+users:
+  - name: techDE
+    gecos: techDE Preview
+    groups: [sudo]
+    shell: /bin/bash
+    lock_passwd: false
+    passwd: "$6$tDEpreview$oH/ePUZwIzUZJWWUHCUzYFADZeyfs.zd1ejtjbBFUOFXoCNciQrB0/4DBPNtOn69aMLFWxxnU8lxn8dXx8tG90"
 ssh_pwauth: false
 disable_root: false
 package_update: true
@@ -28,7 +34,7 @@ packages:
   - xserver-xorg-video-all
   - dbus-x11
 runcmd:
-  - [ bash, -lc, "useradd --create-home --shell /bin/bash --groups sudo techDE || true; echo 'techDE:tech.DE' | chpasswd; printf 'techDE ALL=(ALL) NOPASSWD:ALL\\n' > /etc/sudoers.d/techde-preview; chmod 0440 /etc/sudoers.d/techde-preview" ]
+  - [ bash, -lc, "printf 'techDE ALL=(ALL) NOPASSWD:ALL\\n' > /etc/sudoers.d/techde-preview; chmod 0440 /etc/sudoers.d/techde-preview" ]
   - [ bash, -lc, "git clone --depth 1 https://github.com/techmediaYT/techDesktopEnvironment.git /opt/techDesktopEnvironment" ]
   - [ bash, -lc, "cmake -S /opt/techDesktopEnvironment -B /opt/techDesktopEnvironment/build -DCMAKE_BUILD_TYPE=Release -DTDE_ENABLE_BLUR=ON -DTDE_ENABLE_BACKGROUND_SAMPLING=ON -DTDE_ENABLE_TOPLEVEL_TRACKING=OFF && cmake --build /opt/techDesktopEnvironment/build --parallel 2 && cmake --install /opt/techDesktopEnvironment/build" ]
   - [ bash, -lc, "install -d /etc/sddm.conf.d; printf '[General]\\nDisplayServer=x11\\n' > /etc/sddm.conf.d/10-techde-preview.conf; printf '[Users]\\nRememberLastUser=true\\n' >> /etc/sddm.conf.d/10-techde-preview.conf" ]
