@@ -77,7 +77,7 @@ jobs:
           test -d preview-runtime/share/qemu
           mkdir -p preview/windows-app
           cp -a preview-runtime/. preview/windows-app/runtime/
-          mkdir -p preview/windows-app/assets
+          mkdir -p preview/windows-app/runtime preview/windows-app/assets
           cp -a preview-assets/. preview/windows-app/assets/
       - name: Embed QEMU and Ubuntu assets into one payload archive
         shell: pwsh
