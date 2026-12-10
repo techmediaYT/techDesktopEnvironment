@@ -55,7 +55,7 @@ jobs:
           cd AndroidPreview/app/src/main/assets/ubuntu
           image="ubuntu-26.04-cloudimg-amd64.img"
           curl --fail --location --retry 5 --retry-all-errors \
-            "https://cloud-images.ubuntu.com/releases/26.04/release/$image" -o "$image"
+            "https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img" -o "$image"
           qemu-img info "$image"
           qemu-img resize "$image" 24G
           cloud-localds seed.iso "$GITHUB_WORKSPACE/preview/cloud-init/user-data" "$GITHUB_WORKSPACE/preview/cloud-init/meta-data"
