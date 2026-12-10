@@ -1,0 +1,103 @@
+name: Build techDE Preview package
+
+on:
+  push:
+    branches: ["feature/techde-preview"]
+    paths:
+      - "preview/**"
+      - ".github/workflows/techde-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guest-assets:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cloud-init image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cloud-image-utils
+      - name: Prepare Ubuntu guest assets
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          curl --fail --location --retry 3 \
+            https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img \
+            -o assets/ubuntu-26.04-cloudimg-amd64.img
+          cloud-localds assets/seed.iso preview/cloud-init/user-data preview/cloud-init/meta-data
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-guest-assets
+          path: assets/
+          if-no-files-found: error
+          retention-days: 7
+
+  qemu-runtime:
+    runs-on: windows-2022
+    steps:
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: mingw-w64-ucrt-x86_64-qemu mingw-w64-ucrt-x86_64-qemu-image-util
+      - name: Stage portable QEMU runtime
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          echo "MSYSTEM=${MSYSTEM:-unset} MINGW_PREFIX=${MINGW_PREFIX:-unset}"
+          pacman -Q mingw-w64-ucrt-x86_64-qemu mingw-w64-ucrt-x86_64-qemu-image-util
+          mkdir -p preview-runtime/qemu preview-runtime/share
+          # Resolve tools from the active MSYS2 environment instead of assuming
+          # /mingw64 or /ucrt64; the package layout differs between environments.
+          QEMU_SYSTEM="$(command -v qemu-system-x86_64)"
+          QEMU_IMG="$(command -v qemu-img)"
+          test -s "$QEMU_SYSTEM"
+          test -s "$QEMU_IMG"
+          cp "$QEMU_SYSTEM" preview-runtime/qemu/
+          cp "$QEMU_IMG" preview-runtime/qemu/
+          cp "$MINGW_PREFIX"/bin/*.dll preview-runtime/qemu/
+          cp -a "$MINGW_PREFIX"/share/qemu preview-runtime/share/
+          # Keep the QEMU GTK/SDL display backend libraries alongside the executable.
+          for exe in preview-runtime/qemu/*.exe; do
+            ldd "$exe" | awk '/=> \/ucrt64\// {print $3} /^\/ucrt64\// {print $1} /=> \/mingw64\// {print $3} /^\/mingw64\// {print $1}' | sort -u | while read -r dep; do
+              [ -f "$dep" ] && cp -n "$dep" preview-runtime/qemu/
+            done
+          done
+          test -s preview-runtime/qemu/qemu-system-x86_64.exe
+          test -s preview-runtime/qemu/qemu-img.exe
+          test -d preview-runtime/share/qemu
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-qemu-runtime
+          path: preview-runtime/
+          if-no-files-found: error
+          retention-days: 7
+
+  bundle:
+    needs: [guest-assets, qemu-runtime]
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-guest-assets
+          path: preview/assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-qemu-runtime
+          path: preview/runtime
+      - name: Assemble portable Windows package
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cd preview
+          zip -r ../dist/techDE-Preview.zip README.md windows "Start techDE Preview.cmd" cloud-init assets runtime
+      - uses: actions/upload-artifact@v4
+        with:
+          name: techDE-Preview
+          path: dist/techDE-Preview.zip
+          if-no-files-found: error
+          retention-days: 30
