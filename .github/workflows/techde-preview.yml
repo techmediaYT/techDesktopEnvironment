@@ -78,7 +78,6 @@ jobs:
         run: |
           dotnet publish preview/windows-app/TechDEPreview.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o preview-app
           if ($LASTEXITCODE -ne 0) { throw "techDE Preview EXE publish failed" }
-          Copy-Item "preview-app/techDE Preview.exe" "preview-app/techDE Preview.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: preview-app
