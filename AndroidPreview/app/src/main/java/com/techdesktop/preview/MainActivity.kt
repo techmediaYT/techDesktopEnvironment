@@ -120,10 +120,10 @@ class MainActivity : Activity() {
             }
         }
         stopButton = actionButton("Shut down virtual PC") {
+            startService(Intent(this, QemuForegroundService::class.java).setAction(QemuForegroundService.ACTION_STOP))
             Thread({
-                startService(Intent(this, QemuForegroundService::class.java).setAction(QemuForegroundService.ACTION_STOP))
-                controller.stop()
-                runOnUiThread { toast("Virtual PC stopped."); refresh() }
+                Thread.sleep(1000)
+                runOnUiThread { toast("Shutdown requested."); refresh() }
             }, "techde-vm-stop").start()
         }
         bootCard.addView(startButton)
