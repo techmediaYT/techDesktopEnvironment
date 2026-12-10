@@ -119,7 +119,8 @@ internal sealed class PreviewForm : Form
                 int code = await RunQemuAsync(qemuExe, common, "whpx");
                 if (closing) return;
                 Write($"WHPX QEMU exited with code {code}.");
-                Write("Falling back to software emulation (TCG).");
+                if (code == 0) { SetStatus("VM stopped."); return; }
+                Write("WHPX failed. Falling back to software emulation (TCG).");
             }
             else Write("WHPX is unavailable; using software emulation (TCG).");
 
