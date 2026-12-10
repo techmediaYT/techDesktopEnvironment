@@ -4,12 +4,11 @@ techDE Preview is a portable QEMU virtual machine for trying the real tDE Linux 
 
 ## Host requirements
 - 64-bit Windows 10/11.
-- QEMU for Windows x86-64, including its runtime DLLs and `qemu-img.exe`.
-- `cloud-localds.exe` to create the first-boot cloud-init seed ISO.
+- No separate QEMU installation is needed; the release bundle includes a portable QEMU runtime.
 - Internet access for the first guest boot.
 - Recommended: 8 GB host RAM and 4 CPU cores available. Software emulation is slower than hardware acceleration.
 
-No Windows driver, service, hypervisor, or kernel component is installed. QEMU runs as a normal user process. Place the QEMU tools in `runtime/qemu/`.
+No Windows driver, service, hypervisor, or kernel component is installed. The bundled QEMU runtime runs as a normal user process.
 
 ## Start
 1. Extract the package.
