@@ -32,6 +32,22 @@ if (-not (Test-Path $Seed)) {
     Copy-Item $SeedPackage $Seed
 }
 Write-Host 'Starting techDE Preview. First boot provisions the Linux desktop and may take a while.'
-$QemuArgs = @('-L',(Join-Path $Root 'runtime\share\qemu'),'-name','techDE Preview','-machine','pc,accel=tcg','-cpu','qemu64,-apic','-smp','2','-m','4096','-display','sdl,gl=off','-vga','virtio','-device','virtio-net-pci,netdev=n1','-netdev','user,id=n1','-drive',"if=virtio,format=qcow2,file=$Disk",'-drive',"file=$Seed,media=cdrom,readonly=on",'-boot','order=c','-rtc','base=utc','-no-reboot')
-& $Qemu @QemuArgs
+$QemuCommonArgs = @('-L',(Join-Path $Root 'runtime\share\qemu'),'-name','techDE Preview','-cpu','qemu64,-apic','-smp','2','-m','4096','-display','sdl,gl=off','-vga','virtio','-device','virtio-net-pci,netdev=n1','-netdev','user,id=n1','-drive',"if=virtio,format=qcow2,file=$Disk",'-drive',"file=$Seed,media=cdrom,readonly=on",'-boot','order=c','-rtc','base=utc','-no-reboot')
+
+# Prefer Windows Hypervisor Platform when this QEMU build supports it.
+# WHPX is only used when Windows already has the platform available; no
+# driver, service, or administrator installation is performed here.
+$AccelHelp = (& $Qemu '-accel' 'help' 2>&1 | Out-String)
+$WHPXAvailable = $AccelHelp -match '(?im)^\s*whpx\s*
+if ($WHPXAvailable) {
+    Write-Host 'WHPX support detected. Trying hardware-accelerated virtualization...'
+    & $Qemu @('-machine','pc,accel=whpx') @QemuCommonArgs
+    $WHPXExitCode = $LASTEXITCODE
+    if ($WHPXExitCode -eq 0) { exit 0 }
+    Write-Warning "WHPX could not run this VM (exit code $WHPXExitCode). Falling back to software emulation."
+} else {
+    Write-Host 'WHPX is not available in this portable QEMU build or Windows installation; using software emulation.'
+}
+
+& $Qemu @('-machine','pc,accel=tcg') @QemuCommonArgs
 exit $LASTEXITCODE
