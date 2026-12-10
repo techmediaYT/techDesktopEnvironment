@@ -99,7 +99,7 @@ class QemuVmController(context: Context) {
         check(running.compareAndSet(false, true)) { "The virtual machine is already starting." }
         val worker = Thread({
             try {
-                val result = QemuNative.run(qemu.absolutePath, args)
+                val result = QemuNative.run(qemu.absolutePath, root.absolutePath, runtime.absolutePath, args)
                 log.writeText(result)
             } catch (e: Throwable) {
                 log.writeText("QEMU native bridge failed: ${e.message}")
