@@ -50,7 +50,9 @@ class QemuVmController(context: Context) {
             requireNotNull(input) { "Android could not open the selected ISO." }
             FileOutputStream(temp).use { output -> input.copyTo(output) }
         }
-        require(temp.length() > 128L * 1024L * 1024L) { "The selected file is too small to be a Linux installer ISO." }
+        require(temp.length() > 128L * 1024L * 1024L) {
+            "The selected file is too small to be a Linux installer ISO."
+        }
         if (!temp.renameTo(iso)) {
             temp.copyTo(iso, overwrite = true)
             temp.delete()
@@ -72,11 +74,11 @@ class QemuVmController(context: Context) {
     @Synchronized
     fun start() {
         check(!running.get()) { "The virtual machine is already running." }
-        check(qemu.isFile) {
-            "The Android ARM64 QEMU runtime is not packaged in this APK yet."
-        }
+        check(qemu.isFile) { "The Android ARM64 QEMU runtime is not packaged in this APK yet." }
         val bootFromInstaller = preferences.getBoolean("boot_from_installer", true)
-        check(!bootFromInstaller || (iso.isFile && iso.length() > 0)) { "Select an x86_64 Linux installer ISO first, or switch to the installed system." }
+        check(!bootFromInstaller || (iso.isFile && iso.length() > 0)) {
+            "Select an x86_64 Linux installer ISO first, or switch to the installed system."
+        }
         check(disk.isFile && disk.length() >= MIN_DISK_BYTES) { "Create the virtual disk first." }
 
         ensureFirmware()
@@ -110,6 +112,75 @@ class QemuVmController(context: Context) {
             "-monitor", "none",
             "-serial", "none",
             "-parallel", "none",
-            "-vnc", "127.0.0.1:0",
-            "-no-reboot"
+            "-vnc", "127.0.0.1:0"
         ))
+
+        check(running.compareAndSet(false, true)) { "The virtual machine is already starting." }
+        vmThread = Thread({
+            try {
+                val result = QemuNative.run(
+                    qemu.absolutePath,
+                    root.absolutePath,
+                    runtime.absolutePath,
+                    args.toTypedArray()
+                )
+                log.writeText(result)
+            } catch (e: Throwable) {
+                log.writeText("QEMU native bridge failed: ${e.message}")
+            } finally {
+                running.set(false)
+            }
+        }, "techde-qemu-main-loop").also { it.start() }
+    }
+
+    private fun ensureFirmware() {
+        val target = File(runtime, "roms")
+        val expectedBios = File(target, "bios-256k.bin")
+        val runtimeVersion = "limbo-qemu-5.1.0-887c6a68"
+        if (preferences.getString("roms_version", "") == runtimeVersion && expectedBios.isFile) return
+
+        target.deleteRecursively()
+        target.mkdirs()
+
+        fun copyTree(assetPath: String, destination: File) {
+            val children = app.assets.list(assetPath) ?: emptyArray()
+            if (children.isEmpty()) {
+                try {
+                    app.assets.open(assetPath).use { input ->
+                        destination.parentFile?.mkdirs()
+                        destination.outputStream().use { output -> input.copyTo(output) }
+                    }
+                } catch (_: java.io.IOException) {
+                    // Ignore empty asset directories; required BIOS files are checked below.
+                }
+            } else {
+                destination.mkdirs()
+                for (child in children) copyTree("$assetPath/$child", File(destination, child))
+            }
+        }
+
+        copyTree("qemu/roms", target)
+        check(expectedBios.isFile) {
+            "The QEMU BIOS files are missing from this APK. Rebuild with the Android QEMU runtime artifact."
+        }
+        preferences.edit().putString("roms_version", runtimeVersion).apply()
+    }
+
+    @Synchronized
+    fun stop() {
+        if (!running.get()) return
+        try {
+            QemuNative.stop()
+            vmThread?.join(10000)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+    }
+
+    fun logFile() = log
+    fun diskFile() = disk
+
+    companion object {
+        const val MIN_DISK_BYTES = 24L * 1024L * 1024L * 1024L
+    }
+}
