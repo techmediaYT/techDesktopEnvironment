@@ -1,0 +1,122 @@
+name: Build techDE Preview QEMU runtime
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feature/android-techde-preview"]
+    paths:
+      - ".github/workflows/android-qemu-runtime.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-qemu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout techDE
+        uses: actions/checkout@v4
+        with:
+          path: techde
+
+      - name: Checkout Limbo Android QEMU port
+        uses: actions/checkout@v4
+        with:
+          repository: limboemu/limbo
+          ref: 887c6a68cd6b414377d7f8071bc12bbc16e59809
+          path: limbo-src
+
+      - name: Install Android NDK and build dependencies
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "ndk;23.2.8568313 platform-tools"
+
+      - name: Install native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make autoconf automake git python3 binutils libtool libtool-bin pkg-config flex bison gettext texinfo rsync wget patch gtk-doc-tools
+
+      - name: Download pinned QEMU and dependency sources
+        working-directory: limbo-src/limbo-android-lib/src/main/jni
+        shell: bash
+        run: |
+          set -euxo pipefail
+          curl -fL https://download.qemu.org/qemu-5.1.0.tar.xz -o /tmp/qemu.tar.xz
+          tar -xf /tmp/qemu.tar.xz
+          mv qemu-5.1.0 qemu
+          curl -fL https://ftp.gnome.org/pub/GNOME/sources/glib/2.56/glib-2.56.1.tar.xz -o /tmp/glib.tar.xz
+          tar -xf /tmp/glib.tar.xz
+          mv glib-2.56.1 glib
+          curl -fL https://sourceware.org/pub/libffi/libffi-3.3.tar.gz -o /tmp/libffi.tar.gz
+          tar -xf /tmp/libffi.tar.gz
+          mv libffi-3.3 libffi
+          curl -fL https://www.cairographics.org/releases/pixman-0.40.0.tar.gz -o /tmp/pixman.tar.gz
+          tar -xf /tmp/pixman.tar.gz
+          mv pixman-0.40.0 pixman
+          patch -d qemu -p1 < patches/qemu-5.1.0.patch
+          patch -d glib -p1 < patches/glib-2.56.1.patch
+
+      - name: Build ARM64 Android QEMU x86_64 system emulator
+        working-directory: limbo-src/limbo-android-lib/src/main/jni
+        shell: bash
+        env:
+          NDK_ROOT: ${{ github.workspace }}/android-sdk/ndk/23.2.8568313
+          BUILD_HOST: arm64-v8a
+          BUILD_GUEST: x86_64-softmmu
+          USE_QEMU_VERSION: "5.1.0"
+          USE_SDL: "false"
+          USE_SDL_AUDIO: "false"
+          USE_AAUDIO: "false"
+          USE_KVM: "false"
+          BUILD_THREADS: "2"
+          APP_ALLOW_MISSING_DEPS: "true"
+        run: |
+          set -euxo pipefail
+          export NDK_ROOT="${ANDROID_SDK_ROOT}/ndk/23.2.8568313"
+          test -x "$NDK_ROOT/ndk-build"
+          # The VNC-only build does not use SDL; do not compile Limbo's SDL glue.
+          sed -i '/include $(NDK_PROJECT_PATH)\/jni\/compat\/sdl-extensions\/Android.mk/d' Android.mk
+          make limbo
+
+      - name: Verify the Android QEMU shared library
+        shell: bash
+        run: |
+          set -euxo pipefail
+          QEMU_LIB="limbo-src/limbo-android-x86/src/main/jniLibs/arm64-v8a/libqemu-system-x86_64.so"
+          file "$QEMU_LIB"
+          readelf -h "$QEMU_LIB" | grep -q "AArch64"
+          for symbol in qemu_init qemu_main_loop qemu_cleanup qemu_system_shutdown_request; do
+            nm -D "$QEMU_LIB" | grep -q " $symbol$"
+          done
+          find limbo-src/limbo-android-lib/src/main/jniLibs/arm64-v8a -maxdepth 1 -name '*.so' -printf '%f\n'
+
+      - name: Assemble runtime payload
+        shell: bash
+        run: |
+          set -euxo pipefail
+          OUT="$GITHUB_WORKSPACE/techde/AndroidPreviewRuntime"
+          mkdir -p "$OUT/jniLibs/arm64-v8a" "$OUT/assets/qemu/roms" "$OUT/assets/third_party"
+          cp -av limbo-src/limbo-android-lib/src/main/jniLibs/arm64-v8a/*.so "$OUT/jniLibs/arm64-v8a/"
+          cp -av limbo-src/limbo-android-x86/src/main/jniLibs/arm64-v8a/libqemu-system-x86_64.so "$OUT/jniLibs/arm64-v8a/"
+          cp -av limbo-src/limbo-android-x86/src/main/assets/roms/. "$OUT/assets/qemu/roms/"
+          cp -av limbo-src/COPYING "$OUT/assets/third_party/Limbo-COPYING"
+          cp -av limbo-src/limbo-android-lib/src/main/jni/qemu/COPYING "$OUT/assets/third_party/QEMU-COPYING"
+          cp -av limbo-src/limbo-android-lib/src/main/jni/glib/COPYING "$OUT/assets/third_party/GLib-COPYING"
+          cp -av limbo-src/limbo-android-lib/src/main/jni/pixman/COPYING "$OUT/assets/third_party/Pixman-COPYING"
+          cp -av limbo-src/limbo-android-lib/src/main/jni/libffi/LICENSE "$OUT/assets/third_party/libffi-LICENSE"
+          test -s "$OUT/jniLibs/arm64-v8a/libqemu-system-x86_64.so"
+          test -s "$OUT/assets/qemu/roms/bios-256k.bin" || find "$OUT/assets/qemu/roms" -maxdepth 1 -type f -print
+          (cd "$OUT" && sha256sum jniLibs/arm64-v8a/*.so > SHA256SUMS.txt)
+
+      - name: Upload Android QEMU runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: techDE-Preview-QEMU-Android-arm64
+          path: techde/AndroidPreviewRuntime/
+          if-no-files-found: error
+          retention-days: 30

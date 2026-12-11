@@ -7,7 +7,7 @@ users:
     lock_passwd: false
     passwd: "$6$tDEpreview$oH/ePUZwIzUZJWWUHCUzYFADZeyfs.zd1ejtjbBFUOFXoCNciQrB0/4DBPNtOn69aMLFWxxnU8lxn8dXx8tG90"
 ssh_pwauth: false
-disable_root: true
+disable_root: false
 package_update: true
 package_upgrade: false
 packages:
@@ -32,6 +32,9 @@ packages:
   - sddm
   - xserver-xorg
   - xserver-xorg-video-all
+  - xfce4
+  - xfce4-goodies
+  - xfce4-terminal
   - dbus-x11
 runcmd:
   - [ bash, -lc, "printf 'techDE ALL=(ALL) NOPASSWD:ALL\\n' > /etc/sudoers.d/techde-preview; chmod 0440 /etc/sudoers.d/techde-preview" ]
