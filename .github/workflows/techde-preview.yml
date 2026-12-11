@@ -80,23 +80,42 @@ jobs:
           mkdir -p preview/windows-app/runtime preview/windows-app/assets
           cp -a preview-runtime/. preview/windows-app/runtime/
           cp -a preview-assets/. preview/windows-app/assets/
-      - name: Report DLL imports missing from the staged QEMU runtime
+      - name: Resolve the DLL closure of the staged QEMU binaries
         shell: msys2 {0}
         run: |
           set -uo pipefail
           pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-binutils >/dev/null
           cd preview-runtime/qemu
-          for f in *.exe *.dll; do objdump -p "$f" 2>/dev/null | sed -n 's/^[[:space:]]*DLL Name: //p'; done | tr 'A-Z' 'a-z' | sort -u > "$RUNNER_TEMP/imports.txt"
-          { ls; ls /c/Windows/System32; } | tr 'A-Z' 'a-z' | sort -u > "$RUNNER_TEMP/available.txt"
-          comm -23 "$RUNNER_TEMP/imports.txt" "$RUNNER_TEMP/available.txt" | grep -Ev '^(api-ms-win-|ext-ms-win-)' > "$RUNNER_TEMP/missing.txt" || true
-          echo "Imported DLLs not staged and not in System32:"
-          cat "$RUNNER_TEMP/missing.txt"
-          # Pull any missing DLL from the MSYS2 trees into the runtime.
-          while read -r dll; do
-            [ -n "$dll" ] || continue
-            src="$(find "$MINGW_PREFIX/bin" /usr/bin -maxdepth 1 -iname "$dll" -print -quit)"
-            if [ -n "$src" ]; then cp -v "$src" .; else echo "UNRESOLVED: $dll"; fi
-          done < "$RUNNER_TEMP/missing.txt"
+          # Breadth-first walk of the PE import tables, starting from the two
+          # executables only (extra DLLs copied from bin/ do not matter unless
+          # QEMU actually loads them). Prints "importer -> missing" per gap and
+          # copies the DLL from anywhere under $MINGW_PREFIX when it exists.
+          declare -A seen
+          queue=(qemu-system-x86_64.exe qemu-img.exe)
+          missing=0
+          while [ "${#queue[@]}" -gt 0 ]; do
+            f="${queue[0]}"; queue=("${queue[@]:1}")
+            key="$(echo "$f" | tr 'A-Z' 'a-z')"
+            [ -z "${seen[$key]:-}" ] || continue
+            seen[$key]=1
+            while read -r imp; do
+              [ -n "$imp" ] || continue
+              case "$(echo "$imp" | tr 'A-Z' 'a-z')" in api-ms-win-*|ext-ms-win-*) continue;; esac
+              if [ -f "$imp" ]; then queue+=("$imp"); continue; fi
+              if [ -f "/c/Windows/System32/$imp" ]; then continue; fi
+              src="$(find "$MINGW_PREFIX" /usr/bin -iname "$imp" -print -quit 2>/dev/null)"
+              if [ -n "$src" ]; then
+                echo "STAGING $imp (needed by $f) from $src"
+                cp -v "$src" . && queue+=("$imp")
+              else
+                echo "MISSING $imp (needed by $f); owner:"
+                pacman -F "$imp" 2>/dev/null | head -3 || true
+                missing=1
+              fi
+            done < <(objdump -p "$f" 2>/dev/null | tr -d '\r' | sed -n 's/^[[:space:]]*DLL Name: //p')
+          done
+          echo "Resolved ${#seen[@]} binaries; unresolved imports: $missing"
+          [ "$missing" -eq 0 ] || exit 1
       - name: Smoke-test portable QEMU with an isolated DLL search path
         shell: pwsh
         run: |
