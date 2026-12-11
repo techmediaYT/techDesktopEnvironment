@@ -66,44 +66,14 @@ jobs:
           cp "$QEMU_IMG" preview-runtime/qemu/
           cp "$MINGW_PREFIX"/bin/*.dll preview-runtime/qemu/
           cp -a "$MINGW_PREFIX"/share/qemu preview-runtime/share/
-          # Collect the complete transitive MinGW/MSYS2 DLL dependency closure.
-          # QEMU can pull DLLs from both UCRT64 and MSYS2's /usr/bin (for example
-          # libncursesw6.dll); copying only MINGW_PREFIX/bin misses the latter.
-          for pass in 1 2 3 4 5; do
-            changed=0
-            while IFS= read -r bin; do
-              while IFS= read -r dep; do
-                [ -f "$dep" ] || continue
-                name="$(basename "$dep")"
-                if [ ! -f "preview-runtime/qemu/$name" ]; then
-                  cp "$dep" "preview-runtime/qemu/$name"
-                  changed=1
-                fi
-              done < <(ldd "$bin" 2>/dev/null | sed -nE 's/.*=> ([^ ]+\.dll).*/\1/ip; s#^(/[^ ]+\.dll).*#\1#ip' | sort -fu)
-            done < <(find preview-runtime/qemu -maxdepth 1 -type f | sort)
-            [ "$changed" -eq 1 ] || break
-          done
-          # QEMU's UCRT64 build links against the MSYS2 ncurses runtime.
-          # It lives in /usr/bin, not /ucrt64/bin, and ldd cannot resolve it
-          # from the staged directory until it is copied explicitly.
-          test -f /usr/bin/libncursesw6.dll
-          cp -f /usr/bin/libncursesw6.dll preview-runtime/qemu/
-          # api-ms-win-* and ext-ms-win-* are Windows API-set contracts,
-          # not redistributable DLLs; the Windows loader resolves them itself.
-          # Fail the package if any non-Windows DLL dependency remains unresolved.
-          for bin in preview-runtime/qemu/*.exe; do
-            ldd "$bin" | tee -a dependency-report.txt
-          done
-          if grep -Ei 'not found' dependency-report.txt | grep -Eiv 'api-ms-win-|ext-ms-win-' | grep -q .; then
-            cat dependency-report.txt
-            echo "Unresolved QEMU DLL dependency detected."
-            exit 1
-          fi
-          test -s preview-runtime/qemu/libncursesw6.dll || {
-            echo "Required libncursesw6.dll was not staged."
-            find /usr/bin "$MINGW_PREFIX/bin" -iname 'libncursesw6.dll' -print
-            exit 1
-          }
+          # Every DLL QEMU links against is installed under $MINGW_PREFIX/bin
+          # (copied above). Don't re-derive the closure with ldd and don't
+          # require MSYS2 /usr/bin runtime DLLs: a native UCRT64 binary cannot
+          # load msys-*.dll, and the old `test -f /usr/bin/libncursesw6.dll`
+          # check failed silently with no output (MSYS2's /usr/bin ships
+          # msys-*.dll, and the mingw ncurses DLL lives in $MINGW_PREFIX/bin). The next step runs the
+          # staged binaries with an isolated PATH, which is the authoritative
+          # missing-DLL check because it uses the real Windows loader.
           test -s preview-runtime/qemu/qemu-system-x86_64.exe
           test -s preview-runtime/qemu/qemu-img.exe
           test -d preview-runtime/share/qemu
