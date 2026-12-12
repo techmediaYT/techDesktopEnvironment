@@ -174,7 +174,7 @@ internal sealed class PreviewForm : Form
 
     private void EnsurePayloadExtracted()
     {
-        const string version = "0.2.0";
+        const string version = "0.2.1";
         Directory.CreateDirectory(root);
         string marker = Path.Combine(root, ".payload-version");
         if (File.Exists(marker) && File.ReadAllText(marker).Trim() == version &&

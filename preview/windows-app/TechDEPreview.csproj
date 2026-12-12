@@ -12,7 +12,7 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <AssemblyName>techDE Preview</AssemblyName>
     <Product>techDE Preview</Product>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Bundle.zip" LogicalName="TechDEPreview.Bundle.zip" />
