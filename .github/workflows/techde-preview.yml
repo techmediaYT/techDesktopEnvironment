@@ -44,7 +44,7 @@ jobs:
         with:
           msystem: UCRT64
           update: true
-          install: mingw-w64-ucrt-x86_64-qemu mingw-w64-ucrt-x86_64-qemu-image-util
+          install: mingw-w64-ucrt-x86_64-qemu mingw-w64-ucrt-x86_64-qemu-image-util mingw-w64-ucrt-x86_64-ncurses
       - uses: actions/download-artifact@v4
         with:
           name: preview-guest-assets
