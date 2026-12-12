@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   guest-assets:
@@ -44,7 +44,7 @@ jobs:
         with:
           msystem: UCRT64
           update: true
-          install: mingw-w64-ucrt-x86_64-qemu mingw-w64-ucrt-x86_64-qemu-image-util
+          install: mingw-w64-ucrt-x86_64-qemu mingw-w64-ucrt-x86_64-qemu-image-util mingw-w64-ucrt-x86_64-ncurses
       - uses: actions/download-artifact@v4
         with:
           name: preview-guest-assets
@@ -66,19 +66,67 @@ jobs:
           cp "$QEMU_IMG" preview-runtime/qemu/
           cp "$MINGW_PREFIX"/bin/*.dll preview-runtime/qemu/
           cp -a "$MINGW_PREFIX"/share/qemu preview-runtime/share/
-          # Keep the QEMU GTK/SDL display backend libraries alongside the executable.
-          for exe in preview-runtime/qemu/*.exe; do
-            ldd "$exe" | awk '/=> \/ucrt64\// {print $3} /^\/ucrt64\// {print $1} /=> \/mingw64\// {print $3} /^\/mingw64\// {print $1}' | sort -u | while read -r dep; do
-              [ -f "$dep" ] && cp -n "$dep" preview-runtime/qemu/
-            done
-          done
+          # Every DLL QEMU links against is installed under $MINGW_PREFIX/bin
+          # (copied above). Don't re-derive the closure with ldd and don't
+          # require MSYS2 /usr/bin runtime DLLs: a native UCRT64 binary cannot
+          # load msys-*.dll, and the old `test -f /usr/bin/libncursesw6.dll`
+          # check failed silently with no output (MSYS2's /usr/bin ships
+          # msys-*.dll, and the mingw ncurses DLL lives in $MINGW_PREFIX/bin). The next step runs the
+          # staged binaries with an isolated PATH, which is the authoritative
+          # missing-DLL check because it uses the real Windows loader.
           test -s preview-runtime/qemu/qemu-system-x86_64.exe
           test -s preview-runtime/qemu/qemu-img.exe
           test -d preview-runtime/share/qemu
-          mkdir -p preview/windows-app
-          cp -a preview-runtime/. preview/windows-app/runtime/
           mkdir -p preview/windows-app/runtime preview/windows-app/assets
+          cp -a preview-runtime/. preview/windows-app/runtime/
           cp -a preview-assets/. preview/windows-app/assets/
+      - name: Resolve the DLL closure of the staged QEMU binaries
+        shell: msys2 {0}
+        run: |
+          set -uo pipefail
+          pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-binutils >/dev/null
+          cd preview-runtime/qemu
+          # Breadth-first walk of the PE import tables, starting from the two
+          # executables only (extra DLLs copied from bin/ do not matter unless
+          # QEMU actually loads them). Prints "importer -> missing" per gap and
+          # copies the DLL from anywhere under $MINGW_PREFIX when it exists.
+          declare -A seen
+          queue=(qemu-system-x86_64.exe qemu-img.exe)
+          missing=0
+          while [ "${#queue[@]}" -gt 0 ]; do
+            f="${queue[0]}"; queue=("${queue[@]:1}")
+            key="$(echo "$f" | tr 'A-Z' 'a-z')"
+            [ -z "${seen[$key]:-}" ] || continue
+            seen[$key]=1
+            while read -r imp; do
+              [ -n "$imp" ] || continue
+              case "$(echo "$imp" | tr 'A-Z' 'a-z')" in api-ms-win-*|ext-ms-win-*) continue;; esac
+              if [ -f "$imp" ]; then queue+=("$imp"); continue; fi
+              if [ -f "/c/Windows/System32/$imp" ]; then continue; fi
+              src="$(find "$MINGW_PREFIX" /usr/bin -iname "$imp" -print -quit 2>/dev/null)"
+              if [ -n "$src" ]; then
+                echo "STAGING $imp (needed by $f) from $src"
+                cp -v "$src" . && queue+=("$imp")
+              else
+                echo "MISSING $imp (needed by $f); owner:"
+                pacman -F "$imp" 2>/dev/null | head -3 || true
+                missing=1
+              fi
+            done < <(objdump -p "$f" 2>/dev/null | tr -d '\r' | sed -n 's/^[[:space:]]*DLL Name: //p')
+          done
+          echo "Resolved ${#seen[@]} binaries; unresolved imports: $missing"
+          [ "$missing" -eq 0 ] || exit 1
+      - name: Smoke-test portable QEMU with an isolated DLL search path
+        shell: pwsh
+        run: |
+          $qemuDir = (Resolve-Path "preview-runtime/qemu").Path
+          $env:PATH = "$qemuDir;$env:SystemRoot\System32;$env:SystemRoot"
+          & "$qemuDir\qemu-system-x86_64.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw ("Portable qemu-system-x86_64.exe failed to start (exit 0x{0:X8})." -f $LASTEXITCODE) }
+          & "$qemuDir\qemu-img.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw ("Portable qemu-img.exe failed to start (exit 0x{0:X8})." -f $LASTEXITCODE) }
+          & "$qemuDir\qemu-system-x86_64.exe" -accel help
+          if ($LASTEXITCODE -ne 0) { throw "Portable QEMU accelerator probe failed." }
       - name: Embed QEMU and Ubuntu assets into one payload archive
         shell: pwsh
         run: |
@@ -107,7 +155,29 @@ jobs:
         with:
           name: preview-app
           path: preview/windows
-      - name: Upload portable Windows package contents
+      - name: Generate SHA-256 checksum
+        run: |
+          cd preview/windows
+          sha256sum "techDE Preview.exe" > "techDE Preview.exe.sha256"
+      - name: Publish direct-download prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: techde-preview-latest
+          target_commitish: feature/techde-preview
+          name: techDE Preview (latest development build)
+          body: |
+            Automated development build of techDE Preview.
+
+            Download **techDE Preview.exe** directly. This is the standalone Windows x64 executable with the portable QEMU runtime and Ubuntu guest assets embedded. No ZIP extraction is required.
+
+            The EXE is not yet verified on a physical Windows installation. This is a prerelease build.
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true
+          files: |
+            preview/windows/techDE Preview.exe
+            preview/windows/techDE Preview.exe.sha256
+      - name: Keep Actions artifact as backup
         uses: actions/upload-artifact@v4
         with:
           name: techDE-Preview-Single-EXE
