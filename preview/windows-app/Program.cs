@@ -160,10 +160,11 @@ internal sealed class PreviewForm : Form
     {
         // "-apic" only works around the Ubuntu IO-APIC timer panic under TCG. With WHPX it
         // removes the guest timer source (kernel clock freezes right after virtio_blk), so
-        // WHPX gets a normal CPU and QEMU's userspace irqchip instead.
+        // WHPX gets a normal CPU. (kernel-irqchip=off is suspected of causing guest-wide segfault
+        // storms (identical fault address in every process), so the default irqchip is used.)
         bool whpx = accel == "whpx";
         var args = new List<string> {
-            "-machine", whpx ? "pc,accel=whpx,kernel-irqchip=off" : $"pc,accel={accel}",
+            "-machine", $"pc,accel={accel}",
             "-cpu", whpx ? "qemu64" : "qemu64,-apic"
         };
         args.AddRange(common);
