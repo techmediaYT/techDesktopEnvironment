@@ -107,6 +107,9 @@ struct tc_view {
     int x;
     int y;
     bool mapped;
+    /* Floating geometry saved while maximized/fullscreen so it can be restored. */
+    struct wlr_box restore;
+    bool has_restore;
 };
 
 struct tc_popup {
@@ -1023,20 +1026,83 @@ static void view_request_resize(struct wl_listener *listener, void *data)
     begin_interactive(view, TC_CURSOR_RESIZE, event->edges);
 }
 
+/* xdg-shell requires a maximized/fullscreen configure to carry the real
+ * output size; 0x0 ("client decides") is invalid for those states and Qt
+ * rejects it ("Configure event with maximized or fullscreen state contains
+ * invalid width: 0"), leaving the window with a broken size and dead input. */
+static void view_apply_state(struct tc_view *view, bool maximized, bool fullscreen)
+{
+    struct tc_server *server = view->server;
+    struct wlr_xdg_toplevel *toplevel = view->toplevel;
+    if (!view->xdg->initialized) {
+        return;
+    }
+
+    struct tc_output *output = NULL;
+    if (!wl_list_empty(&server->outputs)) {
+        output = wl_container_of(server->outputs.next, output, link);
+    }
+
+    struct wlr_box target = {0};
+    if (output) {
+        if (fullscreen) {
+            wlr_output_layout_get_box(server->output_layout, output->wlr, &target);
+        } else if (maximized) {
+            target = output->usable;
+            if (target.width <= 0 || target.height <= 0) {
+                wlr_output_layout_get_box(server->output_layout, output->wlr, &target);
+            }
+        }
+    }
+
+    const bool entering = (maximized || fullscreen) && target.width > 0 && target.height > 0;
+    const bool was_special = toplevel->current.maximized || toplevel->current.fullscreen ||
+                             toplevel->pending.maximized || toplevel->pending.fullscreen;
+
+    if (entering) {
+        if (!view->has_restore) {
+            struct wlr_box geo = view->xdg->current.geometry;
+            view->restore = (struct wlr_box){ view->x + geo.x, view->y + geo.y,
+                                              geo.width, geo.height };
+            view->has_restore = view->restore.width > 0 && view->restore.height > 0;
+        }
+        wlr_xdg_toplevel_set_maximized(toplevel, maximized);
+        wlr_xdg_toplevel_set_fullscreen(toplevel, fullscreen);
+        wlr_xdg_toplevel_set_size(toplevel, (uint32_t)target.width, (uint32_t)target.height);
+        view->x = target.x - view->xdg->current.geometry.x;
+        view->y = target.y - view->xdg->current.geometry.y;
+        wlr_scene_node_set_position(view->node, view->x, view->y);
+        return;
+    }
+
+    wlr_xdg_toplevel_set_maximized(toplevel, false);
+    wlr_xdg_toplevel_set_fullscreen(toplevel, false);
+    if (was_special && view->has_restore) {
+        wlr_xdg_toplevel_set_size(toplevel, (uint32_t)view->restore.width,
+                                  (uint32_t)view->restore.height);
+        view->x = view->restore.x - view->xdg->current.geometry.x;
+        view->y = view->restore.y - view->xdg->current.geometry.y;
+        wlr_scene_node_set_position(view->node, view->x, view->y);
+    } else {
+        wlr_xdg_toplevel_set_size(toplevel, 0, 0);
+    }
+    view->has_restore = false;
+}
+
 static void view_request_maximize(struct wl_listener *listener, void *data)
 {
     (void)data;
     struct tc_view *view = wl_container_of(listener, view, request_maximize);
-    wlr_xdg_toplevel_set_maximized(view->xdg->toplevel,
-                                   view->xdg->toplevel->requested.maximized);
+    view_apply_state(view, view->toplevel->requested.maximized,
+                     view->toplevel->pending.fullscreen);
 }
 
 static void view_request_fullscreen(struct wl_listener *listener, void *data)
 {
     (void)data;
     struct tc_view *view = wl_container_of(listener, view, request_fullscreen);
-    wlr_xdg_toplevel_set_fullscreen(view->xdg->toplevel,
-                                    view->xdg->toplevel->requested.fullscreen);
+    view_apply_state(view, view->toplevel->pending.maximized,
+                     view->toplevel->requested.fullscreen);
 }
 
 static void new_xdg_toplevel(struct wl_listener *listener, void *data)
