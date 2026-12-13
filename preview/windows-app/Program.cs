@@ -104,6 +104,7 @@ internal sealed class PreviewForm : Form
             var common = new List<string> {
                 "-L", qemuData, "-name", "techDE Preview",
                 "-smp", "2", "-m", "4096", "-display", "sdl,gl=off", "-vga", "virtio",
+                "-usb", "-device", "usb-tablet", // absolute pointer: no mouse grab needed, cursor tracks the host
                 "-device", "virtio-net-pci,netdev=n1", "-netdev", "user,id=n1",
                 "-drive", $"if=virtio,format=qcow2,file={disk}",
                 "-drive", $"file={seed},media=cdrom,readonly=on",
