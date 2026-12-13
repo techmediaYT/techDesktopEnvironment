@@ -18,7 +18,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install cloud-init image tools
         run: |
-          sudo apt-get update
+          # Runner images ship a Microsoft apt repo that intermittently returns 403; not needed here.
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* 2>/dev/null || true
+          sudo apt-get update || sudo apt-get update -o Acquire::Retries=3 || true
           sudo apt-get install -y cloud-image-utils
       - name: Prepare Ubuntu guest assets
         run: |
