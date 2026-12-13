@@ -102,7 +102,7 @@ internal sealed class PreviewForm : Form
 
             string qemuData = Path.Combine(root, "runtime", "share", "qemu");
             var common = new List<string> {
-                "-L", qemuData, "-name", "techDE Preview", "-cpu", "qemu64,-apic",
+                "-L", qemuData, "-name", "techDE Preview",
                 "-smp", "2", "-m", "4096", "-display", "sdl,gl=off", "-vga", "virtio",
                 "-device", "virtio-net-pci,netdev=n1", "-netdev", "user,id=n1",
                 "-drive", $"if=virtio,format=qcow2,file={disk}",
@@ -157,7 +157,14 @@ internal sealed class PreviewForm : Form
 
     private async Task<int> RunQemuAsync(string exe, List<string> common, string accel)
     {
-        var args = new List<string> { "-machine", $"pc,accel={accel}" };
+        // "-apic" only works around the Ubuntu IO-APIC timer panic under TCG. With WHPX it
+        // removes the guest timer source (kernel clock freezes right after virtio_blk), so
+        // WHPX gets a normal CPU and QEMU's userspace irqchip instead.
+        bool whpx = accel == "whpx";
+        var args = new List<string> {
+            "-machine", whpx ? "pc,accel=whpx,kernel-irqchip=off" : $"pc,accel={accel}",
+            "-cpu", whpx ? "qemu64" : "qemu64,-apic"
+        };
         args.AddRange(common);
         qemu = StartProcess(exe, args, true);
         qemu.OutputDataReceived += (_, e) => { if (e.Data is not null) Write(e.Data); };
