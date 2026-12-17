@@ -46,13 +46,32 @@ Window {
     // this becomes a harmless no-op flicker rather than something that
     // needs to be ripped out urgently.
     Component.onCompleted: {
-        aboutRoot.visibility = Window.Maximized
         restoreSizeTimer.start()
     }
+    // Nudge the size by 1px and back instead of maximize+restore: a maximize
+    // request made techCompositor answer with a 0x0 maximized configure, which
+    // Qt rejects ("Configure event with maximized or fullscreen state contains
+    // invalid width: 0"), leaving the window mis-sized and deaf to input.
+    property int nudgeW: 0
+    property int nudgeH: 0
     Timer {
         id: restoreSizeTimer
         interval: 1
-        onTriggered: aboutRoot.visibility = Window.Windowed
+        onTriggered: {
+            aboutRoot.nudgeW = aboutRoot.width
+            aboutRoot.nudgeH = aboutRoot.height
+            aboutRoot.width = aboutRoot.nudgeW + 1
+            aboutRoot.height = aboutRoot.nudgeH + 1
+            nudgeBackTimer.start()
+        }
+    }
+    Timer {
+        id: nudgeBackTimer
+        interval: 16
+        onTriggered: {
+            aboutRoot.width = aboutRoot.nudgeW
+            aboutRoot.height = aboutRoot.nudgeH
+        }
     }
 
     ColumnLayout {

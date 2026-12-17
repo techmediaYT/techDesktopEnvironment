@@ -27,14 +27,33 @@ Window {
 
     // Same floating-window black-void workaround as AboutWindow.qml.
     Component.onCompleted: {
-        root.visibility = Window.Maximized
         restoreSizeTimer.start()
         root.openPage(root.requestedPage)
     }
+    // Nudge the size by 1px and back instead of maximize+restore: a maximize
+    // request made techCompositor answer with a 0x0 maximized configure, which
+    // Qt rejects ("Configure event with maximized or fullscreen state contains
+    // invalid width: 0"), leaving the window mis-sized and deaf to input.
+    property int nudgeW: 0
+    property int nudgeH: 0
     Timer {
         id: restoreSizeTimer
         interval: 1
-        onTriggered: root.visibility = Window.Windowed
+        onTriggered: {
+            root.nudgeW = root.width
+            root.nudgeH = root.height
+            root.width = root.nudgeW + 1
+            root.height = root.nudgeH + 1
+            nudgeBackTimer.start()
+        }
+    }
+    Timer {
+        id: nudgeBackTimer
+        interval: 16
+        onTriggered: {
+            root.width = root.nudgeW
+            root.height = root.nudgeH
+        }
     }
 
     property string requestedPage: ""
