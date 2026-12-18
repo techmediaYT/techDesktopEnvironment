@@ -41,6 +41,6 @@ android {
     }
 
     androidResources {
-        noCompress += ['img', 'iso']
+        noCompress += ['img', 'iso', 'qcow2']
     }
 }
