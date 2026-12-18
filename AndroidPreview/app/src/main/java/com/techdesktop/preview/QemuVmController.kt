@@ -5,14 +5,13 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Persistent Ubuntu cloud-image guest; cloud-init provisions it on first boot. */
+/** Persistent, pre-baked Ubuntu guest: tDE is already built in CI, so a boot goes straight to the desktop. */
 class QemuVmController(context: Context) {
     private val app = context.applicationContext
     private val root = File(app.filesDir, "techde-vm")
     private val runtime = File(app.filesDir, "qemu")
     private val qemu = File(app.applicationInfo.nativeLibraryDir, "libqemu-system-x86_64.so")
-    private val disk = File(root, "ubuntu-26.04-cloudimg-amd64.qcow2")
-    private val seed = File(root, "seed.iso")
+    private val disk = File(root, "techde-baked.qcow2")
     private val log = File(root, "qemu.log")
     private val preferences = app.getSharedPreferences("techde-preview-vm", Context.MODE_PRIVATE)
     private val running = AtomicBoolean(false)
@@ -24,8 +23,7 @@ class QemuVmController(context: Context) {
 
     fun status() = Status(
         runtimeInstalled = qemu.isFile,
-        guestPrepared = disk.isFile && disk.length() > 300L * 1024L * 1024L &&
-            seed.isFile && seed.length() > 1024L,
+        guestPrepared = disk.isFile && disk.length() > 300L * 1024L * 1024L,
         running = running.get()
     )
 
@@ -33,8 +31,16 @@ class QemuVmController(context: Context) {
     @Synchronized
     fun prepareGuest() {
         root.mkdirs()
-        copyAssetIfMissing("ubuntu/ubuntu-26.04-cloudimg-amd64.img", disk, 300L * 1024L * 1024L)
-        copyAssetIfMissing("ubuntu/seed.iso", seed, 1024L)
+        // The baked disk ships inside the APK; a new APK carries a new image, so replace the
+        // writable copy (and any state in it) whenever the app was updated.
+        val stamp = app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime
+        if (preferences.getLong("guest_stamp", 0L) != stamp) {
+            disk.delete()
+            File(root, "ubuntu-26.04-cloudimg-amd64.qcow2").delete()
+            File(root, "seed.iso").delete()
+        }
+        copyAssetIfMissing("ubuntu/techde-baked.qcow2", disk, 300L * 1024L * 1024L)
+        preferences.edit().putLong("guest_stamp", stamp).apply()
     }
 
     private fun copyAssetIfMissing(asset: String, destination: File, minimumBytes: Long) {
@@ -64,14 +70,12 @@ class QemuVmController(context: Context) {
             "-L", File(runtime, "roms").absolutePath,
             "-machine", "q35,accel=tcg",
             "-cpu", "max",
-            "-smp", "2",
+            "-smp", "1",
             "-m", "2048",
             "-rtc", "base=utc",
             "-drive", "if=none,id=osdisk,format=qcow2,file=${disk.absolutePath},cache=writeback",
             "-device", "virtio-blk-pci,drive=osdisk",
-            "-drive", "if=none,id=cidata,media=cdrom,format=raw,readonly=on,file=${seed.absolutePath}",
-            "-device", "ide-cd,drive=cidata",
-            "-boot", "order=c,menu=on",
+            "-boot", "order=c,menu=off",
             "-netdev", "user,id=net0",
             "-device", "virtio-net-pci,netdev=net0",
             "-usb",

@@ -56,7 +56,7 @@ class MainActivity : Activity() {
         val setup = card()
         setup.addView(label("Ubuntu 26.04 · XFCE · SDDM · tDE", 17, Color.WHITE, true))
         setup.addView(label(
-            "No installer screens and no ISO selection. On its first boot, Ubuntu cloud-init automatically creates the techDE account, installs XFCE, SDDM and tDE build dependencies, downloads the tDE source, builds and installs tDE, then enables the SDDM login screen. This first boot needs internet access and can take a long time under x86_64 software emulation.",
+            "No installer screens and no ISO selection. The Ubuntu system inside this app is already set up with tDE built and installed, and it signs in automatically, so no installation or compiling happens on your tablet. The desktop appears after a normal boot, which is still slower than a real PC because x86_64 is emulated in software.",
             13, muted, false
         ))
         setup.addView(label("Login: techDE    Password: tech.DE", 13, accent, true)
@@ -66,7 +66,7 @@ class MainActivity : Activity() {
         page.addView(sectionTitle("Your virtual PC"))
         val vm = card()
         vm.addView(label(
-            "The Ubuntu system disk is persistent. Setup runs only on its first boot; later launches continue from the installed system. The app keeps the VM disk in its private storage.",
+            "The Ubuntu system disk is persistent. Later launches continue from the same system disk until the app is updated. The app keeps the VM disk in its private storage.",
             13, muted, false
         ))
         startButton = actionButton("Start techDE Preview") {
@@ -107,11 +107,11 @@ class MainActivity : Activity() {
         setContentView(scroll)
         refresh()
         if (!controller.status().guestPrepared) {
-            guestText.text = "Copying the bundled Ubuntu cloud image and automatic setup seed…"
+            guestText.text = "Copying the bundled techDE system image (one time, about a minute)…"
             Thread({
                 try {
                     controller.prepareGuest()
-                    runOnUiThread { toast("Ubuntu system is ready for its automatic first boot."); refresh() }
+                    runOnUiThread { toast("techDE system image is ready."); refresh() }
                 } catch (e: Exception) {
                     runOnUiThread {
                         guestText.text = "Guest preparation failed: " + e.message
@@ -133,7 +133,7 @@ class MainActivity : Activity() {
             else -> "QEMU runtime ready"
         }
         statusText.setTextColor(if (s.runtimeInstalled) accent else warning)
-        guestText.text = if (s.guestPrepared) "Ubuntu cloud image and unattended setup are ready."
+        guestText.text = if (s.guestPrepared) "techDE system image is ready."
             else "Preparing the Ubuntu system image…"
         startButton.isEnabled = s.runtimeInstalled && s.guestPrepared && !s.running
         stopButton.isEnabled = s.running

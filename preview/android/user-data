@@ -1,0 +1,98 @@
+#cloud-config
+# Runs ONCE in CI (preview/android/bake-guest.sh). The result is a finished, slimmed
+# guest disk that the Android app boots directly: no cloud-init, no apt, no compiling
+# on the tablet.
+users:
+  - name: techDE
+    gecos: techDE Preview
+    groups: [sudo]
+    shell: /bin/bash
+    lock_passwd: false
+    passwd: "$6$tDEpreview$oH/ePUZwIzUZJWWUHCUzYFADZeyfs.zd1ejtjbBFUOFXoCNciQrB0/4DBPNtOn69aMLFWxxnU8lxn8dXx8tG90"
+ssh_pwauth: false
+disable_root: false
+package_update: true
+package_upgrade: false
+packages:
+  - build-essential
+  - cmake
+  - pkg-config
+  - git
+  - wayland-protocols
+  - libwlroots-0.19-dev
+  - libpixman-1-dev
+  - qt6-base-dev
+  - qt6-base-private-dev
+  - qt6-declarative-dev
+  - qt6-wayland-dev
+  - qt6-wayland
+  - qml6-module-qtquick
+  - qml6-module-qtquick-window
+  - qml6-module-qtquick-layouts
+  - qml6-module-qtquick-controls
+  - qml6-module-qtquick-effects
+  - dbus-daemon
+  - liblayershellqtinterface-dev
+  - sddm
+  - xserver-xorg
+  - xserver-xorg-video-all
+  - foot
+write_files:
+  - path: /etc/sddm.conf.d/10-techde-preview.conf
+    content: |
+      [General]
+      DisplayServer=x11
+      [Autologin]
+      User=techDE
+      Session=techcompositor.desktop
+      Relogin=true
+  - path: /etc/default/grub.d/99-techde-fast.cfg
+    content: |
+      GRUB_TIMEOUT=0
+      GRUB_TIMEOUT_STYLE=hidden
+      GRUB_RECORDFAIL_TIMEOUT=0
+      GRUB_CMDLINE_LINUX_DEFAULT="console=tty1 console=ttyS0 quiet loglevel=3 mitigations=off"
+  - path: /etc/initramfs-tools/conf.d/techde-fast
+    content: |
+      MODULES=dep
+      COMPRESS=lz4
+  - path: /usr/local/bin/techde-selftest
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      # Prints a verdict on the serial console so CI can tell a good image from a broken one.
+      bad=0
+      [ -f /var/lib/techde-baked ] || { echo "TECHDE-BROKEN: bake marker missing" > /dev/ttyS0; bad=1; }
+      for f in /usr/local/bin/*; do
+        [ -x "$f" ] || continue
+        if ldd "$f" 2>/dev/null | grep -q 'not found'; then echo "TECHDE-BROKEN: unresolved libs in $f" > /dev/ttyS0; bad=1; fi
+      done
+      command -v sddm >/dev/null || { echo "TECHDE-BROKEN: sddm missing" > /dev/ttyS0; bad=1; }
+      [ "$bad" = 0 ] && echo "TECHDE-READY $(cut -d' ' -f1 /proc/uptime)s" > /dev/ttyS0
+      exit 0
+  - path: /etc/systemd/system/techde-selftest.service
+    content: |
+      [Unit]
+      Description=techDE preview image self-test
+      After=multi-user.target
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/bin/techde-selftest
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - [ bash, -lc, "printf 'techDE ALL=(ALL) NOPASSWD:ALL\\n' > /etc/sudoers.d/techde-preview; chmod 0440 /etc/sudoers.d/techde-preview" ]
+  - [ bash, -lc, "git clone --depth 1 https://github.com/techmediaYT/techDesktopEnvironment.git /opt/techDesktopEnvironment" ]
+  - [ bash, -lc, "cmake -S /opt/techDesktopEnvironment -B /opt/techDesktopEnvironment/build -DCMAKE_BUILD_TYPE=Release -DTDE_ENABLE_BLUR=ON -DTDE_ENABLE_BACKGROUND_SAMPLING=ON -DTDE_ENABLE_TOPLEVEL_TRACKING=OFF && cmake --build /opt/techDesktopEnvironment/build --parallel $(nproc) && cmake --install /opt/techDesktopEnvironment/build" ]
+  - [ bash, -lc, "printf '\\nWLR_RENDERER=pixman\\nWLR_NO_HARDWARE_CURSORS=1\\n' >> /etc/environment; systemctl set-default graphical.target; systemctl enable sddm techde-selftest.service" ]
+  # Slim the image: drop compilers/headers/source and services a preview VM never needs.
+  - [ bash, -lc, "for p in build-essential cmake gcc g++ make qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-wayland-dev libwlroots-0.19-dev liblayershellqtinterface-dev wayland-protocols snapd fwupd modemmanager multipath-tools lxd-agent-loader unattended-upgrades; do DEBIAN_FRONTEND=noninteractive apt-get purge -y \"$p\" >/dev/null 2>&1 || true; done" ]
+  - [ bash, -lc, "rm -rf /opt/techDesktopEnvironment /var/lib/apt/lists/* /var/cache/apt/* /usr/share/doc/* /usr/share/man/* /var/log/*.log /var/log/journal/* /root/.cache; apt-get clean" ]
+  - [ bash, -lc, "systemctl mask apt-daily.timer apt-daily-upgrade.timer motd-news.timer e2scrub_all.timer man-db.timer fstrim.timer systemd-networkd-wait-online.service NetworkManager-wait-online.service snapd.service snapd.socket ModemManager.service" ]
+  - [ bash, -lc, "update-grub && update-initramfs -u" ]
+  - [ bash, -lc, "touch /etc/cloud/cloud-init.disabled /var/lib/techde-baked; fstrim -av || true; sync" ]
+power_state:
+  mode: poweroff
+  message: techDE preview image baked
+  timeout: 60
+  condition: true

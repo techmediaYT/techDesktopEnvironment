@@ -5,11 +5,11 @@ A native Android app that runs a real x86_64 Ubuntu PC using the bundled ARM64 Q
 ## First launch
 
 1. Install and open techDE Preview.
-2. The app copies the embedded Ubuntu 26.04 cloud image and cloud-init seed into private app storage.
-3. Tap **Start techDE Preview**. On the first boot, cloud-init creates the `techDE` account, installs XFCE, SDDM and the tDE build dependencies, clones the tDE source, builds and installs it, and enables the SDDM login screen.
+2. The app copies the embedded, pre-baked techDE guest disk into private app storage (once per app update).
+3. Tap **Start techDE Preview**. CI already installed and compiled tDE into the guest disk (`preview/android/user-data`, `bake-guest.sh`) and removed compilers, headers and unneeded services, so the guest boots straight into an auto-login tDE session: no cloud-init, no apt, no build on the tablet.
 4. Sign in with username `techDE` and password `tech.DE`. Select the tDE session at SDDM; XFCE remains available as a fallback.
 
-First boot requires internet access inside the guest and may take a long time under software CPU emulation. Later launches reuse the persistent Ubuntu disk and do not repeat installation.
+Boot is still software-emulated x86_64 on ARM, so it is far slower than a PC, but no setup runs on the device. Launches reuse the persistent disk until the app is updated (an update replaces the disk and its state).
 
 ## Guest and storage
 
