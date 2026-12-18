@@ -24,7 +24,7 @@ android {
     // Replace with a private production key before publishing to Google Play.
     signingConfigs {
         prerelease {
-            storeFile file("$rootDir/.ci/techde-preview.keystore")
+            storeFile file("$rootDir/app/.ci/techde-preview.keystore")
             storePassword "android"
             keyAlias "techde-preview"
             keyPassword "android"
