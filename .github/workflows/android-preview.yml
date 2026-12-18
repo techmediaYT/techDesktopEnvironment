@@ -34,6 +34,16 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
+
+      # Keep the development signing identity stable across ephemeral GitHub runners.
+      # This key is for sideloaded prerelease builds only, never for Play Store releases.
+      - name: Restore prerelease signing identity
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: techde-preview-android-signing-v1
+          save-always: true
+
       - name: Download latest verified Android QEMU runtime
         uses: dawidd6/action-download-artifact@v6
         with:
@@ -53,9 +63,6 @@ jobs:
             echo "Expected an Ubuntu GitHub runner, found: ${PRETTY_NAME}" >&2
             exit 1
           fi
-          # Some runner images may retain Microsoft's apt source while losing
-          # the Ubuntu archive entries. Restore the official Ubuntu repositories
-          # explicitly so qemu-utils and cloud-image-utils can be resolved.
           sudo tee /etc/apt/sources.list.d/techde-ubuntu.sources >/dev/null <<EOF
           Types: deb
           URIs: http://archive.ubuntu.com/ubuntu
@@ -91,22 +98,42 @@ jobs:
           preview/android/bake-guest.sh "$RUNNER_TEMP/base.img" AndroidPreview/app/src/main/assets/ubuntu/techde-baked.qcow2
           size=$(stat -c %s AndroidPreview/app/src/main/assets/ubuntu/techde-baked.qcow2)
           echo "Baked guest: $((size/1048576)) MiB"
+          # Android's APK asset offsets are signed 32-bit values.
           test "$size" -gt 300000000
-          # Android asset offsets are signed 32-bit: stay well under 2 GiB.
           test "$size" -lt 2000000000
 
-      - name: Build debug APK
+      - name: Build signed, installable APK
         working-directory: AndroidPreview
-        run: gradle assembleDebug
+        run: gradle assembleRelease -PtechdeVersionCode=${{ github.run_number }}
+
+      - name: Verify APK structure, signature and package identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="AndroidPreview/app/build/outputs/apk/release/app-release.apk"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          test -s "$APK"
+          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          BADGING=$("$BUILD_TOOLS/aapt" dump badging "$APK")
+          grep -q "package: name='com.techdesktop.preview'" <<< "$BADGING"
+          grep -q "native-code: 'arm64-v8a'" <<< "$BADGING"
+          unzip -tq "$APK" >/dev/null
+          mkdir -p release
+          cp "$APK" release/techDE.Preview.Android.apk
+          sha256sum release/techDE.Preview.Android.apk > release/techDE.Preview.Android.apk.sha256
+          ls -lh release/
+
       - uses: actions/upload-artifact@v4
         with:
-          name: techDE-Preview-Android-debug
-          path: AndroidPreview/app/build/outputs/apk/debug/app-debug.apk
+          name: techDE-Preview-Android-arm64
+          path: |
+            release/techDE.Preview.Android.apk
+            release/techDE.Preview.Android.apk.sha256
           if-no-files-found: error
           retention-days: 30
-      - name: Name the APK for download
-        run: cp AndroidPreview/app/build/outputs/apk/debug/app-debug.apk techDE.Preview.Android.apk
-      - name: Publish APK as a plain downloadable file (no zip, no login)
+
+      - name: Publish APK and checksum as prerelease assets
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-preview-latest
@@ -114,8 +141,17 @@ jobs:
           prerelease: true
           make_latest: false
           body: |
-            Latest techDE Preview APK for Android (ARM64, Android 8+). Pre-baked guest: no setup on the device.
-            Needs about 3 GB free storage. Built by CI from `feature/android-techde-preview`.
-          files: techDE.Preview.Android.apk
+            Latest verified techDE Preview APK for Android (ARM64, Android 8+).
 
-# Rebuild after the verified JNI-safe QEMU runtime update.
+            - Signed installable APK (not a split package).
+            - APK signature and ZIP alignment are checked in CI before publishing.
+            - SHA-256 checksum is provided alongside the APK.
+            - Pre-baked guest; no installer or setup on the device.
+            - Needs about 3 GB free storage.
+
+            This is a development prerelease signed with the project's stable CI debug identity. It is not a Play Store signing key.
+          files: |
+            release/techDE.Preview.Android.apk
+            release/techDE.Preview.Android.apk.sha256
+
+# The guest disk is prebuilt and self-tested before it is embedded in the Android APK.
