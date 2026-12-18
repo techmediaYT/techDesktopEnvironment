@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -87,7 +89,46 @@ jobs:
           sudo udevadm trigger --name-match=kvm || true
           ls -l /dev/kvm || echo "no /dev/kvm: baking will use TCG (slow but works)"
 
+      - name: Decide whether the guest needs rebuilding
+        id: guest
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          rebuild=true
+          if [[ "$EVENT_NAME" == "push" && -n "$EVENT_BEFORE" && "$EVENT_BEFORE" != "0000000000000000000000000000000000000000" ]]; then
+            changed=$(git diff --name-only "$EVENT_BEFORE" "$GITHUB_SHA")
+            if ! grep -Eq '^(preview/android/|preview/cloud-init/)' <<< "$changed"; then
+              rebuild=false
+            fi
+          fi
+          echo "rebuild=$rebuild" >> "$GITHUB_OUTPUT"
+          echo "Guest rebuild required: $rebuild"
+
+      - name: Restore the previously self-tested guest disk for app-only changes
+        id: restore-guest
+        if: steps.guest.outputs.rebuild == 'false'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p AndroidPreview/app/src/main/assets/ubuntu
+          curl --fail --location --retry 5 --retry-all-errors \
+            "https://github.com/techmediaYT/techDesktopEnvironment/releases/download/android-preview-latest/techDE.Preview.Android.apk" \
+            -o "$RUNNER_TEMP/previous-techde-preview.apk"
+          unzip -tq "$RUNNER_TEMP/previous-techde-preview.apk" >/dev/null
+          unzip -p "$RUNNER_TEMP/previous-techde-preview.apk" assets/ubuntu/techde-baked.qcow2 \
+            > AndroidPreview/app/src/main/assets/ubuntu/techde-baked.qcow2
+          size=$(stat -c %s AndroidPreview/app/src/main/assets/ubuntu/techde-baked.qcow2)
+          test "$size" -gt 300000000
+          test "$size" -lt 2000000000
+          qemu-img info AndroidPreview/app/src/main/assets/ubuntu/techde-baked.qcow2
+          echo "Reused the previously self-tested guest disk ($((size/1048576)) MiB)."
+
       - name: Bake the techDE guest (install, build and slim once, in CI)
+        if: steps.guest.outputs.rebuild == 'true' || steps.restore-guest.outcome != 'success'
         timeout-minutes: 340
         run: |
           set -euo pipefail
