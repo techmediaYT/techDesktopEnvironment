@@ -27,3 +27,14 @@ The host tablet is ARM64 and the guest is x86_64, so QEMU must translate guest C
 ## Build
 
 The GitHub Actions workflow downloads the Ubuntu cloud image, expands its virtual capacity, creates the cloud-init seed, and embeds both as uncompressed APK assets. The Android QEMU runtime artifact is packaged alongside the JNI bridge, native dependencies and SeaBIOS ROM files.
+
+## Prerelease APK integrity
+
+The Android prerelease workflow builds a signed release APK, checks APK signature
+and ZIP alignment, verifies the package ID and ARM64 native ABI, and publishes a
+SHA-256 sidecar. Sideloaded development releases use a dedicated CI keystore
+that is restored and saved through the GitHub Actions cache. This is not a
+production or Google Play signing key.
+
+When moving from an APK signed by an older, ephemeral CI key to the first
+stable-key prerelease, uninstall the older app before installing the new one.
