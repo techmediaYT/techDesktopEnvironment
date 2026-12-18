@@ -108,7 +108,7 @@ jobs:
           echo "Guest rebuild required: $rebuild"
 
       - name: Restore the previously self-tested guest disk for app-only changes
-        id: restore-guest
+        id: restore_guest
         if: steps.guest.outputs.rebuild == 'false'
         continue-on-error: true
         shell: bash
@@ -128,7 +128,7 @@ jobs:
           echo "Reused the previously self-tested guest disk ($((size/1048576)) MiB)."
 
       - name: Bake the techDE guest (install, build and slim once, in CI)
-        if: steps.guest.outputs.rebuild == 'true' || steps.restore-guest.outcome != 'success'
+        if: steps.guest.outputs.rebuild == 'true' || steps.restore_guest.outcome != 'success'
         timeout-minutes: 340
         run: |
           set -euo pipefail
