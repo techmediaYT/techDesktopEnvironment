@@ -20,12 +20,20 @@ android {
         }
     }
 
-    // Public sideloaded prereleases use the cached CI debug identity so upgrades
-    // remain signature-compatible. Replace this with a private release key before
-    // distributing a production build or publishing to Google Play.
+    // Stable CI-only signing identity for sideloaded prereleases.
+    // Replace with a private production key before publishing to Google Play.
+    signingConfigs {
+        prerelease {
+            storeFile file("$rootDir/.ci/techde-preview.keystore")
+            storePassword "android"
+            keyAlias "techde-preview"
+            keyPassword "android"
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.prerelease
             minifyEnabled false
         }
     }
