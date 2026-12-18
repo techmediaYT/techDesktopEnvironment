@@ -146,7 +146,7 @@ jobs:
 
       - name: Build signed, installable APK
         working-directory: AndroidPreview
-        run: gradle assembleRelease -PtechdeVersionCode=${{ github.run_number }}
+        run: gradle assembleRelease
 
       - name: Verify APK structure, signature and package identity
         shell: bash
