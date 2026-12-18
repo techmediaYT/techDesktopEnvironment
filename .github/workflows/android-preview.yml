@@ -120,8 +120,8 @@ jobs:
           apt-cache policy qemu-utils cloud-image-utils
           sudo apt-get install -y qemu-utils qemu-system-x86 cloud-image-utils
 
-      - name: Allow KVM for the baking VM
-        if: steps.guest.outputs.rebuild == 'true' || steps.restore_guest.outcome != 'success' (falls back to TCG if unavailable)
+      - name: Allow KVM for the baking VM (falls back to TCG if unavailable)
+        if: steps.guest.outputs.rebuild == 'true' || steps.restore_guest.outcome != 'success'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
