@@ -37,14 +37,35 @@ jobs:
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
 
-      # Keep the development signing identity stable across ephemeral GitHub runners.
-      # This key is for sideloaded prerelease builds only, never for Play Store releases.
+      # This key is only for public sideloaded development builds.
+      # Do not reuse it for a production or Play Store release.
       - name: Restore prerelease signing identity
-        uses: actions/cache@v4
+        id: signing_cache
+        uses: actions/cache/restore@v4
         with:
-          path: ~/.android/debug.keystore
-          key: techde-preview-android-signing-v1
-          save-always: true
+          path: AndroidPreview/app/.ci/techde-preview.keystore
+          key: techde-preview-android-signing-v2
+
+      - name: Generate prerelease signing identity when not cached
+        if: steps.signing_cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEYSTORE="AndroidPreview/app/.ci/techde-preview.keystore"
+          mkdir -p "$(dirname "$KEYSTORE")"
+          keytool -genkeypair -noprompt -v \
+            -keystore "$KEYSTORE" \
+            -storepass android -keypass android \
+            -alias techde-preview \
+            -dname "CN=techDE Preview, OU=Development, O=techmediaYT, C=RO" \
+            -keyalg RSA -keysize 2048 -validity 10000
+
+      - name: Save prerelease signing identity
+        if: steps.signing_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: AndroidPreview/app/.ci/techde-preview.keystore
+          key: techde-preview-android-signing-v2
 
       - name: Download latest verified Android QEMU runtime
         uses: dawidd6/action-download-artifact@v6
