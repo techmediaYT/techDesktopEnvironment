@@ -56,39 +56,6 @@ jobs:
           path: AndroidPreview/app/src/main
           if_no_artifact_found: warn
 
-      - name: Install Ubuntu cloud-image tools
-        shell: bash
-        run: |
-          set -euo pipefail
-          . /etc/os-release
-          if [[ "${ID}" != "ubuntu" ]]; then
-            echo "Expected an Ubuntu GitHub runner, found: ${PRETTY_NAME}" >&2
-            exit 1
-          fi
-          sudo tee /etc/apt/sources.list.d/techde-ubuntu.sources >/dev/null <<EOF
-          Types: deb
-          URIs: http://archive.ubuntu.com/ubuntu
-          Suites: ${VERSION_CODENAME} ${VERSION_CODENAME}-updates
-          Components: main universe
-          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-
-          Types: deb
-          URIs: http://security.ubuntu.com/ubuntu
-          Suites: ${VERSION_CODENAME}-security
-          Components: main universe
-          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-          EOF
-          sudo apt-get update
-          apt-cache policy qemu-utils cloud-image-utils
-          sudo apt-get install -y qemu-utils qemu-system-x86 cloud-image-utils
-
-      - name: Allow KVM for the baking VM (falls back to TCG if unavailable)
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm || true
-          ls -l /dev/kvm || echo "no /dev/kvm: baking will use TCG (slow but works)"
-
       - name: Decide whether the guest needs rebuilding
         id: guest
         shell: bash
@@ -124,8 +91,42 @@ jobs:
           size=$(stat -c %s AndroidPreview/app/src/main/assets/ubuntu/techde-baked.qcow2)
           test "$size" -gt 300000000
           test "$size" -lt 2000000000
-          qemu-img info AndroidPreview/app/src/main/assets/ubuntu/techde-baked.qcow2
           echo "Reused the previously self-tested guest disk ($((size/1048576)) MiB)."
+
+      - name: Install Ubuntu cloud-image tools
+        if: steps.guest.outputs.rebuild == 'true' || steps.restore_guest.outcome != 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          . /etc/os-release
+          if [[ "${ID}" != "ubuntu" ]]; then
+            echo "Expected an Ubuntu GitHub runner, found: ${PRETTY_NAME}" >&2
+            exit 1
+          fi
+          sudo tee /etc/apt/sources.list.d/techde-ubuntu.sources >/dev/null <<EOF
+          Types: deb
+          URIs: http://archive.ubuntu.com/ubuntu
+          Suites: ${VERSION_CODENAME} ${VERSION_CODENAME}-updates
+          Components: main universe
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+          Types: deb
+          URIs: http://security.ubuntu.com/ubuntu
+          Suites: ${VERSION_CODENAME}-security
+          Components: main universe
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+          EOF
+          sudo apt-get update
+          apt-cache policy qemu-utils cloud-image-utils
+          sudo apt-get install -y qemu-utils qemu-system-x86 cloud-image-utils
+
+      - name: Allow KVM for the baking VM
+        if: steps.guest.outputs.rebuild == 'true' || steps.restore_guest.outcome != 'success' (falls back to TCG if unavailable)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm || echo "no /dev/kvm: baking will use TCG (slow but works)"
 
       - name: Bake the techDE guest (install, build and slim once, in CI)
         if: steps.guest.outputs.rebuild == 'true' || steps.restore_guest.outcome != 'success'
