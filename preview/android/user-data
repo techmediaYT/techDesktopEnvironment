@@ -51,7 +51,7 @@ write_files:
       GRUB_TIMEOUT=0
       GRUB_TIMEOUT_STYLE=hidden
       GRUB_RECORDFAIL_TIMEOUT=0
-      GRUB_CMDLINE_LINUX_DEFAULT="console=tty1 console=ttyS0 quiet loglevel=3 mitigations=off"
+      GRUB_CMDLINE_LINUX_DEFAULT="console=tty1 console=ttyS0 loglevel=7 systemd.show_status=true mitigations=off"
   - path: /etc/initramfs-tools/conf.d/techde-fast
     content: |
       MODULES=dep
