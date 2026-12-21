@@ -37,6 +37,8 @@ packages:
   - xserver-xorg
   - xserver-xorg-video-all
   - foot
+  - plymouth
+  - plymouth-label
 write_files:
   - path: /etc/sddm.conf.d/10-techde-preview.conf
     content: |
@@ -51,11 +53,65 @@ write_files:
       GRUB_TIMEOUT=0
       GRUB_TIMEOUT_STYLE=hidden
       GRUB_RECORDFAIL_TIMEOUT=0
-      GRUB_CMDLINE_LINUX_DEFAULT="console=tty1 console=ttyS0 loglevel=7 systemd.show_status=true mitigations=off"
+      GRUB_CMDLINE_LINUX_DEFAULT="console=tty1 console=ttyS0 quiet splash loglevel=3 plymouth.ignore-serial-consoles mitigations=off"
   - path: /etc/initramfs-tools/conf.d/techde-fast
     content: |
       MODULES=dep
       COMPRESS=lz4
+  - path: /usr/share/plymouth/themes/tde/tde.plymouth
+    content: |
+      [Plymouth Theme]
+      Name=tDE Moonlight
+      Description=techDE boot splash
+      ModuleName=script
+      [script]
+      ImageDir=/usr/share/plymouth/themes/tde
+      ScriptFile=/usr/share/plymouth/themes/tde/tde.script
+  - path: /usr/share/plymouth/themes/tde/bar.png
+    encoding: b64
+    content: iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAE0lEQVR4nGP4sOLOf3yYYWQoAADOh9zBHJhDuAAAAABJRU5ErkJggg==
+  - path: /usr/share/plymouth/themes/tde/tde.script
+    content: |
+      Window.SetBackgroundTopColor(0.05, 0.02, 0.09);
+      Window.SetBackgroundBottomColor(0.30, 0.00, 0.26);
+      w = Window.GetWidth();
+      h = Window.GetHeight();
+      logo.image = Image("logo.png");
+      scale = (h * 0.30) / logo.image.GetHeight();
+      logo.scaled = logo.image.Scale(logo.image.GetWidth() * scale, logo.image.GetHeight() * scale);
+      logo.sprite = Sprite(logo.scaled);
+      logo.sprite.SetX(w / 2 - logo.scaled.GetWidth() / 2);
+      logo.sprite.SetY(h * 0.22);
+      title.sprite = Sprite(Image.Text("tDE Moonlight", 1, 1, 1));
+      title.sprite.SetX(w / 2 - title.sprite.GetImage().GetWidth() / 2);
+      title.sprite.SetY(h * 0.22 + logo.scaled.GetHeight() + 14);
+      bar.image = Image("bar.png");
+      trackw = w * 0.30;
+      trackh = 6;
+      x0 = w / 2 - trackw / 2;
+      y0 = h * 0.72;
+      track.sprite = Sprite(bar.image.Scale(trackw, trackh));
+      track.sprite.SetX(x0);
+      track.sprite.SetY(y0);
+      track.sprite.SetOpacity(0.25);
+      segw = trackw * 0.28;
+      seg.sprite = Sprite(bar.image.Scale(segw, trackh));
+      seg.sprite.SetY(y0);
+      status.sprite = Sprite();
+      status.sprite.SetY(y0 + 30);
+      counter = 0;
+      fun refresh_cb() {
+        counter++;
+        t = (counter % 160) / 160;
+        seg.sprite.SetX(x0 + (trackw - segw) * (0.5 - 0.5 * Math.Cos(t * 6.28318)));
+      }
+      Plymouth.SetRefreshFunction(refresh_cb);
+      fun message_cb(text) {
+        img = Image.Text(text, 0.8, 0.8, 0.8);
+        status.sprite.SetImage(img);
+        status.sprite.SetX(w / 2 - img.GetWidth() / 2);
+      }
+      Plymouth.SetMessageFunction(message_cb);
   - path: /usr/local/bin/techde-selftest
     permissions: "0755"
     content: |
@@ -85,6 +141,7 @@ runcmd:
   - [ bash, -lc, "git clone --depth 1 https://github.com/techmediaYT/techDesktopEnvironment.git /opt/techDesktopEnvironment" ]
   - [ bash, -lc, "cmake -S /opt/techDesktopEnvironment -B /opt/techDesktopEnvironment/build -DCMAKE_BUILD_TYPE=Release -DTDE_ENABLE_BLUR=ON -DTDE_ENABLE_BACKGROUND_SAMPLING=ON -DTDE_ENABLE_TOPLEVEL_TRACKING=OFF && cmake --build /opt/techDesktopEnvironment/build --parallel $(nproc) && cmake --install /opt/techDesktopEnvironment/build" ]
   - [ bash, -lc, "printf '\\nWLR_RENDERER=pixman\\nWLR_NO_HARDWARE_CURSORS=1\\n' >> /etc/environment; systemctl set-default graphical.target; systemctl enable sddm techde-selftest.service" ]
+  - [ bash, -lc, "install -d /usr/share/plymouth/themes/tde && cp /opt/techDesktopEnvironment/assets/icons/tde-logo.png /usr/share/plymouth/themes/tde/logo.png && plymouth-set-default-theme tde" ]
   # Slim the image: drop compilers/headers/source and services a preview VM never needs.
   - [ bash, -lc, "for p in build-essential cmake gcc g++ make qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-wayland-dev libwlroots-0.19-dev liblayershellqtinterface-dev wayland-protocols snapd fwupd modemmanager multipath-tools lxd-agent-loader unattended-upgrades; do DEBIAN_FRONTEND=noninteractive apt-get purge -y \"$p\" >/dev/null 2>&1 || true; done" ]
   - [ bash, -lc, "rm -rf /opt/techDesktopEnvironment /var/lib/apt/lists/* /var/cache/apt/* /usr/share/doc/* /usr/share/man/* /var/log/*.log /var/log/journal/* /root/.cache; apt-get clean" ]
