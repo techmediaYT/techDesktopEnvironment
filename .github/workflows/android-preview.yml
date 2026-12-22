@@ -176,12 +176,22 @@ jobs:
           APK="AndroidPreview/app/build/outputs/apk/release/app-release.apk"
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           test -s "$APK"
+          # Re-sign explicitly with the CI identity. This avoids relying on
+          # AGP's implicit signing-scheme defaults for this unusually large APK.
+          # Keep ZIP alignment before signing; apksigner preserves it.
           "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks AndroidPreview/app/.ci/techde-preview.keystore \
+            --ks-key-alias techde-preview \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$RUNNER_TEMP/techde-preview-signed.apk" "$APK"
+          mv "$RUNNER_TEMP/techde-preview-signed.apk" "$APK"
           VERIFY_OUTPUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" 2>&1)
           printf '%s\\n' "$VERIFY_OUTPUT"
-          # Require a certificate discoverable through both JAR/v1 metadata and
-          # the modern APK signing block. A generic successful verifier exit is
-          # not enough for sideload compatibility.
           grep -Eq 'Verified using v1 scheme .*: true|Verified using v1 scheme: true' <<< "$VERIFY_OUTPUT"
           grep -Eq 'Verified using v2 scheme .*: true|Verified using v2 scheme: true' <<< "$VERIFY_OUTPUT"
           grep -q 'Signer #1 certificate SHA-256 digest:' <<< "$VERIFY_OUTPUT"
