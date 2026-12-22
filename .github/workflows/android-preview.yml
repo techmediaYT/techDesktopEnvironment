@@ -177,13 +177,22 @@ jobs:
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           test -s "$APK"
           "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          VERIFY_OUTPUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" 2>&1)
+          printf '%s\\n' "$VERIFY_OUTPUT"
+          # Require a certificate discoverable through both JAR/v1 metadata and
+          # the modern APK signing block. A generic successful verifier exit is
+          # not enough for sideload compatibility.
+          grep -Eq 'Verified using v1 scheme .*: true|Verified using v1 scheme: true' <<< "$VERIFY_OUTPUT"
+          grep -Eq 'Verified using v2 scheme .*: true|Verified using v2 scheme: true' <<< "$VERIFY_OUTPUT"
+          grep -q 'Signer #1 certificate SHA-256 digest:' <<< "$VERIFY_OUTPUT"
           BADGING=$("$BUILD_TOOLS/aapt" dump badging "$APK")
           grep -q "package: name='com.techdesktop.preview'" <<< "$BADGING"
           grep -q "native-code: 'arm64-v8a'" <<< "$BADGING"
           unzip -tq "$APK" >/dev/null
           mkdir -p release
           cp "$APK" release/techDE.Preview.Android.apk
+          # Verify the exact bytes that will be uploaded, not just Gradle's output.
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs release/techDE.Preview.Android.apk
           sha256sum release/techDE.Preview.Android.apk > release/techDE.Preview.Android.apk.sha256
           ls -lh release/
 
