@@ -185,15 +185,18 @@ jobs:
             --ks-key-alias techde-preview \
             --ks-pass pass:android \
             --key-pass pass:android \
-            --v1-signing-enabled true \
+            --v1-signing-enabled false \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
             --out "$RUNNER_TEMP/techde-preview-signed.apk" "$APK"
           mv "$RUNNER_TEMP/techde-preview-signed.apk" "$APK"
           VERIFY_OUTPUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" 2>&1)
-          printf '%s\\n' "$VERIFY_OUTPUT"
-          grep -Eq 'Verified using v1 scheme .*: true|Verified using v1 scheme: true' <<< "$VERIFY_OUTPUT"
-          grep -Eq 'Verified using v2 scheme .*: true|Verified using v2 scheme: true' <<< "$VERIFY_OUTPUT"
+          printf '%s\n' "$VERIFY_OUTPUT"
+          # Android 8+ (minSdk 26) supports APK Signature Scheme v2.
+          # v1/JAR signing is not required; it is legacy and can be omitted
+          # for APKs containing very large embedded guest images.
+          grep -Eq 'Verified using v2 scheme .*: true' <<< "$VERIFY_OUTPUT"
+          grep -Eq 'Verified using v3 scheme .*: true' <<< "$VERIFY_OUTPUT"
           grep -q 'Signer #1 certificate SHA-256 digest:' <<< "$VERIFY_OUTPUT"
           BADGING=$("$BUILD_TOOLS/aapt" dump badging "$APK")
           grep -q "package: name='com.techdesktop.preview'" <<< "$BADGING"
@@ -202,7 +205,10 @@ jobs:
           mkdir -p release
           cp "$APK" release/techDE.Preview.Android.apk
           # Verify the exact bytes that will be uploaded, not just Gradle's output.
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs release/techDE.Preview.Android.apk
+          UPLOAD_VERIFY=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs release/techDE.Preview.Android.apk 2>&1)
+          printf '%s\n' "$UPLOAD_VERIFY"
+          grep -Eq 'Verified using v2 scheme .*: true' <<< "$UPLOAD_VERIFY"
+          grep -Eq 'Verified using v3 scheme .*: true' <<< "$UPLOAD_VERIFY"
           sha256sum release/techDE.Preview.Android.apk > release/techDE.Preview.Android.apk.sha256
           ls -lh release/
 
