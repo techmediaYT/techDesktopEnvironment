@@ -35,6 +35,12 @@ android {
         release {
             signingConfig signingConfigs.prerelease
             minifyEnabled false
+            // Keep both legacy and modern signatures. Some Android package parsers
+            // still require the v1 JAR certificate in META-INF, while modern Android
+            // verifies the v2/v3 signing block.
+            v1SigningEnabled true
+            v2SigningEnabled true
+            v3SigningEnabled true
         }
     }
 
