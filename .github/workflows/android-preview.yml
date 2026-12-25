@@ -185,16 +185,17 @@ jobs:
             --ks-key-alias techde-preview \
             --ks-pass pass:android \
             --key-pass pass:android \
-            --v1-signing-enabled false \
+            --min-sdk-version 21 \
+            --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
             --out "$RUNNER_TEMP/techde-preview-signed.apk" "$APK"
           mv "$RUNNER_TEMP/techde-preview-signed.apk" "$APK"
-          VERIFY_OUTPUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" 2>&1)
+          VERIFY_OUTPUT=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 21 "$APK" 2>&1)
           printf '%s\n' "$VERIFY_OUTPUT"
-          # Android 8+ (minSdk 26) supports APK Signature Scheme v2.
-          # v1/JAR signing is not required; it is legacy and can be omitted
-          # for APKs containing very large embedded guest images.
+          # minSdk 26 only needs v2, but some installers and APK tools report a
+          # v1-less APK as unsigned, so ship v1 + v2 + v3.
+          grep -Eq 'Verified using v1 scheme .*: true' <<< "$VERIFY_OUTPUT"
           grep -Eq 'Verified using v2 scheme .*: true' <<< "$VERIFY_OUTPUT"
           grep -Eq 'Verified using v3 scheme .*: true' <<< "$VERIFY_OUTPUT"
           grep -q 'Signer #1 certificate SHA-256 digest:' <<< "$VERIFY_OUTPUT"
@@ -205,8 +206,9 @@ jobs:
           mkdir -p release
           cp "$APK" release/techDE.Preview.Android.apk
           # Verify the exact bytes that will be uploaded, not just Gradle's output.
-          UPLOAD_VERIFY=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs release/techDE.Preview.Android.apk 2>&1)
+          UPLOAD_VERIFY=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 21 release/techDE.Preview.Android.apk 2>&1)
           printf '%s\n' "$UPLOAD_VERIFY"
+          grep -Eq 'Verified using v1 scheme .*: true' <<< "$UPLOAD_VERIFY"
           grep -Eq 'Verified using v2 scheme .*: true' <<< "$UPLOAD_VERIFY"
           grep -Eq 'Verified using v3 scheme .*: true' <<< "$UPLOAD_VERIFY"
           sha256sum release/techDE.Preview.Android.apk > release/techDE.Preview.Android.apk.sha256
