@@ -39,6 +39,7 @@ packages:
   - foot
   - plymouth
   - plymouth-label
+  - plymouth-themes
 write_files:
   - path: /etc/sddm.conf.d/10-techde-preview.conf
     content: |
@@ -58,6 +59,10 @@ write_files:
     content: |
       MODULES=dep
       COMPRESS=lz4
+  - path: /etc/dracut.conf.d/99-techde-splash.conf
+    content: |
+      add_dracutmodules+=" plymouth "
+      add_drivers+=" bochs "
   - path: /usr/share/plymouth/themes/tde/tde.plymouth
     content: |
       [Plymouth Theme]
@@ -123,6 +128,9 @@ write_files:
         [ -x "$f" ] || continue
         if ldd "$f" 2>/dev/null | grep -q 'not found'; then echo "TECHDE-BROKEN: unresolved libs in $f" > /dev/ttyS0; bad=1; fi
       done
+      for need in themes/tde/tde.script themes/tde/logo.png plymouth/script.so; do
+        lsinitramfs /boot/initrd.img-$(uname -r) | grep -q "$need" || { echo "TECHDE-BROKEN: splash file $need not in initramfs" > /dev/ttyS0; bad=1; }
+      done
       command -v sddm >/dev/null || { echo "TECHDE-BROKEN: sddm missing" > /dev/ttyS0; bad=1; }
       [ "$bad" = 0 ] && echo "TECHDE-READY $(cut -d' ' -f1 /proc/uptime)s" > /dev/ttyS0
       exit 0
@@ -141,7 +149,7 @@ runcmd:
   - [ bash, -lc, "git clone --depth 1 https://github.com/techmediaYT/techDesktopEnvironment.git /opt/techDesktopEnvironment" ]
   - [ bash, -lc, "cmake -S /opt/techDesktopEnvironment -B /opt/techDesktopEnvironment/build -DCMAKE_BUILD_TYPE=Release -DTDE_ENABLE_BLUR=ON -DTDE_ENABLE_BACKGROUND_SAMPLING=ON -DTDE_ENABLE_TOPLEVEL_TRACKING=OFF && cmake --build /opt/techDesktopEnvironment/build --parallel $(nproc) && cmake --install /opt/techDesktopEnvironment/build" ]
   - [ bash, -lc, "printf '\\nWLR_RENDERER=pixman\\nWLR_NO_HARDWARE_CURSORS=1\\n' >> /etc/environment; systemctl set-default graphical.target; systemctl enable sddm techde-selftest.service" ]
-  - [ bash, -lc, "install -d /usr/share/plymouth/themes/tde && cp /opt/techDesktopEnvironment/assets/icons/tde-logo.png /usr/share/plymouth/themes/tde/logo.png && plymouth-set-default-theme tde" ]
+  - [ bash, -lc, "install -d /usr/share/plymouth/themes/tde && cp /opt/techDesktopEnvironment/assets/icons/tde-logo.png /usr/share/plymouth/themes/tde/logo.png && update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/tde/tde.plymouth 200 && update-alternatives --set default.plymouth /usr/share/plymouth/themes/tde/tde.plymouth" ]
   # Slim the image: drop compilers/headers/source and services a preview VM never needs.
   - [ bash, -lc, "for p in build-essential cmake gcc g++ make qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-wayland-dev libwlroots-0.19-dev liblayershellqtinterface-dev wayland-protocols snapd fwupd modemmanager multipath-tools lxd-agent-loader unattended-upgrades; do DEBIAN_FRONTEND=noninteractive apt-get purge -y \"$p\" >/dev/null 2>&1 || true; done" ]
   - [ bash, -lc, "rm -rf /opt/techDesktopEnvironment /var/lib/apt/lists/* /var/cache/apt/* /usr/share/doc/* /usr/share/man/* /var/log/*.log /var/log/journal/* /root/.cache; apt-get clean" ]
