@@ -620,7 +620,46 @@ Window {
         }
         Text { text: qsTr("Clock and battery indicator preferences are shared with the running top bar and synchronize automatically."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
-    Component { id: appearanceControls; ColumnLayout { spacing: 14
+    Component { id: appearanceControls; ColumnLayout {
+        id: appearancePanel
+        spacing: 14
+        property real hue: Theme.accentColor.hsvHue < 0 ? 0.62 : Theme.accentColor.hsvHue
+        property real saturation: Math.max(0.35, Theme.accentColor.hsvSaturation)
+        property real brightness: Math.max(0.55, Theme.accentColor.hsvValue)
+        readonly property color pickedColor: Qt.hsva(hue, saturation, brightness, 1)
+        readonly property string pickedHex: colorHex(pickedColor)
+
+        function colorHex(c) {
+            function byte(v) { return Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, "0") }
+            return "#" + byte(c.r) + byte(c.g) + byte(c.b)
+        }
+        function applyHex(value) {
+            var raw = value.trim()
+            if (!/^#?[0-9a-fA-F]{6}$/.test(raw)) return
+            if (raw.charAt(0) !== "#") raw = "#" + raw
+            Theme.setAccent(raw)
+            var c = Qt.color(raw)
+            hue = c.hsvHue < 0 ? hue : c.hsvHue
+            saturation = c.hsvSaturation
+            brightness = c.hsvValue
+            hexEntry.text = colorHex(c).toUpperCase()
+            redEntry.text = Math.round(c.r * 255).toString()
+            greenEntry.text = Math.round(c.g * 255).toString()
+            blueEntry.text = Math.round(c.b * 255).toString()
+        }
+        function applyRgb() {
+            var r = Number(redEntry.text), g = Number(greenEntry.text), b = Number(blueEntry.text)
+            if (!isFinite(r) || !isFinite(g) || !isFinite(b) || r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) return
+            applyHex(colorHex(Qt.rgba(r / 255, g / 255, b / 255, 1)))
+        }
+
+        Component.onCompleted: {
+            hexEntry.text = Theme.accentHex
+            redEntry.text = Math.round(Theme.accentColor.r * 255).toString()
+            greenEntry.text = Math.round(Theme.accentColor.g * 255).toString()
+            blueEntry.text = Math.round(Theme.accentColor.b * 255).toString()
+        }
+
         Text { text: qsTr("Colour theme"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
         RowLayout { Layout.fillWidth: true; spacing: 8
             Repeater { model: [{id:"dark",label:qsTr("Dark")},{id:"light",label:qsTr("Light")},{id:"system",label:qsTr("System")}]
@@ -632,15 +671,135 @@ Window {
                 }
             }
         }
-        Text { text: qsTr("Accent colour"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 8 }
-        RowLayout { spacing: 13
-            Repeater { model: [{id:"magenta",c:"#d85bd5"},{id:"violet",c:"#9270ff"},{id:"blue",c:"#579cff"},{id:"teal",c:"#42cdb7"},{id:"rose",c:"#f078a8"}]
-                delegate: Rectangle { required property var modelData; width: 36; height: 36; radius: 18; color: modelData.c; border.width: Theme.accentName === modelData.id ? 3 : 0; border.color: Theme.textColor
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Theme.setAccent(modelData.id) }
+
+        Rectangle {
+            Layout.fillWidth: true
+            radius: Theme.cornerRadius
+            color: Qt.rgba(Theme.accentColor.r, Theme.accentColor.g, Theme.accentColor.b, 0.10)
+            border.color: Qt.rgba(Theme.accentColor.r, Theme.accentColor.g, Theme.accentColor.b, 0.34)
+            border.width: 1
+            implicitHeight: 82
+            RowLayout {
+                anchors.fill: parent; anchors.margins: 12; spacing: 12
+                Rectangle { width: 48; height: 48; radius: 14; color: Theme.accentColor
+                    Text { anchors.centerIn: parent; text: "t"; color: "#FFFFFF"; font.pixelSize: 27; font.weight: Font.DemiBold }
+                }
+                ColumnLayout { Layout.fillWidth: true; spacing: 3
+                    Text { text: qsTr("Suggested accent"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
+                    Text {
+                        readonly property string wallpaperName: WallpaperClient.current === "aurora" ? qsTr("Aurora") : WallpaperClient.current === "dusk" ? qsTr("Dusk") : qsTr("Moonlight")
+                        text: qsTr("A colour picked to complement %1").arg(wallpaperName)
+                        color: Theme.mutedTextColor; font.pixelSize: 12
+                    }
+                }
+                Rectangle {
+                    width: 34; height: 34; radius: 17
+                    color: WallpaperClient.current === "aurora" ? "#55C6D9" : WallpaperClient.current === "dusk" ? "#9876E8" : "#718DFF"
+                    border.color: Theme.textColor; border.width: 1
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            var suggestion = WallpaperClient.current === "aurora" ? "#55C6D9" : WallpaperClient.current === "dusk" ? "#9876E8" : "#718DFF"
+                            Theme.setAccent(suggestion)
+                            appearancePanel.hue = Qt.color(suggestion).hsvHue
+                            appearancePanel.saturation = Qt.color(suggestion).hsvSaturation
+                            appearancePanel.brightness = Qt.color(suggestion).hsvValue
+                            hexEntry.text = suggestion
+                            redEntry.text = Math.round(Qt.color(suggestion).r * 255).toString()
+                            greenEntry.text = Math.round(Qt.color(suggestion).g * 255).toString()
+                            blueEntry.text = Math.round(Qt.color(suggestion).b * 255).toString()
+                        }
+                    }
                 }
             }
         }
-        Text { text: qsTr("Your choices are saved automatically."); color: Theme.mutedTextColor; font.pixelSize: 12 }
+
+        Text { text: qsTr("Choose your own accent"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.topMargin: 2 }
+        Text { text: qsTr("Pick a hue, then choose its saturation and brightness."); color: Theme.mutedTextColor; font.pixelSize: 12 }
+
+        RowLayout { Layout.fillWidth: true; spacing: 16
+            Rectangle {
+                Layout.preferredWidth: 250; Layout.preferredHeight: 150
+                radius: 8; clip: true
+                color: Qt.hsva(appearancePanel.hue, 1, 1, 1)
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: "#FFFFFF" }
+                        GradientStop { position: 1; color: "#00FFFFFF" }
+                    }
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        orientation: Gradient.Vertical
+                        GradientStop { position: 0; color: "#00000000" }
+                        GradientStop { position: 1; color: "#FF000000" }
+                    }
+                }
+                Rectangle {
+                    x: appearancePanel.saturation * (parent.width - width)
+                    y: (1 - appearancePanel.brightness) * (parent.height - height)
+                    width: 14; height: 14; radius: 7
+                    color: "transparent"; border.width: 2; border.color: "#FFFFFF"
+                    Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: 2; color: "#202026" }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onPressed: updatePoint(mouse)
+                    onPositionChanged: if (pressed) updatePoint(mouse)
+                    function updatePoint(mouse) {
+                        appearancePanel.saturation = Math.max(0, Math.min(1, mouse.x / width))
+                        appearancePanel.brightness = 1 - Math.max(0, Math.min(1, mouse.y / height))
+                        Theme.setAccent(appearancePanel.pickedHex)
+                        hexEntry.text = appearancePanel.pickedHex.toUpperCase()
+                        redEntry.text = Math.round(appearancePanel.pickedColor.r * 255).toString()
+                        greenEntry.text = Math.round(appearancePanel.pickedColor.g * 255).toString()
+                        blueEntry.text = Math.round(appearancePanel.pickedColor.b * 255).toString()
+                    }
+                }
+            }
+            ColumnLayout { Layout.fillWidth: true; spacing: 8
+                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 42; radius: 8
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.00; color: "#FF0000" }
+                        GradientStop { position: 0.17; color: "#FFFF00" }
+                        GradientStop { position: 0.33; color: "#00FF00" }
+                        GradientStop { position: 0.50; color: "#00FFFF" }
+                        GradientStop { position: 0.67; color: "#0000FF" }
+                        GradientStop { position: 0.83; color: "#FF00FF" }
+                        GradientStop { position: 1.00; color: "#FF0000" }
+                    }
+                    Rectangle { x: hueSlider.visualPosition * (parent.width - width); y: -3; width: 12; height: parent.height + 6; radius: 6; color: "transparent"; border.width: 2; border.color: "#FFFFFF" }
+                    Slider { id: hueSlider; anchors.fill: parent; from: 0; to: 359; value: appearancePanel.hue
+                        background: Item {}
+                        handle: Item { width: 1; height: 1 }
+                        onMoved: { appearancePanel.hue = value; Theme.setAccent(appearancePanel.pickedHex); hexEntry.text = appearancePanel.pickedHex.toUpperCase() }
+                    }
+                }
+                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 42; radius: 8; color: appearancePanel.pickedColor }
+                Text { text: appearancePanel.pickedHex.toUpperCase(); color: Theme.mutedTextColor; font.pixelSize: 12; font.family: "monospace" }
+            }
+        }
+
+        Text { text: qsTr("HEX"); color: Theme.textColor; font.pixelSize: 13; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true
+            TextField { id: hexEntry; Layout.fillWidth: true; placeholderText: "#579CFF"; text: Theme.accentHex
+                validator: RegularExpressionValidator { regularExpression: /^#?[0-9a-fA-F]{6}$/ }
+                onEditingFinished: appearancePanel.applyHex(text)
+            }
+            Button { text: qsTr("Apply"); onClicked: appearancePanel.applyHex(hexEntry.text) }
+        }
+        Text { text: qsTr("RGB"); color: Theme.textColor; font.pixelSize: 13; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true; spacing: 8
+            TextField { id: redEntry; Layout.fillWidth: true; placeholderText: "R"; validator: IntValidator { bottom: 0; top: 255 } }
+            TextField { id: greenEntry; Layout.fillWidth: true; placeholderText: "G"; validator: IntValidator { bottom: 0; top: 255 } }
+            TextField { id: blueEntry; Layout.fillWidth: true; placeholderText: "B"; validator: IntValidator { bottom: 0; top: 255 } }
+            Button { text: qsTr("Apply RGB"); onClicked: appearancePanel.applyRgb() }
+        }
+        Text { text: qsTr("Your accent is saved automatically and updates tDE surfaces and symbolic system icons. Full-colour third-party application logos remain untouched; tWallpaper keeps its own artwork."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
 
     Component { id: aboutPanel; AboutPage { } }
