@@ -73,6 +73,7 @@ public:
         QSettings s(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
         m_theme = s.value("appearance/theme", "dark").toString();
         m_accent = normalizeAccent(s.value("appearance/accent", "#D85BD5").toString());
+        if (m_accent.isEmpty()) m_accent = QStringLiteral("#D85BD5");
         // Other tDE processes (tSettings) write the same QSettings file;
         // watch it instead of waking up every few seconds. The timer only
         // runs while "system" theme needs to follow the portal setting.
