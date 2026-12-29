@@ -34,7 +34,7 @@ Sway, KDE Plasma, GNOME or another desktop.
 
 The native build needs wlroots 0.19 development files in addition to the Qt
 and Wayland dependencies listed in the README. On Ubuntu 26.04, the package
-is `libwlroots-0.19-dev`. The build generates the server-side layer-shell
+is `libwlroots-0.19-dev libvterm-dev`. The build generates the server-side layer-shell
 protocol header from `protocols/wlr-layer-shell-unstable-v1.xml`; it does not
 depend on a distro-specific generated header.
 

@@ -537,6 +537,8 @@ qt_add_qml_module(tclock
     RESOURCE_PREFIX "/qt/qml"
     QML_FILES
         qml/clock/ClockWindow.qml
+        qml/decoration/TitleBar.qml
+        qml/decoration/TitleBarControlButton.qml
     SOURCES
         src/common/Theme.h
         src/common/IconThemeProvider.h
@@ -552,6 +554,38 @@ target_link_libraries(tclock PRIVATE
 target_include_directories(tclock PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common
 )
+
+# -----------------------------------------------------------------------
+# tFiles and tTerminal
+# -----------------------------------------------------------------------
+pkg_check_modules(VTERM REQUIRED IMPORTED_TARGET vterm)
+
+function(tde_add_app target uri qml)
+    qt_add_executable(${target} src/${target}/main.cpp)
+    qt_add_qml_module(${target}
+        URI TDEMoonlight.${uri}
+        VERSION 1.0
+        RESOURCE_PREFIX "/qt/qml"
+        QML_FILES
+            ${qml}
+            qml/decoration/TitleBar.qml
+            qml/decoration/TitleBarControlButton.qml
+        SOURCES
+            src/common/Theme.h
+            src/common/IconThemeProvider.h
+            src/common/MoonlightIcons.h
+            ${ARGN}
+    )
+    target_link_libraries(${target} PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus)
+    target_include_directories(${target} PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/common
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/${target})
+endfunction()
+
+tde_add_app(tfiles Files qml/files/FilesWindow.qml src/tfiles/FileModel.h)
+tde_add_app(tterminal Terminal qml/terminal/TerminalWindow.qml
+    src/tterminal/TerminalItem.h src/tterminal/TerminalItem.cpp)
+target_link_libraries(tterminal PRIVATE PkgConfig::VTERM util)
 
 # -----------------------------------------------------------------------
 # Daemon (background D-Bus service, no GUI/QML)
@@ -651,11 +685,14 @@ install(PROGRAMS scripts/techcompositor-session
 install(FILES packaging/techcompositor.desktop
         DESTINATION share/wayland-sessions)
 
-install(FILES packaging/tclock.desktop
+install(FILES packaging/tclock.desktop packaging/tfiles.desktop
+              packaging/tterminal.desktop packaging/tdisplay.desktop
         DESTINATION share/applications)
 # Default-accent fallbacks for other launchers; tDE itself paints these live
 # (src/common/MoonlightIcons.h).
 install(FILES assets/icons/moonlight/tsettings.png assets/icons/moonlight/tclock.png
+              assets/icons/moonlight/tfiles.png assets/icons/moonlight/tterminal.png
+              assets/icons/moonlight/tdisplay.png
         DESTINATION share/icons/hicolor/256x256/apps)
 install(FILES packaging/tsettings.desktop
         DESTINATION share/applications)
@@ -669,4 +706,4 @@ install(FILES assets/wallpapers/moonlight.jpg
 # explicit RESOURCE_PREFIX above make this Qt's default resource import path.
 # No build-tree QML_IMPORT_PATH or separately installed plugin directory is
 # needed after "cmake --install".
-install(TARGETS tde-topbar tde-dock tde-wallpaper tde-daemon tsettings about-tde tclock RUNTIME DESTINATION bin)
+install(TARGETS tde-topbar tde-dock tde-wallpaper tde-daemon tsettings about-tde tclock tfiles tterminal RUNTIME DESTINATION bin)

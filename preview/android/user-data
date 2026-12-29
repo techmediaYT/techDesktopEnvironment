@@ -20,6 +20,7 @@ packages:
   - git
   - wayland-protocols
   - libwlroots-0.19-dev
+  - libvterm-dev
   - libpixman-1-dev
   - qt6-base-dev
   - qt6-base-private-dev

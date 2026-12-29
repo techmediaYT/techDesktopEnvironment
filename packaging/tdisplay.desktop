@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Display
+Comment=Screen resolution and scale
+Exec=tsettings --page display
+Icon=tdisplay
+Terminal=false
+Categories=Utility;

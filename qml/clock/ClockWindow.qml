@@ -11,12 +11,23 @@ Window {
     minimumHeight: 340
     title: qsTr("Clock")
     color: Theme.surfaceColor
+    flags: Qt.Window | Qt.FramelessWindowHint
+
+    TitleBar {
+        width: parent.width
+        title: root.title
+        targetWindow: root
+        backgroundColor: root.color
+        cornerRadius: Theme.cornerRadius
+        iconSource: "image://icontheme/tclock?accent=" + Theme.accentColor.toString().replace("#", "")
+    }
 
     property date now: new Date()
     Timer { interval: 1000; running: true; repeat: true; onTriggered: root.now = new Date() }
 
     Column {
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: 18
         spacing: 14
         Image {
             width: 240; height: 240

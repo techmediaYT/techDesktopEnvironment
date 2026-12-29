@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Comment=Terminal emulator
+Exec=tterminal
+Icon=tterminal
+Terminal=false
+Categories=Utility;TerminalEmulator;
