@@ -773,7 +773,7 @@ Window {
                         GradientStop { position: 1.00; color: "#FF0000" }
                     }
                     Rectangle { x: hueSlider.visualPosition * (parent.width - width); y: -3; width: 12; height: parent.height + 6; radius: 6; color: "transparent"; border.width: 2; border.color: "#FFFFFF" }
-                    Slider { id: hueSlider; anchors.fill: parent; from: 0; to: 359; value: appearancePanel.hue
+                    Slider { id: hueSlider; anchors.fill: parent; from: 0; to: 1; value: appearancePanel.hue
                         background: Item {}
                         handle: Item { width: 1; height: 1 }
                         onMoved: { appearancePanel.hue = value; Theme.setAccent(appearancePanel.pickedHex); hexEntry.text = appearancePanel.pickedHex.toUpperCase() }
