@@ -282,6 +282,7 @@ set(DOCK_QML_SOURCES
     src/common/DesktopPreferences.h
     src/common/Theme.h
     src/common/IconThemeProvider.h
+    src/common/MoonlightIcons.h
     src/common/LayerShellHelper.h
     src/dock/DockController.h
 )
@@ -418,6 +419,8 @@ set(TSETTINGS_QML_SOURCES
     src/common/DesktopPreferences.h
     src/common/Theme.h
     src/common/WallpaperClient.h
+    src/common/IconThemeProvider.h
+    src/common/MoonlightIcons.h
     src/common/NetworkStatusModel.h
     src/common/BluetoothStatusModel.h
     src/common/VolumeModel.h
@@ -442,7 +445,6 @@ qt_add_qml_module(tsettings
         qml/decoration/TitleBar.qml
         qml/decoration/TitleBarControlButton.qml
     RESOURCES
-        assets/icons/tsettings.png
         assets/icons/about-tde.png
         assets/icons/tde-logo.png
         ${TSETTINGS_ICONS}
@@ -520,6 +522,34 @@ target_link_libraries(about-tde PRIVATE
 )
 
 target_include_directories(about-tde PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/common
+)
+
+# -----------------------------------------------------------------------
+# tClock
+# -----------------------------------------------------------------------
+qt_add_executable(tclock
+    src/tclock/main.cpp
+)
+qt_add_qml_module(tclock
+    URI TDEMoonlight.Clock
+    VERSION 1.0
+    RESOURCE_PREFIX "/qt/qml"
+    QML_FILES
+        qml/clock/ClockWindow.qml
+    SOURCES
+        src/common/Theme.h
+        src/common/IconThemeProvider.h
+        src/common/MoonlightIcons.h
+)
+target_link_libraries(tclock PRIVATE
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Qml
+    Qt6::Quick
+    Qt6::DBus
+)
+target_include_directories(tclock PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/common
 )
 
@@ -621,13 +651,12 @@ install(PROGRAMS scripts/techcompositor-session
 install(FILES packaging/techcompositor.desktop
         DESTINATION share/wayland-sessions)
 
-install(FILES assets/icons/tsettings.svg
-        DESTINATION share/icons/hicolor/scalable/apps)
-# Original tDE symbolic app glyphs. The running desktop tints these with
-# Theme.accentColor; full-colour third-party icons are left untouched.
-install(DIRECTORY assets/icons/apps/
-        DESTINATION share/icons/hicolor/scalable/apps
-        FILES_MATCHING PATTERN "*.svg")
+install(FILES packaging/tclock.desktop
+        DESTINATION share/applications)
+# Default-accent fallbacks for other launchers; tDE itself paints these live
+# (src/common/MoonlightIcons.h).
+install(FILES assets/icons/moonlight/tsettings.png assets/icons/moonlight/tclock.png
+        DESTINATION share/icons/hicolor/256x256/apps)
 install(FILES packaging/tsettings.desktop
         DESTINATION share/applications)
 # Bundled wallpapers (same images as the web preview). tOS ships these too.
@@ -640,4 +669,4 @@ install(FILES assets/wallpapers/moonlight.jpg
 # explicit RESOURCE_PREFIX above make this Qt's default resource import path.
 # No build-tree QML_IMPORT_PATH or separately installed plugin directory is
 # needed after "cmake --install".
-install(TARGETS tde-topbar tde-dock tde-wallpaper tde-daemon tsettings about-tde RUNTIME DESTINATION bin)
+install(TARGETS tde-topbar tde-dock tde-wallpaper tde-daemon tsettings about-tde tclock RUNTIME DESTINATION bin)

@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QQuickImageProvider>
 #include <QIcon>
+#include "MoonlightIcons.h"
 #include <QColor>
 #include <QPainter>
 
@@ -69,6 +70,7 @@ public:
         // that's needed for the one parameter this supports.
         QString iconName = id;
         QColor tint;
+        QColor accent;
         const int queryPos = id.indexOf(QLatin1Char('?'));
         if (queryPos >= 0) {
             iconName = id.left(queryPos);
@@ -77,8 +79,18 @@ public:
                 const QStringList kv = part.split(QLatin1Char('='));
                 if (kv.size() == 2 && kv[0] == QLatin1String("tint")) {
                     tint = QColor(QLatin1Char('#') + kv[1]);
+                } else if (kv.size() == 2 && kv[0] == QLatin1String("accent")) {
+                    accent = QColor(QLatin1Char('#') + kv[1]);
                 }
             }
+        }
+
+        // tDE's own apps: paint the adaptive Moonlight icon. Everything else
+        // goes through the icon theme exactly as before.
+        if (!MoonlightIcons::key(iconName).isEmpty()) {
+            const QPixmap own = QPixmap::fromImage(MoonlightIcons::render(iconName, accent, qMax(w, h)));
+            if (size) *size = own.size();
+            return own;
         }
 
         QIcon icon = QIcon::fromTheme(iconName);

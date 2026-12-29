@@ -45,6 +45,7 @@ Item {
 
         contentItem: Image {
             source: dockItem.iconSource
+            cache: false   // otherwise every past accent and minute stays in memory
             // Sized to the icon's own bounds (fillMode.PreserveAspectFit
             // below keeps it square/undistorted) rather than a fixed
             // 32x32 -- so the icon actually grows/shrinks with the dock
@@ -55,7 +56,7 @@ Item {
             sourceSize.height: Math.max(128, Math.ceil(dockItem.height * Screen.devicePixelRatio))
             fillMode: Image.PreserveAspectFit
             anchors.centerIn: parent
-            asynchronous: true
+            asynchronous: false
         }
 
         onClicked: dockItem.clicked()

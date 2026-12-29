@@ -9,6 +9,7 @@
 #include <QPalette>
 
 #include "Theme.h"
+#include "IconThemeProvider.h"
 #include "DesktopPreferences.h"
 #include "WallpaperClient.h"
 #include "NetworkStatusModel.h"
@@ -55,7 +56,6 @@ int main(int argc, char *argv[])
     app.setFont(QFont(QStringLiteral("Inter")));
     app.setApplicationName(QStringLiteral("tsettings"));
     app.setOrganizationName(QStringLiteral("tDE"));
-    app.setWindowIcon(QIcon(QStringLiteral("qrc:/qt/qml/TDEMoonlight/Settings/assets/icons/tsettings.png")));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("tDE Moonlight system settings"));
@@ -68,6 +68,12 @@ int main(int argc, char *argv[])
     parser.process(app);
 
     Theme theme;
+    auto updateIcon = [&app, &theme] {
+        app.setWindowIcon(QIcon(QPixmap::fromImage(
+            MoonlightIcons::render(QStringLiteral("tsettings"), theme.accentColor(), 256))));
+    };
+    updateIcon();
+    QObject::connect(&theme, &Theme::appearanceChanged, &app, updateIcon);
     DesktopPreferences desktopPreferences;
     qmlRegisterSingletonInstance<Theme>(
         "TDEMoonlight.Settings", 1, 0, "Theme", &theme);
@@ -103,6 +109,7 @@ int main(int argc, char *argv[])
 #endif
 
     QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("icontheme"), new IconThemeProvider());
     engine.setInitialProperties({
         {QStringLiteral("requestedPage"), parser.value(pageOption)}
     });

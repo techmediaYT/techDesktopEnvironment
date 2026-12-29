@@ -13,6 +13,16 @@ Window {
 
     color: "transparent"
     flags: Qt.FramelessWindowHint
+
+    // Changes once a minute, so only the live clock icon is repainted then.
+    property int minute: Math.floor(Date.now() / 60000)
+    Timer { interval: 1000; running: true; repeat: true; onTriggered: dockRoot.minute = Math.floor(Date.now() / 60000) }
+    // The accent (and minute) are part of the URL: a change reloads the icon.
+    function appIconSource(name) {
+        const hex = Theme.accentColor.toString().replace("#", "")
+        const clock = name === "tclock" ? "&minute=" + minute : ""
+        return "image://icontheme/" + name + "?accent=" + hex + (name.endsWith("-symbolic") ? "&tint=" + hex : "") + clock
+    }
     property bool pointerNearDock: false
     readonly property bool dockShown: !DesktopPreferences.dockAutoHide || pointerNearDock
 
@@ -101,7 +111,7 @@ Window {
                     // installed app).
                     visible: active
                     sourceComponent: DockItem {
-                        iconSource: "image://icontheme/" + slot.appIcon + (slot.appIcon.endsWith("-symbolic") ? "?tint=" + Theme.accentColor.toString().replace("#", "") : "")
+                        iconSource: dockRoot.appIconSource(slot.appIcon)
                         appName: slot.appName
                         appRunning: slot.appRunning
                         dockHeight: DesktopPreferences.dockIconSize + 12

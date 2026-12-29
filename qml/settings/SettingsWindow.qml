@@ -630,8 +630,8 @@ Window {
         readonly property string pickedHex: colorHex(pickedColor)
 
         function colorHex(c) {
-            function byte(v) { return Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, "0") }
-            return "#" + byte(c.r) + byte(c.g) + byte(c.b)
+            function hexByte(v) { return Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, "0") }
+            return "#" + hexByte(c.r) + hexByte(c.g) + hexByte(c.b)
         }
         function applyHex(value) {
             var raw = value.trim()
@@ -796,7 +796,7 @@ Window {
             TextField { id: blueEntry; Layout.fillWidth: true; placeholderText: "B"; validator: IntValidator { bottom: 0; top: 255 } }
             Button { text: qsTr("Apply RGB"); onClicked: appearancePanel.applyRgb() }
         }
-        Text { text: qsTr("Your accent is saved automatically and updates tDE surfaces and symbolic system icons. Full-colour third-party application logos remain untouched; tWallpaper keeps its own artwork."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("Your accent is saved automatically and updates tDE surfaces and tDE application icons. Third-party application logos and the wallpaper icon keep their own colours."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
 
     Component { id: aboutPanel; AboutPage { } }
@@ -834,7 +834,7 @@ Window {
             targetWindow: root
             backgroundColor: root.frameColor
             cornerRadius: Theme.cornerRadius
-            iconSource: "qrc:/qt/qml/TDEMoonlight/Settings/assets/icons/tsettings.png"
+            iconSource: "image://icontheme/tsettings?accent=" + Theme.accentColor.toString().replace("#", "")
         }
 
         RowLayout {

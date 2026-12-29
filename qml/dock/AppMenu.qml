@@ -18,6 +18,15 @@ Window {
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
 
     property bool isOpen: false
+
+    // Changes once a minute, so the live clock icon repaints.
+    property int minute: Math.floor(Date.now() / 60000)
+    Timer { interval: 1000; running: menuRoot.isOpen; repeat: true; triggeredOnStart: true; onTriggered: menuRoot.minute = Math.floor(Date.now() / 60000) }
+    function appIconSource(name) {
+        const hex = Theme.accentColor.toString().replace("#", "")
+        const clock = name === "tclock" ? "&minute=" + minute : ""
+        return "image://icontheme/" + name + "?accent=" + hex + (name.endsWith("-symbolic") ? "&tint=" + hex : "") + clock
+    }
     property bool isDarkBackground: false
     property color foregroundColor: isDarkBackground ? "white" : "#1a1a1a"
 
@@ -202,7 +211,8 @@ Window {
 
                                     Image {
                                         anchors.fill: parent
-                                        source: "image://icontheme/" + appIcon + (appIcon.endsWith("-symbolic") ? "?tint=" + Theme.accentColor.toString().replace("#", "") : "")
+                                        source: menuRoot.appIconSource(appIcon)
+                                        cache: false
                                         sourceSize: Qt.size(128, 128)
                                         fillMode: Image.PreserveAspectFit
                                         asynchronous: true
@@ -343,7 +353,8 @@ Window {
                                         Image {
                                             Layout.preferredWidth: 40
                                             Layout.preferredHeight: 40
-                                            source: "image://icontheme/" + appIcon
+                                            source: menuRoot.appIconSource(appIcon)
+                                            cache: false
                                             sourceSize: Qt.size(96, 96)
                                             fillMode: Image.PreserveAspectFit
                                         }
