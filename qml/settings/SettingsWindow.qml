@@ -642,6 +642,7 @@ Window {
             hue = c.hsvHue < 0 ? hue : c.hsvHue
             saturation = c.hsvSaturation
             brightness = c.hsvValue
+            hueSlider.value = hue
             hexEntry.text = colorHex(c).toUpperCase()
             redEntry.text = Math.round(c.r * 255).toString()
             greenEntry.text = Math.round(c.g * 255).toString()
@@ -700,22 +701,15 @@ Window {
                     }
                 }
                 Rectangle {
-                    width: 34; height: 34; radius: 17
+                    width: 30; height: 30; radius: 15
                     color: WallpaperClient.current === "aurora" ? "#55C6D9" : WallpaperClient.current === "dusk" ? "#9876E8" : "#718DFF"
                     border.color: Theme.textColor; border.width: 1
-                    MouseArea {
-                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            var suggestion = WallpaperClient.current === "aurora" ? "#55C6D9" : WallpaperClient.current === "dusk" ? "#9876E8" : "#718DFF"
-                            Theme.setAccent(suggestion)
-                            appearancePanel.hue = Qt.color(suggestion).hsvHue
-                            appearancePanel.saturation = Qt.color(suggestion).hsvSaturation
-                            appearancePanel.brightness = Qt.color(suggestion).hsvValue
-                            hexEntry.text = suggestion
-                            redEntry.text = Math.round(Qt.color(suggestion).r * 255).toString()
-                            greenEntry.text = Math.round(Qt.color(suggestion).g * 255).toString()
-                            blueEntry.text = Math.round(Qt.color(suggestion).b * 255).toString()
-                        }
+                }
+                Button {
+                    text: qsTr("Use suggestion")
+                    onClicked: {
+                        var suggestion = WallpaperClient.current === "aurora" ? "#55C6D9" : WallpaperClient.current === "dusk" ? "#9876E8" : "#718DFF"
+                        appearancePanel.applyHex(suggestion)
                     }
                 }
             }
