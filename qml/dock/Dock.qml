@@ -101,7 +101,7 @@ Window {
                     // installed app).
                     visible: active
                     sourceComponent: DockItem {
-                        iconSource: "image://icontheme/" + slot.appIcon
+                        iconSource: "image://icontheme/" + slot.appIcon + (slot.appIcon.endsWith("-symbolic") ? "?tint=" + Theme.accentColor.toString().replace("#", "") : "")
                         appName: slot.appName
                         appRunning: slot.appRunning
                         dockHeight: DesktopPreferences.dockIconSize + 12
