@@ -623,6 +623,11 @@ install(FILES packaging/techcompositor.desktop
 
 install(FILES assets/icons/tsettings.svg
         DESTINATION share/icons/hicolor/scalable/apps)
+# Original tDE symbolic app glyphs. The running desktop tints these with
+# Theme.accentColor; full-colour third-party icons are left untouched.
+install(DIRECTORY assets/icons/apps/
+        DESTINATION share/icons/hicolor/scalable/apps
+        FILES_MATCHING PATTERN "*.svg")
 install(FILES packaging/tsettings.desktop
         DESTINATION share/applications)
 # Bundled wallpapers (same images as the web preview). tOS ships these too.
