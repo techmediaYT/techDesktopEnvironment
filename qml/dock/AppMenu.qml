@@ -202,7 +202,7 @@ Window {
 
                                     Image {
                                         anchors.fill: parent
-                                        source: "image://icontheme/" + appIcon
+                                        source: "image://icontheme/" + appIcon + (appIcon.endsWith("-symbolic") ? "?tint=" + Theme.accentColor.toString().replace("#", "") : "")
                                         sourceSize: Qt.size(128, 128)
                                         fillMode: Image.PreserveAspectFit
                                         asynchronous: true
