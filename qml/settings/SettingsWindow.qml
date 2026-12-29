@@ -647,6 +647,13 @@ Window {
             greenEntry.text = Math.round(c.g * 255).toString()
             blueEntry.text = Math.round(c.b * 255).toString()
         }
+        function syncPickedColor() {
+            Theme.setAccent(pickedHex)
+            hexEntry.text = pickedHex.toUpperCase()
+            redEntry.text = Math.round(pickedColor.r * 255).toString()
+            greenEntry.text = Math.round(pickedColor.g * 255).toString()
+            blueEntry.text = Math.round(pickedColor.b * 255).toString()
+        }
         function applyRgb() {
             var r = Number(redEntry.text), g = Number(greenEntry.text), b = Number(blueEntry.text)
             if (!isFinite(r) || !isFinite(g) || !isFinite(b) || r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) return
@@ -747,16 +754,12 @@ Window {
                 }
                 MouseArea {
                     anchors.fill: parent
-                    onPressed: updatePoint(mouse)
-                    onPositionChanged: if (pressed) updatePoint(mouse)
+                    onPressed: (mouse) => updatePoint(mouse)
+                    onPositionChanged: (mouse) => { if (pressed) updatePoint(mouse) }
                     function updatePoint(mouse) {
                         appearancePanel.saturation = Math.max(0, Math.min(1, mouse.x / width))
                         appearancePanel.brightness = 1 - Math.max(0, Math.min(1, mouse.y / height))
-                        Theme.setAccent(appearancePanel.pickedHex)
-                        hexEntry.text = appearancePanel.pickedHex.toUpperCase()
-                        redEntry.text = Math.round(appearancePanel.pickedColor.r * 255).toString()
-                        greenEntry.text = Math.round(appearancePanel.pickedColor.g * 255).toString()
-                        blueEntry.text = Math.round(appearancePanel.pickedColor.b * 255).toString()
+                        appearancePanel.syncPickedColor()
                     }
                 }
             }
@@ -776,7 +779,7 @@ Window {
                     Slider { id: hueSlider; anchors.fill: parent; from: 0; to: 1; value: appearancePanel.hue
                         background: Item {}
                         handle: Item { width: 1; height: 1 }
-                        onMoved: { appearancePanel.hue = value; Theme.setAccent(appearancePanel.pickedHex); hexEntry.text = appearancePanel.pickedHex.toUpperCase() }
+                        onMoved: { appearancePanel.hue = value; appearancePanel.syncPickedColor() }
                     }
                 }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 42; radius: 8; color: appearancePanel.pickedColor }
