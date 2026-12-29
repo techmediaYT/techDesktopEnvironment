@@ -61,6 +61,7 @@ class Theme : public QObject
     Q_PROPERTY(qreal cornerRadius READ cornerRadius CONSTANT)
     Q_PROPERTY(QString themeName READ themeName NOTIFY appearanceChanged)
     Q_PROPERTY(QString accentName READ accentName NOTIFY appearanceChanged)
+    Q_PROPERTY(QString accentHex READ accentHex NOTIFY appearanceChanged)
     Q_PROPERTY(QColor accentColor READ accentColor NOTIFY appearanceChanged)
     Q_PROPERTY(QColor surfaceColor READ surfaceColor NOTIFY appearanceChanged)
     Q_PROPERTY(QColor textColor READ textColor NOTIFY appearanceChanged)
@@ -71,7 +72,7 @@ public:
     explicit Theme(QObject *parent = nullptr) : QObject(parent) {
         QSettings s(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
         m_theme = s.value("appearance/theme", "dark").toString();
-        m_accent = s.value("appearance/accent", "magenta").toString();
+        m_accent = normalizeAccent(s.value("appearance/accent", "#D85BD5").toString());
         // Other tDE processes (tSettings) write the same QSettings file;
         // watch it instead of waking up every few seconds. The timer only
         // runs while "system" theme needs to follow the portal setting.
@@ -90,14 +91,9 @@ public:
     }
     qreal cornerRadius() const { return 9.0; }
     QString themeName() const { return m_theme; }
-    QString accentName() const { return m_accent; }
-    QColor accentColor() const {
-        if (m_accent == "violet") return QColor("#9270ff");
-        if (m_accent == "blue") return QColor("#579cff");
-        if (m_accent == "teal") return QColor("#42cdb7");
-        if (m_accent == "rose") return QColor("#f078a8");
-        return QColor("#d85bd5");
-    }
+    QString accentName() const { return QStringLiteral("custom"); }
+    QString accentHex() const { return m_accent; }
+    QColor accentColor() const { return QColor(m_accent); }
     bool effectiveLight() const { return m_theme == "light" || (m_theme == "system" && m_systemLight); }
     QColor surfaceColor() const { return effectiveLight() ? QColor("#f2f1f6") : QColor("#202026"); }
     QColor textColor() const { return effectiveLight() ? QColor("#202027") : QColor("#ffffff"); }
@@ -106,9 +102,12 @@ public:
         if (v != "dark" && v != "light" && v != "system") return;
         if (m_theme == v) return; m_theme = v; syncTimer(); QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue("appearance/theme", m_theme); if (m_theme == "system") refreshSystemAppearance(); emit appearanceChanged();
     }
-    Q_INVOKABLE void setAccent(const QString &v) {
-        if (v != "magenta" && v != "violet" && v != "blue" && v != "teal" && v != "rose") return;
-        if (m_accent == v) return; m_accent = v; QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue("appearance/accent", m_accent); emit appearanceChanged();
+    Q_INVOKABLE void setAccent(const QString &value) {
+        const QString next = normalizeAccent(value);
+        if (next.isEmpty() || m_accent == next) return;
+        m_accent = next;
+        QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue("appearance/accent", m_accent);
+        emit appearanceChanged();
     }
 signals:
     void appearanceChanged();
@@ -117,10 +116,10 @@ private:
     {
         QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
         const QString theme = settings.value(QStringLiteral("appearance/theme"), QStringLiteral("dark")).toString();
-        const QString accent = settings.value(QStringLiteral("appearance/accent"), QStringLiteral("magenta")).toString();
+        const QString accent = normalizeAccent(settings.value(QStringLiteral("appearance/accent"), QStringLiteral("#D85BD5")).toString());
         bool any = false;
         if ((theme == "dark" || theme == "light" || theme == "system") && theme != m_theme) { m_theme = theme; syncTimer(); any = true; }
-        if (accent != m_accent) { m_accent = accent; any = true; }
+        if (!accent.isEmpty() && accent != m_accent) { m_accent = accent; any = true; }
         if (m_theme == "system") refreshSystemAppearance();
         if (any) emit appearanceChanged();
     }
@@ -154,8 +153,21 @@ private:
         });
     }
 
+    static QString normalizeAccent(const QString &value)
+    {
+        const QString key = value.trimmed().toLower();
+        // Migrate the original named presets without changing existing users' colours.
+        if (key == "magenta") return QStringLiteral("#D85BD5");
+        if (key == "violet") return QStringLiteral("#9270FF");
+        if (key == "blue") return QStringLiteral("#579CFF");
+        if (key == "teal") return QStringLiteral("#42CDB7");
+        if (key == "rose") return QStringLiteral("#F078A8");
+        const QColor parsed(value.trimmed());
+        return parsed.isValid() ? parsed.name(QColor::HexRgb).toUpper() : QString();
+    }
+
     QString m_theme = "dark";
-    QString m_accent = "magenta";
+    QString m_accent = "#D85BD5";
     bool m_systemLight = false;
     bool m_systemReadPending = false;
     QTimer m_systemTimer;
