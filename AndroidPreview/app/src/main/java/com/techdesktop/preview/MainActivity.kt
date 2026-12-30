@@ -220,7 +220,7 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD); gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(-1, -1))
         val robot = android.widget.ImageView(this).apply {
-            setImageResource(com.techdesktop.preview.R.drawable.preview_android_robot)
+            setImageResource(com.techdesktop.preview.R.drawable.android_bot_2023)
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.rgb(72, 232, 139)); setStroke(dp(3), Color.rgb(36, 25, 65)) }
             setPadding(dp(6), dp(6), dp(6), dp(6))
         }
