@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
@@ -98,6 +98,17 @@ jobs:
       - name: Build debug APK
         working-directory: AndroidPreview
         run: gradle assembleDebug
+      - name: Verify APK signature and alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="AndroidPreview/app/build/outputs/apk/debug/app-debug.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
+          test -s "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$ZIPALIGN" -c -v 4 "$APK"
+
       - uses: actions/upload-artifact@v4
         with:
           name: techDE-Preview-Android-debug
@@ -105,4 +116,15 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-# Rebuild after the verified JNI-safe QEMU runtime update.
+      - name: Replace the latest Android pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-preview-latest
+          name: techDE Preview for Android (latest)
+          prerelease: true
+          draft: false
+          files: AndroidPreview/app/build/outputs/apk/debug/app-debug.apk
+          asset_name: techDE-Preview.apk
+          overwrite_files: true
+          fail_on_unmatched_files: true
+
