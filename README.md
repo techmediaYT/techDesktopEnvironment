@@ -70,7 +70,7 @@ This installs the build dependencies above **and** the optional runtime services
 ```bash
 sudo apt install cmake g++ pkg-config wayland-protocols libwlroots-0.19-dev libvterm-dev libpixman-1-dev \
   qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
-  qt6-wayland-dev qml6-module-qtquick-effects liblayershellqtinterface-dev \
+  qt6-wayland-dev qml6-module-qtquick-effects liblayershellqtinterface-dev libpam0g-dev \
   pipewire pipewire-pulse wireplumber \
   network-manager bluez \
   wlr-randr libkscreen-bin gammastep \
