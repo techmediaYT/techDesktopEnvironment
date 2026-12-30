@@ -1,4 +1,6 @@
 #include <QCoreApplication>
+#include <QDBusInterface>
+#include <QDBusReply>
 #include <QTemporaryDir>
 #include <QThread>
 #include <unistd.h>
@@ -272,8 +274,35 @@ int main(int argc, char **argv)
         s.remove(positional[0]); s.sync(); out << "Reset " << positional[0] << ".\n"; return 0;
     }
     if (command == "wallpaper") {
-        err << "Wallpaper changes are currently managed by tSettings; open it with: techconfig launch settings\n";
-        return 4;
+        QDBusInterface daemon(QStringLiteral("org.tde.Moonlight.Daemon"),
+                              QStringLiteral("/org/tde/Moonlight/Daemon"),
+                              QStringLiteral("org.tde.Moonlight.Daemon"),
+                              QDBusConnection::sessionBus());
+        if (!daemon.isValid()) {
+            err << "The tDE session daemon is not available. Start a tDE session before changing wallpaper.\n";
+            return 1;
+        }
+        if (positional.isEmpty()) {
+            const QDBusReply<QString> current = daemon.call(QStringLiteral("getWallpaper"));
+            if (!current.isValid()) { err << "Could not read wallpaper: " << current.error().message() << "\n"; return 1; }
+            out << "Current wallpaper: " << current.value() << "\n"
+                << "Available built-ins: moonlight, dusk, aurora\n";
+            return 0;
+        }
+        const QString choice = positional[0];
+        const QStringList builtins = {"moonlight", "dusk", "aurora"};
+        if (positional.size() != 1 ||
+            (!builtins.contains(choice) &&
+             !(QDir::isAbsolutePath(choice) && QFileInfo(choice).isFile() &&
+               QFileInfo(choice).isReadable() &&
+               QStringList{"jpg", "jpeg", "png", "webp", "svg"}.contains(QFileInfo(choice).suffix().toLower()))) {
+            err << "Usage: techconfig wallpaper [moonlight|dusk|aurora|/absolute/path/to/image]\n";
+            return 2;
+        }
+        const QDBusReply<void> changed = daemon.call(QStringLiteral("setWallpaper"), choice);
+        if (!changed.isValid()) { err << "Could not change wallpaper: " << changed.error().message() << "\n"; return 1; }
+        out << "Wallpaper set to " << choice << ".\n";
+        return 0;
     }
     if (command == "update") {
         if (positional.size() != 2 || (git && apt) ||
