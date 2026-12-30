@@ -28,7 +28,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: 0
+        radius: 9
         color: {
             if (!mouseArea.containsMouse) return "transparent"
             if (button.isClose) return "#e0483c"
