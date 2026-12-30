@@ -219,10 +219,14 @@ class MainActivity : Activity() {
             text = "tDE"; textSize = 23f; setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD); gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(-1, -1))
-        box.addView(TextView(this).apply {
-            text = "A"; textSize = 15f; gravity = Gravity.CENTER; setTextColor(Color.rgb(18, 57, 37))
+        val robot = android.widget.ImageView(this).apply {
+            setImageResource(com.techdesktop.preview.R.drawable.preview_android_robot)
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.rgb(72, 232, 139)); setStroke(dp(3), Color.rgb(36, 25, 65)) }
-        }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { gravity = Gravity.BOTTOM or Gravity.END; marginEnd = dp(2); bottomMargin = dp(2) })
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+        }
+        box.addView(robot, LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+            gravity = Gravity.BOTTOM or Gravity.END; marginEnd = dp(2); bottomMargin = dp(2)
+        })
         return box
     }
 
