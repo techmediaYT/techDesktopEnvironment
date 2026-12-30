@@ -68,6 +68,10 @@ class Theme : public QObject
     Q_PROPERTY(QColor mutedTextColor READ mutedTextColor NOTIFY appearanceChanged)
     Q_PROPERTY(bool effectiveLight READ effectiveLight NOTIFY appearanceChanged)
     Q_PROPERTY(bool blurEnabled READ blurEnabled NOTIFY appearanceChanged)
+    Q_PROPERTY(bool seasonalEnabled READ seasonalEnabled NOTIFY appearanceChanged)
+    Q_PROPERTY(QString seasonalTheme READ seasonalTheme NOTIFY appearanceChanged)
+    Q_PROPERTY(QString seasonalName READ seasonalName NOTIFY appearanceChanged)
+    Q_PROPERTY(QColor baseAccentColor READ baseAccentColor NOTIFY appearanceChanged)
 
 public:
     explicit Theme(QObject *parent = nullptr) : QObject(parent) {
@@ -76,6 +80,8 @@ public:
         m_accent = normalizeAccent(s.value("appearance/accent", "#D85BD5").toString());
         if (m_accent.isEmpty()) m_accent = QStringLiteral("#D85BD5");
         m_blurEnabled = s.value(QStringLiteral("appearance/blurEnabled"), true).toBool();
+        m_seasonalEnabled = s.value(QStringLiteral("seasonal/enabled"), false).toBool();
+        m_seasonalTheme = normalizeSeason(s.value(QStringLiteral("seasonal/theme"), QStringLiteral("new-year")).toString());
         // Other tDE processes (tSettings) write the same QSettings file;
         // watch it instead of waking up every few seconds. The timer only
         // runs while "system" theme needs to follow the portal setting.
@@ -96,15 +102,46 @@ public:
     QString themeName() const { return m_theme; }
     QString accentName() const { return QStringLiteral("custom"); }
     QString accentHex() const { return m_accent; }
-    QColor accentColor() const { return QColor(m_accent); }
+    QColor baseAccentColor() const { return QColor(m_accent); }
+    QColor accentColor() const { return m_seasonalEnabled ? seasonalAccent() : QColor(m_accent); }
+    bool seasonalEnabled() const { return m_seasonalEnabled; }
+    QString seasonalTheme() const { return m_seasonalTheme; }
+    QString seasonalName() const {
+        if (m_seasonalTheme == "new-year") return QStringLiteral("New Year's");
+        if (m_seasonalTheme == "christmas") return QStringLiteral("Christmas");
+        if (m_seasonalTheme == "tde-anniversary") return QStringLiteral("tDE Anniversary");
+        if (m_seasonalTheme == "tos-release") return QStringLiteral("tOS Release");
+        return QStringLiteral("Seasonal");
+    }
     bool effectiveLight() const { return m_theme == "light" || (m_theme == "system" && m_systemLight); }
     bool blurEnabled() const { return m_blurEnabled; }
-    QColor surfaceColor() const { return effectiveLight() ? QColor("#f2f1f6") : QColor("#202026"); }
+    QColor surfaceColor() const {
+        if (m_seasonalEnabled) {
+            if (m_seasonalTheme == "new-year") return effectiveLight() ? QColor("#F0EFFB") : QColor("#20213D");
+            if (m_seasonalTheme == "christmas") return effectiveLight() ? QColor("#EEF4EF") : QColor("#1D352B");
+            if (m_seasonalTheme == "tde-anniversary") return effectiveLight() ? QColor("#F2ECFA") : QColor("#2A2140");
+            if (m_seasonalTheme == "tos-release") return effectiveLight() ? QColor("#EAF2F8") : QColor("#1D3040");
+        }
+        return effectiveLight() ? QColor("#f2f1f6") : QColor("#202026");
+    }
     QColor textColor() const { return effectiveLight() ? QColor("#202027") : QColor("#ffffff"); }
     QColor mutedTextColor() const { return effectiveLight() ? QColor("#686875") : QColor("#aaaab5"); }
     Q_INVOKABLE void setTheme(const QString &v) {
         if (v != "dark" && v != "light" && v != "system") return;
         if (m_theme == v) return; m_theme = v; syncTimer(); QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue("appearance/theme", m_theme); if (m_theme == "system") refreshSystemAppearance(); emit appearanceChanged();
+    }
+    Q_INVOKABLE void setSeasonalEnabled(bool enabled) {
+        if (m_seasonalEnabled == enabled) return;
+        m_seasonalEnabled = enabled;
+        QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue(QStringLiteral("seasonal/enabled"), enabled);
+        emit appearanceChanged();
+    }
+    Q_INVOKABLE void setSeasonalTheme(const QString &value) {
+        const QString next = normalizeSeason(value);
+        if (next == m_seasonalTheme) return;
+        m_seasonalTheme = next;
+        QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue(QStringLiteral("seasonal/theme"), next);
+        emit appearanceChanged();
     }
     Q_INVOKABLE void setBlurEnabled(bool enabled) {
         if (m_blurEnabled == enabled) return;
@@ -128,10 +165,14 @@ private:
         const QString theme = settings.value(QStringLiteral("appearance/theme"), QStringLiteral("dark")).toString();
         const QString accent = normalizeAccent(settings.value(QStringLiteral("appearance/accent"), QStringLiteral("#D85BD5")).toString());
         const bool blurEnabled = settings.value(QStringLiteral("appearance/blurEnabled"), true).toBool();
+        const bool seasonalEnabled = settings.value(QStringLiteral("seasonal/enabled"), false).toBool();
+        const QString seasonalTheme = normalizeSeason(settings.value(QStringLiteral("seasonal/theme"), QStringLiteral("new-year")).toString());
         bool any = false;
         if ((theme == "dark" || theme == "light" || theme == "system") && theme != m_theme) { m_theme = theme; syncTimer(); any = true; }
         if (!accent.isEmpty() && accent != m_accent) { m_accent = accent; any = true; }
         if (blurEnabled != m_blurEnabled) { m_blurEnabled = blurEnabled; any = true; }
+        if (seasonalEnabled != m_seasonalEnabled) { m_seasonalEnabled = seasonalEnabled; any = true; }
+        if (seasonalTheme != m_seasonalTheme) { m_seasonalTheme = seasonalTheme; any = true; }
         if (m_theme == "system") refreshSystemAppearance();
         if (any) emit appearanceChanged();
     }
@@ -165,6 +206,22 @@ private:
         });
     }
 
+    static QString normalizeSeason(const QString &value)
+    {
+        if (value == "christmas" || value == "tde-anniversary" || value == "tos-release")
+            return value;
+        return QStringLiteral("new-year");
+    }
+
+    QColor seasonalAccent() const
+    {
+        if (m_seasonalTheme == "new-year") return QColor("#B9A1FF");
+        if (m_seasonalTheme == "christmas") return QColor("#D66B78");
+        if (m_seasonalTheme == "tde-anniversary") return QColor("#A98BFF");
+        if (m_seasonalTheme == "tos-release") return QColor("#69B9E8");
+        return QColor(m_accent);
+    }
+
     static QString normalizeAccent(const QString &value)
     {
         const QString key = value.trimmed().toLower();
@@ -181,6 +238,8 @@ private:
     QString m_theme = "dark";
     QString m_accent = "#D85BD5";
     bool m_blurEnabled = true;
+    bool m_seasonalEnabled = false;
+    QString m_seasonalTheme = "new-year";
     bool m_systemLight = false;
     bool m_systemReadPending = false;
     QTimer m_systemTimer;
