@@ -610,6 +610,12 @@ target_include_directories(tde-daemon PRIVATE
 )
 
 # -----------------------------------------------------------------------
+# techconfig -- unified tDE command-line management utility
+add_executable(techconfig src/techconfig/main.cpp)
+target_link_libraries(techconfig PRIVATE Qt6::Core)
+install(TARGETS techconfig RUNTIME DESTINATION bin)
+
+# -----------------------------------------------------------------------
 # techDM -- independently buildable display-manager backend
 add_subdirectory(src/techdm)
 
