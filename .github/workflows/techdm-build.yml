@@ -29,3 +29,5 @@ jobs:
         run: cmake -S src/techdm -B build/techdm -DCMAKE_BUILD_TYPE=Release
       - name: Build techDM
         run: cmake --build build/techdm --parallel 2
+      - name: Smoke-test session catalog output
+        run: ./build/techdm/techdm --list-sessions | python3 -m json.tool >/dev/null
