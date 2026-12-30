@@ -415,6 +415,12 @@ qt_add_qml_module(techconfig-gui
     QML_FILES qml/techconfig/TechconfigWindow.qml
     RESOURCES assets/icons/tde-logo.png
 )
+if(TDE_ENABLE_BLUR)
+    target_sources(techconfig-gui PRIVATE src/common/PanelBlur.h)
+    target_link_libraries(techconfig-gui PRIVATE ${TDE_BLUR_LIBS})
+    target_compile_definitions(techconfig-gui PRIVATE TDE_BLUR_ENABLED)
+endif()
+target_include_directories(techconfig-gui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/common)
 target_link_libraries(techconfig-gui PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 install(TARGETS techconfig-gui RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
