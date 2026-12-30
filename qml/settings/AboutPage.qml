@@ -54,7 +54,7 @@ ColumnLayout {
                                 SystemInfo.session, "Qt " + SystemInfo.qtVersion, SystemInfo.architecture]
                         delegate: Rectangle {
                             required property string modelData
-                            implicitHeight: 24; implicitWidth: chip.implicitWidth + 20; radius: 12
+                            implicitHeight: 24; implicitWidth: chip.implicitWidth + 20; radius: Theme.cornerRadius
                             color: Theme.effectiveLight ? Qt.rgba(1, 1, 1, 0.65) : Qt.rgba(0, 0, 0, 0.28)
                             Text { id: chip; anchors.centerIn: parent; text: parent.modelData; color: Theme.textColor
                                    font.family: "Inter"; font.pixelSize: 11; font.weight: Font.Medium }
@@ -90,8 +90,8 @@ ColumnLayout {
                     }
                     Text { text: modelData.value; color: Theme.textColor; font.family: "Inter"; font.pixelSize: 13; elide: Text.ElideRight; Layout.fillWidth: true }
                     Rectangle {
-                        Layout.fillWidth: true; implicitHeight: 6; radius: 3; color: pg.line
-                        Rectangle { width: parent.width * Math.min(1, modelData.frac); height: parent.height; radius: 3
+                        Layout.fillWidth: true; implicitHeight: 6; radius: Theme.cornerRadius; color: pg.line
+                        Rectangle { width: parent.width * Math.min(1, modelData.frac); height: parent.height; radius: Theme.cornerRadius
                                     color: modelData.frac > 0.9 ? "#f0506e" : Theme.accentColor
                                     Behavior on width { NumberAnimation { duration: 300 } } }
                     }
