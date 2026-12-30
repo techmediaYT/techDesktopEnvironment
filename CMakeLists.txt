@@ -613,6 +613,9 @@ target_include_directories(tde-daemon PRIVATE
 # techDM -- independently buildable display-manager backend
 add_subdirectory(src/techdm)
 
+install(FILES packaging/pam/techdm.debian packaging/pam/techdm.fedora
+        DESTINATION share/techDesktopEnvironment/pam)
+
 # techCompositor -- tDE's own Wayland compositor
 # -----------------------------------------------------------------------
 # This is the session compositor, not a desktop client. It owns the display
