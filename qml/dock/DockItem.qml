@@ -75,7 +75,7 @@ Item {
         visible: dockItem.appRunning
         width: 5
         height: 5
-        radius: 2.5
+        radius: Theme.cornerRadius
         color: Theme.accentColor
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
