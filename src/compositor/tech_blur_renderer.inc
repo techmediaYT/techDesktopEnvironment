@@ -135,9 +135,58 @@ static bool blur_surface_scene_node(struct tc_server *server,
     return false;
 }
 
+/* Read the shared QSettings INI preference at a low rate so tSettings
+ * can disable every compositor blur surface without restarting the session. */
+static bool blur_global_preference_enabled(void)
+{
+    static bool cached_enabled = true;
+    static time_t last_check = 0;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if (last_check != 0 && now.tv_sec - last_check < 1) {
+        return cached_enabled;
+    }
+    last_check = now.tv_sec;
+
+    const char *config_home = getenv("XDG_CONFIG_HOME");
+    const char *home = getenv("HOME");
+    char path[PATH_MAX];
+    if (config_home && config_home[0]) {
+        snprintf(path, sizeof(path), "%s/tDE/Moonlight.conf", config_home);
+    } else if (home && home[0]) {
+        snprintf(path, sizeof(path), "%s/.config/tDE/Moonlight.conf", home);
+    } else {
+        return cached_enabled;
+    }
+
+    FILE *file = fopen(path, "r");
+    if (!file) {
+        return cached_enabled; /* Existing installs default to blur enabled. */
+    }
+
+    bool in_appearance = false;
+    char line[256];
+    while (fgets(line, sizeof(line), file)) {
+        if (line[0] == '[') {
+            in_appearance = strncmp(line, "[appearance]", 12) == 0;
+            continue;
+        }
+        if (!in_appearance || strncmp(line, "blurEnabled=", 12) != 0) {
+            continue;
+        }
+        const char *value = line + 12;
+        cached_enabled = strncmp(value, "true", 4) == 0 ||
+                         strncmp(value, "1", 1) == 0 ||
+                         strncmp(value, "yes", 3) == 0;
+        break;
+    }
+    fclose(file);
+    return cached_enabled;
+}
+
 static bool output_has_blur(struct tc_output *output)
 {
-    struct tc_blur_surface *effect;
+    if (!blur_global_preference_enabled()) {\n        return false;\n    }\n    struct tc_blur_surface *effect;
     wl_list_for_each(effect, &output->server->blur_surfaces, link) {
         struct wlr_scene_node *node = NULL;
         if (effect->surface &&
