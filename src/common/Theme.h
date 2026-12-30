@@ -90,7 +90,7 @@ public:
         if (m_theme == "system") m_systemTimer.start();
         if (m_theme == "system") refreshSystemAppearance();
     }
-    qreal cornerRadius() const { return 9.0; }
+    qreal cornerRadius() const { return 0.0; }
     QString themeName() const { return m_theme; }
     QString accentName() const { return QStringLiteral("custom"); }
     QString accentHex() const { return m_accent; }
