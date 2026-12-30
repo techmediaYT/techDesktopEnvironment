@@ -1,0 +1,7 @@
+# Debian / Ubuntu PAM stack for techDM.
+# Install as /etc/pam.d/techdm from the distro package.
+# Uses the system's pam-auth-update managed policy; do not edit common-* here.
+@include common-auth
+@include common-account
+@include common-session
+@include common-password
