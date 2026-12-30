@@ -140,6 +140,45 @@ Each component is developed independently and started together by `tde-session`.
 
 ---
 
+## techconfig
+
+`techconfig` is the unified command-line management interface for tDE. It provides
+one consistent entry point for launching desktop tools, inspecting and changing
+preferences, listing components, checking session information, and diagnostics.
+
+Examples:
+
+```bash
+techconfig help
+techconfig launch settings
+techconfig set appearance/theme dark
+techconfig set appearance/accent '#D85BD5'
+techconfig get
+techconfig components
+techconfig diagnostics
+
+# Update source selection (the update backend is not yet configured)
+sudo techconfig update techDE
+sudo techconfig update techDE -g official
+sudo techconfig update techDE -a official
+
+# Component reinstall, or full tOS reinstall when no component is supplied
+sudo techconfig reinstall techDE
+sudo techconfig reinstall
+sudo techconfig reinstall -y
+```
+
+The `-y`, `--yes`, and `--assume-yes` options are aliases. The full-system
+reinstall command is intentionally non-destructive in this initial CLI: until
+the tOS installer/recovery backend is integrated, update and reinstall commands
+report that no changes were made. Do not treat these commands as operational
+updaters or recovery tools yet.
+
+Preference commands currently support the shared tDE settings keys
+`appearance/theme`, `appearance/accent`, `appearance/blurEnabled`,
+`seasonal/enabled`, and `seasonal/theme`. The settings are stored in the same
+Qt settings file used by tDE applications.
+
 ## Project Status
 
 tDE is currently in **early development**.  
