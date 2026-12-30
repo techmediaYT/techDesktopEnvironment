@@ -10,7 +10,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     find_package(PkgConfig REQUIRED)
 endif()
 
-pkg_check_modules(PAM REQUIRED IMPORTED_TARGET pam)
+find_library(PAM_LIBRARY NAMES pam REQUIRED)
 
 add_executable(techdm
     main.cpp
@@ -19,6 +19,6 @@ add_executable(techdm
     PamSession.cpp
     PamSession.h
 )
-target_link_libraries(techdm PRIVATE Qt6::Core PkgConfig::PAM)
+target_link_libraries(techdm PRIVATE Qt6::Core ${PAM_LIBRARY})
 target_include_directories(techdm PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 install(TARGETS techdm RUNTIME DESTINATION bin)
