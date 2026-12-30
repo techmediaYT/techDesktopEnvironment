@@ -18,7 +18,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake g++ pkg-config wayland-protocols libwlroots-0.19-dev libvterm-dev libpixman-1-dev \
             qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
-            qt6-wayland-dev qml6-module-qtquick qml6-module-qtquick-window \
+            qt6-wayland-dev qml6-module-qtquick qml6-module-qtquick-window libpam0g-dev \
             qml6-module-qtquick-layouts qml6-module-qtquick-controls \
             qml6-module-qtquick-effects dbus-daemon \
             liblayershellqtinterface-dev
@@ -41,6 +41,7 @@ jobs:
           chmod 700 "$runtime_dir"
           unset QML_IMPORT_PATH QML2_IMPORT_PATH
           cmake --install build --prefix "$stage"
+          "$stage/bin/techdm" --list-sessions | python3 -m json.tool >/dev/null
 
           cat > "$PWD/qml-smoke.sh" <<'SCRIPT'
           #!/usr/bin/env bash
