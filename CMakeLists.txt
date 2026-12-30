@@ -405,6 +405,20 @@ if(GIT_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
 endif()
 
 # -----------------------------------------------------------------------
+# techconfig GUI -- native Moonlight control center and updater frontend
+# -----------------------------------------------------------------------
+qt_add_executable(techconfig-gui src/techconfig-gui/main.cpp)
+qt_add_qml_module(techconfig-gui
+    URI TDE.Techconfig
+    VERSION 1.0
+    RESOURCE_PREFIX "/qt/qml"
+    QML_FILES qml/techconfig/TechconfigWindow.qml
+    RESOURCES assets/icons/tde-logo.png
+)
+target_link_libraries(techconfig-gui PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2)
+install(TARGETS techconfig-gui RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+# -----------------------------------------------------------------------
 # tSettings (placeholder system settings app -- see
 # src/common/SettingsLauncher.h and src/tsettings/main.cpp for what this
 # currently is/isn't. Real enough to build and run, not yet a real
