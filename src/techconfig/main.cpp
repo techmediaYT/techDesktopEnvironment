@@ -1,4 +1,7 @@
 #include <QCoreApplication>
+#include <QTemporaryDir>
+#include <QThread>
+#include <unistd.h>
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFileInfo>
@@ -118,6 +121,86 @@ int listComponents()
     return 0;
 }
 
+
+bool runStep(const QString &label, const QString &program, const QStringList &arguments,
+             const QString &workingDirectory = QString())
+{
+    out << "\n" << label << "\n";
+    out.flush();
+    QProcess process;
+    process.setProgram(program);
+    process.setArguments(arguments);
+    if (!workingDirectory.isEmpty()) process.setWorkingDirectory(workingDirectory);
+    process.setProcessChannelMode(QProcess::MergedChannels);
+    process.start();
+    if (!process.waitForStarted(10000)) {
+        err << "Could not start " << program << ": " << process.errorString() << "\n";
+        return false;
+    }
+    const QStringList frames = {"|", "/", "-", "\\"};
+    int frame = 0;
+    while (process.state() != QProcess::NotRunning) {
+        process.waitForReadyRead(180);
+        const QByteArray bytes = process.readAll();
+        if (!bytes.isEmpty()) {
+            out << QString::fromLocal8Bit(bytes);
+            out.flush();
+        } else {
+            out << "\r  " << frames[frame++ % frames.size()] << " Working...";
+            out.flush();
+        }
+    }
+    const QByteArray tail = process.readAll();
+    if (!tail.isEmpty()) out << QString::fromLocal8Bit(tail);
+    out << "\r";
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        err << label << " failed (exit code " << process.exitCode()
+            << "). The existing installed desktop was not deliberately removed.\n";
+        return false;
+    }
+    out << label << " completed.\n";
+    return true;
+}
+
+bool officialSourceUpdate()
+{
+    if (geteuid() != 0) {
+        err << "Updating installs system files. Run this command with sudo.\n";
+        return false;
+    }
+    if (QStandardPaths::findExecutable("git").isEmpty() ||
+        QStandardPaths::findExecutable("cmake").isEmpty()) {
+        err << "The update requires git and cmake. Install them before retrying.\n";
+        return false;
+    }
+    QTemporaryDir stage(QDir::tempPath() + QStringLiteral("/techconfig-update-XXXXXX"));
+    if (!stage.isValid()) {
+        err << "Could not create a temporary update workspace. No changes were made.\n";
+        return false;
+    }
+    const QString source = stage.path() + QStringLiteral("/source");
+    const QString build = stage.path() + QStringLiteral("/build");
+    out << "\ntechDE is updating. Do not shut off your computer.\n"
+        << "Using a fresh temporary source/build workspace. Your existing build directory will not be deleted.\n";
+    out.flush();
+    if (!runStep("Fetching official tDE source...", "git",
+                 {"clone", "--depth", "1", "--single-branch",
+                  "https://github.com/techmediaYT/techdesktopenvironment.git", source}))
+        return false;
+    if (!runStep("Configuring the update...", "cmake",
+                 {"-S", source, "-B", build, "-DCMAKE_BUILD_TYPE=Release",
+                  "-DCMAKE_INSTALL_PREFIX=/usr/local"}))
+        return false;
+    if (!runStep("Building tDE...", "cmake",
+                 {"--build", build, "--parallel",
+                  QString::number(qMax(1, QThread::idealThreadCount()))}))
+        return false;
+    if (!runStep("Installing the verified build...", "cmake", {"--install", build}))
+        return false;
+    out << "\nUpdate complete. Log out and back in if the current session still has old processes loaded.\n";
+    return true;
+}
+
 int diagnostics()
 {
     out << "tDE diagnostics\n"
@@ -193,22 +276,46 @@ int main(int argc, char **argv)
         return 4;
     }
     if (command == "update") {
-        if (positional.size() != 1 || (git && apt)) { err << "Usage: techconfig update <component> [-g|--git | -a|--apt] [official]\n"; return 2; }
-        err << "Update backend for " << positional[0] << " is not configured yet. "
-            << (apt ? "APT" : "official Git") << " source selected; no changes were made.\n";
-        return 4;
+        if (positional.size() != 2 || (git && apt) ||
+            (positional[1] != "official" && positional[1] != "git" && positional[1] != "apt")) {
+            err << "Usage: techconfig update <component> -g official\n"
+                << "       techconfig update <component> -a official\n";
+            return 2;
+        }
+        const QString component = positional[0];
+        static const QStringList supported = {"techDE", "techCompositor", "techDM",
+            "tde-daemon", "tde-dock", "tde-topbar", "tde-wallpaper", "tsettings",
+            "about-tde", "tclock", "tfiles", "tterminal"};
+        if (!supported.contains(component)) { err << "Unknown tDE component: " << component << "\n"; return 2; }
+        if (apt || positional[1] == "apt") {
+            err << "The official APT package mapping/repository is not published in this source tree. "
+                << "Refusing to guess a package name; no changes were made. Use -g official.\n";
+            return 4;
+        }
+        if (!git) { err << "Select the official Git source with -g official.\n"; return 2; }
+        if (component != "techDE")
+            out << "Note: the current CMake install graph is shared. This safely rebuilds and installs "
+                << "the complete tDE set, not just " << component << ".\n";
+        return officialSourceUpdate() ? 0 : 1;
     }
     if (command == "reinstall") {
         if (git || apt || positional.size() > 1) { err << "Usage: techconfig reinstall [component] [-y|--yes|--assume-yes]\n"; return 2; }
-        const bool full = positional.isEmpty();
-        if (full && !yes) {
-            err << "DANGER: full tOS reinstall will erase and rebuild the / (root) partition. "
-                << "The installer backend is not configured; no changes were made.\n";
+        if (positional.isEmpty()) {
+            err << "DANGER: full tOS reinstall requires the tOS recovery/partition installer, "
+                << "which is not integrated here. No partitions or files were changed.\n";
             return 4;
         }
-        err << (full ? "Full tOS reinstall" : "Component reinstall for " + positional[0])
-            << " is not configured on this system. No files or partitions were changed.\n";
-        return 4;
+        if (positional[0] != "techDE") {
+            err << "Component-only reinstall is not safe yet: CMake does not define isolated install components. "
+                << "No files were changed. Use 'sudo techconfig reinstall techDE' for the complete tDE set.\n";
+            return 4;
+        }
+        if (!yes) {
+            err << "This rebuilds and reinstalls the complete tDE set from official Git. "
+                << "Run again with --yes to confirm.\n";
+            return 3;
+        }
+        return officialSourceUpdate() ? 0 : 1;
     }
     err << "Unknown command: " << command << "\nRun 'techconfig help' for usage.\n";
     return 2;
