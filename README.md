@@ -144,8 +144,7 @@ Each component is developed independently and started together by `tde-session`.
 
 `techconfig` is the unified management interface for tDE. Run `techconfig -g`
 to open its native Moonlight graphical control center, or use the CLI for
-scripting and terminal workflows. It provides preference management,
-component discovery, session diagnostics, and official-source updates.
+scripting and terminal workflows. It provides a full navigation-based control center for appearance, wallpapers, seasonal preferences, component launching and discovery, updates, reinstall safeguards, diagnostics, session details, preference editing/reset, and an advanced CLI console. GUI actions invoke the same `techconfig` CLI commands so both interfaces share behavior. APT/DNF update choices remain unavailable until official repositories are published.
 
 Examples:
 
