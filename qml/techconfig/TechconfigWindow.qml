@@ -322,7 +322,7 @@ ApplicationWindow {
     }
 
     function runAdvanced() {
-        var args = cliInput.text.trim().split(/\\s+/)
+        var args = cliInput.text.trim().split(/\s+/)
         if (args.length && args[0] === "techconfig") args.shift()
         if (args.length) invoke(args)
     }
