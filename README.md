@@ -142,9 +142,9 @@ Each component is developed independently and started together by `tde-session`.
 
 ## techconfig
 
-`techconfig` is the unified command-line management interface for tDE. It provides
-one consistent entry point for launching desktop tools, inspecting and changing
-preferences, listing components, checking session information, and diagnostics.
+`techconfig` is the unified command-line management interface for tDE. It
+provides preference management, component discovery, session diagnostics, and
+an official-source rebuild/update workflow.
 
 Examples:
 
@@ -157,27 +157,41 @@ techconfig get
 techconfig components
 techconfig diagnostics
 
-# Update source selection (the update backend is not yet configured)
-sudo techconfig update techDE
+# Fetch, configure and build the official source in a fresh temporary workspace
 sudo techconfig update techDE -g official
-sudo techconfig update techDE -a official
 
-# Component reinstall, or full tOS reinstall when no component is supplied
-sudo techconfig reinstall techDE
-sudo techconfig reinstall
-sudo techconfig reinstall -y
+# The same shared source build can be requested for a named tDE component
+sudo techconfig update techCompositor -g official
+sudo techconfig update techDM -g official
+
+# Rebuild and reinstall the complete tDE component set
+sudo techconfig reinstall techDE --yes
 ```
 
-The `-y`, `--yes`, and `--assume-yes` options are aliases. The full-system
-reinstall command is intentionally non-destructive in this initial CLI: until
-the tOS installer/recovery backend is integrated, update and reinstall commands
-report that no changes were made. Do not treat these commands as operational
-updaters or recovery tools yet.
+The Git updater clones the official repository into a temporary directory,
+configures a separate temporary CMake build directory, builds the source, and
+runs installation only after the build succeeds. It does not run `git pull`,
+does not delete an existing developer build directory, and does not replace
+installed files during the fetch/configure/build stages. The update status
+reports real stages; its current progress display is terminal-based.
 
-Preference commands currently support the shared tDE settings keys
-`appearance/theme`, `appearance/accent`, `appearance/blurEnabled`,
-`seasonal/enabled`, and `seasonal/theme`. The settings are stored in the same
-Qt settings file used by tDE applications.
+The current CMake project has one shared install graph rather than isolated
+CMake install components. Consequently, a named component update currently
+rebuilds and installs the complete tDE set to keep binaries and shared assets
+consistent. Component-only reinstall is deliberately refused until isolated
+install rules exist.
+
+`-a official` is not enabled yet: this repository does not define a verified
+official APT package/repository mapping, so techconfig refuses to guess package
+names. A full tOS reinstall is also deliberately blocked; it requires the
+separate tOS recovery/partition installer and never formats or changes a
+partition from this command.
+
+The `-y`, `--yes`, and `--assume-yes` options are aliases. Component rebuild
+and reinstall commands require explicit confirmation where appropriate.
+Preferences are stored in the shared Qt settings file used by tDE applications.
+Supported keys currently include `appearance/theme`, `appearance/accent`,
+`appearance/blurEnabled`, `seasonal/enabled`, and `seasonal/theme`.
 
 ## Project Status
 
