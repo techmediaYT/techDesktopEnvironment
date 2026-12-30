@@ -142,13 +142,15 @@ Each component is developed independently and started together by `tde-session`.
 
 ## techconfig
 
-`techconfig` is the unified command-line management interface for tDE. It
-provides preference management, component discovery, session diagnostics, and
-an official-source rebuild/update workflow.
+`techconfig` is the unified management interface for tDE. Run `techconfig -g`
+to open its native Moonlight graphical control center, or use the CLI for
+scripting and terminal workflows. It provides preference management,
+component discovery, session diagnostics, and official-source updates.
 
 Examples:
 
 ```bash
+techconfig -g                 # Open the graphical control center
 techconfig help
 techconfig launch settings
 techconfig set appearance/theme dark
