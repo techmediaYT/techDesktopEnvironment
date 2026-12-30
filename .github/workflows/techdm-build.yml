@@ -1,0 +1,31 @@
+name: Build techDM backend
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "src/techdm/**"
+      - ".github/workflows/techdm-build.yml"
+  pull_request:
+    paths:
+      - "src/techdm/**"
+      - ".github/workflows/techdm-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install techDM build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ pkg-config qt6-base-dev libpam0g-dev
+      - name: Configure techDM
+        run: cmake -S src/techdm -B build/techdm -DCMAKE_BUILD_TYPE=Release
+      - name: Build techDM
+        run: cmake --build build/techdm --parallel 2
