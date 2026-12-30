@@ -186,7 +186,10 @@ static bool blur_global_preference_enabled(void)
 
 static bool output_has_blur(struct tc_output *output)
 {
-    if (!blur_global_preference_enabled()) {\n        return false;\n    }\n    struct tc_blur_surface *effect;
+    if (!blur_global_preference_enabled()) {
+        return false;
+    }
+    struct tc_blur_surface *effect;
     wl_list_for_each(effect, &output->server->blur_surfaces, link) {
         struct wlr_scene_node *node = NULL;
         if (effect->surface &&
