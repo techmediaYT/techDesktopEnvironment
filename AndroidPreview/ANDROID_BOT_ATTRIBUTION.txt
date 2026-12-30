@@ -1,0 +1,9 @@
+Android Bot artwork attribution
+
+Artwork: "2023 Android Bot.png" (Google LLC)
+Source: https://commons.wikimedia.org/wiki/File:2023_Android_Bot.png
+Original source: https://www.android.com/intl/fr_fr/build-android-bot/
+License: Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+License text: https://creativecommons.org/licenses/by/3.0/
+
+The Android robot is reproduced or modified from work created and shared by Google and used according to the CC BY 3.0 license. The artwork is downloaded during the Android app build from Wikimedia Commons. Its SHA-1 is pinned in app/build.gradle so unexpected file changes fail the build.
