@@ -50,7 +50,8 @@ QVector<SessionEntry> SessionCatalog::scan(const QStringList &dataDirectories)
 
             for (const QFileInfo &file : files) {
                 const QString id = file.fileName();
-                if (seenIds.contains(id))
+                const QString sessionId = kind + QLatin1Char(':') + id;
+                if (seenIds.contains(sessionId))
                     continue;
 
                 QSettings desktop(file.absoluteFilePath(), QSettings::IniFormat);
@@ -82,7 +83,7 @@ QVector<SessionEntry> SessionCatalog::scan(const QStringList &dataDirectories)
                 }
 
                 SessionEntry entry;
-                entry.id = id;
+                entry.id = sessionId;
                 entry.name = name;
                 entry.comment = comment;
                 entry.desktopFile = file.absoluteFilePath();
@@ -90,7 +91,7 @@ QVector<SessionEntry> SessionCatalog::scan(const QStringList &dataDirectories)
                 entry.tryExec = tryExec;
                 entry.type = kind;
                 sessions.append(entry);
-                seenIds.insert(id);
+                seenIds.insert(sessionId);
             }
         }
     }
