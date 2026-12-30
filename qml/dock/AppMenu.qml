@@ -179,7 +179,7 @@ Window {
                         policy: ScrollBar.AsNeeded
                         contentItem: Rectangle {
                             implicitWidth: 6
-                            radius: 3
+                            radius: Theme.cornerRadius
                             color: menuRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.4) : Qt.rgba(0, 0, 0, 0.25)
                         }
                         background: Rectangle { color: "transparent" }
