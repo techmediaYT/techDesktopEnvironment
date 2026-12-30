@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 project(tde-moonlight VERSION 0.1.0 LANGUAGES CXX C)
 
+include(GNUInstallDirs)
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
@@ -633,7 +635,7 @@ target_include_directories(tde-daemon PRIVATE
 # techconfig -- unified tDE command-line management utility
 add_executable(techconfig src/techconfig/main.cpp)
 target_link_libraries(techconfig PRIVATE Qt6::Core Qt6::DBus)
-install(TARGETS techconfig RUNTIME DESTINATION bin)
+install(TARGETS techconfig RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 # -----------------------------------------------------------------------
 # techDM -- independently buildable display-manager backend
