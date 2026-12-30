@@ -703,6 +703,30 @@ Window {
         }
 
         Text { text: qsTr("Colour theme"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        Rectangle {
+            Layout.fillWidth: true
+            radius: Theme.cornerRadius
+            color: Qt.rgba(Theme.textColor.r, Theme.textColor.g, Theme.textColor.b, 0.045)
+            border.color: Qt.rgba(Theme.textColor.r, Theme.textColor.g, Theme.textColor.b, 0.10)
+            border.width: 1
+            implicitHeight: blurRow.implicitHeight + 20
+            RowLayout {
+                id: blurRow
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 12
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 3
+                    Text { text: qsTr("System-wide blur"); color: Theme.textColor; font.pixelSize: 13; font.weight: Font.DemiBold }
+                    Text { text: qsTr("Controls blur across windows, panels, menus and popups."); color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                }
+                Switch {
+                    checked: Theme.blurEnabled
+                    onToggled: Theme.setBlurEnabled(checked)
+                }
+            }
+        }
         RowLayout { Layout.fillWidth: true; spacing: 8
             Repeater { model: [{id:"dark",label:qsTr("Dark")},{id:"light",label:qsTr("Light")},{id:"system",label:qsTr("System")}]
                 delegate: Rectangle { required property var modelData; Layout.fillWidth: true; height: 48; radius: Theme.cornerRadius
