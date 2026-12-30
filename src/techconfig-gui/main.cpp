@@ -7,7 +7,7 @@
 #ifdef TDE_BLUR_ENABLED
 #include "PanelBlur.h"
 #endif
-class UpdateController final : public QObject {
+class UpdateController : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
     Q_PROPERTY(QString output READ output NOTIFY outputChanged)
@@ -29,6 +29,10 @@ public:
         m_output.clear();emit outputChanged();m_status="Requesting administrator authorization...";emit statusChanged();
         m_running=true;emit runningChanged();m.start("pkexec",a);
     }
+signals:
+    void runningChanged();
+    void outputChanged();
+    void statusChanged();
 private:
     void append(const QString&s){m_output+=s;if(m_output.size()>24000)m_output=m_output.right(24000);emit outputChanged();}
     QProcess m; bool m_running=false; QString m_output; QString m_status="Your tDE installation is ready.";
