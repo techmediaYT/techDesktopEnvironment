@@ -119,9 +119,10 @@ Window {
           rows: [ { name: qsTr("Power mode"), icon: "gauge" }, { name: qsTr("Screen off"), icon: "clock" },
                   { name: qsTr("Suspend"), icon: "sleep" }, { name: qsTr("Battery percentage"), icon: "percent" } ] },
         { id: "appearance", icon: "appearance", name: qsTr("Appearance"), group: qsTr("Personalization"),
-          desc: qsTr("Theme, accent and wallpaper"),
+          desc: qsTr("Theme, accent, wallpaper and seasonal celebrations"),
           rows: [ { name: qsTr("Theme"), icon: "theme" }, { name: qsTr("Accent colour"), icon: "accent" },
-                  { name: qsTr("Wallpaper"), icon: "wallpaper" }, { name: qsTr("Blur effects"), icon: "blur" } ] },
+                  { name: qsTr("Wallpaper"), icon: "wallpaper" }, { name: qsTr("Seasonal themes"), icon: "calendar-heart" },
+                  { name: qsTr("Blur effects"), icon: "blur" } ] },
         { id: "dock", icon: "dock", name: qsTr("Dock & Top bar"), group: "",
           desc: qsTr("Dock size and top bar preferences"),
           rows: [ { name: qsTr("Dock position"), icon: "dockpos" }, { name: qsTr("Icon size"), icon: "iconsize" },
@@ -657,11 +658,49 @@ Window {
     Component { id: appearanceControls; ColumnLayout {
         id: appearancePanel
         spacing: 14
-        property real hue: Theme.accentColor.hsvHue < 0 ? 0.62 : Theme.accentColor.hsvHue
-        property real saturation: Math.max(0.35, Theme.accentColor.hsvSaturation)
-        property real brightness: Math.max(0.55, Theme.accentColor.hsvValue)
+        property real hue: Theme.baseAccentColor.hsvHue < 0 ? 0.62 : Theme.baseAccentColor.hsvHue
+        property real saturation: Math.max(0.35, Theme.baseAccentColor.hsvSaturation)
+        property real brightness: Math.max(0.55, Theme.baseAccentColor.hsvValue)
         readonly property color pickedColor: Qt.hsva(hue, saturation, brightness, 1)
         readonly property string pickedHex: colorHex(pickedColor)
+
+        Text { text: qsTr("Seasonal themes"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        CheckBox {
+            text: qsTr("Enable seasonal themes")
+            checked: Theme.seasonalEnabled
+            onToggled: Theme.setSeasonalEnabled(checked)
+        }
+        Text {
+            text: qsTr("Optional celebration styling for the desktop. Your normal theme and accent colour are kept unchanged and return when Seasonal is turned off.")
+            color: Theme.mutedTextColor
+            font.pixelSize: 12
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
+        }
+        ComboBox {
+            Layout.fillWidth: true
+            enabled: Theme.seasonalEnabled
+            model: [
+                { id: "new-year", label: qsTr("New Year's") },
+                { id: "christmas", label: qsTr("Christmas") },
+                { id: "tde-anniversary", label: qsTr("tDE Anniversary") },
+                { id: "tos-release", label: qsTr("tOS Release") }
+            ]
+            textRole: "label"
+            currentIndex: {
+                for (let i = 0; i < model.length; ++i)
+                    if (model[i].id === Theme.seasonalTheme) return i
+                return 0
+            }
+            onActivated: Theme.setSeasonalTheme(model[index].id)
+        }
+        Text {
+            text: Theme.seasonalEnabled
+                ? qsTr("Active celebration: %1").arg(Theme.seasonalName)
+                : qsTr("Seasonal Off")
+            color: Theme.mutedTextColor
+            font.pixelSize: 11
+        }
 
         function colorHex(c) {
             function hexByte(v) { return Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, "0") }
@@ -697,9 +736,9 @@ Window {
 
         Component.onCompleted: {
             hexEntry.text = Theme.accentHex
-            redEntry.text = Math.round(Theme.accentColor.r * 255).toString()
-            greenEntry.text = Math.round(Theme.accentColor.g * 255).toString()
-            blueEntry.text = Math.round(Theme.accentColor.b * 255).toString()
+            redEntry.text = Math.round(Theme.baseAccentColor.r * 255).toString()
+            greenEntry.text = Math.round(Theme.baseAccentColor.g * 255).toString()
+            blueEntry.text = Math.round(Theme.baseAccentColor.b * 255).toString()
         }
 
         Text { text: qsTr("Colour theme"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
