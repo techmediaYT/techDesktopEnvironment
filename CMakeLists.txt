@@ -612,7 +612,7 @@ target_include_directories(tde-daemon PRIVATE
 # -----------------------------------------------------------------------
 # techconfig -- unified tDE command-line management utility
 add_executable(techconfig src/techconfig/main.cpp)
-target_link_libraries(techconfig PRIVATE Qt6::Core)
+target_link_libraries(techconfig PRIVATE Qt6::Core Qt6::DBus)
 install(TARGETS techconfig RUNTIME DESTINATION bin)
 
 # -----------------------------------------------------------------------
