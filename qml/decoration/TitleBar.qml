@@ -53,7 +53,7 @@ Rectangle {
     // Theme.cornerRadius's own value, so a caller that forgets to bind
     // this still gets the right look, just without picking up any
     // future change to that shared constant automatically.
-    property real cornerRadius: 9
+    property real cornerRadius: 0
     // The window this titlebar controls. Must be set by whatever
     // embeds this component (there's no way to discover "my own
     // window" generically from inside a plain Item).
