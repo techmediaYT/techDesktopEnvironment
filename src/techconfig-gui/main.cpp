@@ -4,6 +4,9 @@
 #include <QProcess>
 #include <QObject>
 #include <QStringList>
+#ifdef TDE_BLUR_ENABLED
+#include "PanelBlur.h"
+#endif
 class UpdateController final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
@@ -32,4 +35,14 @@ private:
 };
 #include "main.moc"
 int main(int argc,char **argv){QGuiApplication app(argc,argv);app.setApplicationName("techconfig");app.setOrganizationName("tDE");
-qmlRegisterType<UpdateController>("TDE.Techconfig",1,0,"UpdateController");QQmlApplicationEngine e;e.loadFromModule("TDE.Techconfig","TechconfigWindow");if(e.rootObjects().isEmpty())return 1;return app.exec();}
+qmlRegisterType<UpdateController>("TDE.Techconfig",1,0,"UpdateController");
+#ifdef TDE_BLUR_ENABLED
+TechBlurManager blurManager;
+TechBlurCompositor blurCompositor;
+#endif
+QQmlApplicationEngine e;e.loadFromModule("TDE.Techconfig","TechconfigWindow");if(e.rootObjects().isEmpty())return 1;
+#ifdef TDE_BLUR_ENABLED
+if(auto *w=qobject_cast<QQuickWindow *>(e.rootObjects().constFirst()))
+    applyPanelBlur(w,&blurManager,&blurCompositor,18);
+#endif
+return app.exec();}
