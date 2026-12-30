@@ -160,6 +160,10 @@ techconfig diagnostics
 # Fetch, configure and build the official source in a fresh temporary workspace
 sudo techconfig update techDE -g official
 
+# Future package-manager backends (after official repositories are published)
+sudo techconfig update techDE -a official  # APT / Debian-based systems
+sudo techconfig update techDE -d official  # DNF / Fedora-based systems
+
 # The same shared source build can be requested for a named tDE component
 sudo techconfig update techCompositor -g official
 sudo techconfig update techDM -g official
@@ -181,9 +185,11 @@ rebuilds and installs the complete tDE set to keep binaries and shared assets
 consistent. Component-only reinstall is deliberately refused until isolated
 install rules exist.
 
-`-a official` is not enabled yet: this repository does not define a verified
-official APT package/repository mapping, so techconfig refuses to guess package
-names. A full tOS reinstall is also deliberately blocked; it requires the
+`-a official` and `-d official` are reserved for future package-manager
+integration. APT requires the official Debian/Ubuntu package repository and
+verified package mapping; DNF requires the official RPM repository and package
+mapping. Until those repositories are published, techconfig clearly refuses
+both requests without changing installed packages. A full tOS reinstall is also deliberately blocked; it requires the
 separate tOS recovery/partition installer and never formats or changes a
 partition from this command.
 
