@@ -302,7 +302,7 @@ int main(int argc, char **argv)
             (!builtins.contains(choice) &&
              !(QDir::isAbsolutePath(choice) && QFileInfo(choice).isFile() &&
                QFileInfo(choice).isReadable() &&
-               QStringList{"jpg", "jpeg", "png", "webp", "svg"}.contains(QFileInfo(choice).suffix().toLower()))) {
+               QStringList{"jpg", "jpeg", "png", "webp", "svg"}.contains(QFileInfo(choice).suffix().toLower())))) {
             err << "Usage: techconfig wallpaper [moonlight|dusk|aurora|/absolute/path/to/image]\n";
             return 2;
         }
