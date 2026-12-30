@@ -610,6 +610,23 @@ target_include_directories(tde-daemon PRIVATE
 )
 
 # -----------------------------------------------------------------------
+# techDM -- display-manager session catalog (first backend milestone)
+# -----------------------------------------------------------------------
+# This target currently discovers and describes installed desktop sessions.
+# It intentionally does not authenticate users or launch sessions yet;
+# those operations will be added only with PAM and logind/seat integration.
+add_executable(techdm
+    src/techdm/main.cpp
+    src/techdm/SessionCatalog.cpp
+    src/techdm/SessionCatalog.h
+)
+target_link_libraries(techdm PRIVATE Qt6::Core)
+target_include_directories(techdm PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/techdm
+)
+install(TARGETS techdm RUNTIME DESTINATION bin)
+
+# -----------------------------------------------------------------------
 # techCompositor -- tDE's own Wayland compositor
 # -----------------------------------------------------------------------
 # This is the session compositor, not a desktop client. It owns the display
