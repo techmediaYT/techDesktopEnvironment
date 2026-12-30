@@ -1,5 +1,6 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <qqml.h>
 #include <QProcess>
 #include <QObject>
 #include <QStringList>
