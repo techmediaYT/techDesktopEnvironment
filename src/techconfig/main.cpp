@@ -3,6 +3,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QProcess>
+#include <QHash>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTextStream>
@@ -70,7 +72,7 @@ int setValue(const QString &key, const QString &value)
         value != "new-year" && value != "christmas" && value != "tde-anniversary" && value != "tos-release") {
         err << "Seasonal theme must be new-year, christmas, tde-anniversary, or tos-release.\n"; return 2;
     }
-    if (key == "appearance/accent" && !QColor(value).isValid()) {
+    if (key == "appearance/accent" && !QRegularExpression(QStringLiteral("^#[0-9A-Fa-f]{6}$")).match(value).hasMatch()) {
         err << "Accent must be a valid Qt color, e.g. #D85BD5.\n"; return 2;
     }
     QSettings s(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
