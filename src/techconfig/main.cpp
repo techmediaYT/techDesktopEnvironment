@@ -229,12 +229,13 @@ int main(int argc, char **argv)
     }
     const QString command = args[1];
     QStringList positional;
-    bool yes = false, git = false, apt = false;
+    bool yes = false, git = false, apt = false, dnf = false;
     for (int i = 2; i < args.size(); ++i) {
         const QString a = args[i];
         if (a == "-y" || a == "--yes" || a == "--assume-yes") yes = true;
         else if (a == "-g" || a == "--git") git = true;
         else if (a == "-a" || a == "--apt") apt = true;
+        else if (a == "-d" || a == "--dnf") dnf = true;
         else if (a == "--help" || a == "-h") { help(); return 0; }
         else positional << a;
     }
@@ -305,8 +306,8 @@ int main(int argc, char **argv)
         return 0;
     }
     if (command == "update") {
-        if (positional.size() != 2 || (git && apt) ||
-            (positional[1] != "official" && positional[1] != "git" && positional[1] != "apt")) {
+        if (positional.size() != 2 || int(git) + int(apt) + int(dnf) > 1 ||
+            (positional[1] != "official" && positional[1] != "git" && positional[1] != "apt" && positional[1] != "dnf")) {
             err << "Usage: techconfig update <component> -g official\n"
                 << "       techconfig update <component> -a official\n";
             return 2;
@@ -316,6 +317,12 @@ int main(int argc, char **argv)
             "tde-daemon", "tde-dock", "tde-topbar", "tde-wallpaper", "tsettings",
             "about-tde", "tclock", "tfiles", "tterminal"};
         if (!supported.contains(component)) { err << "Unknown tDE component: " << component << "\n"; return 2; }
+        if (dnf || positional[1] == "dnf") {
+            err << "The official DNF repository and package mapping are not published yet. "
+                << "No packages were changed. Once tDE is published to a DNF repository, "
+                << "this option will use dnf to update the selected package.\\n";
+            return 4;
+        }
         if (apt || positional[1] == "apt") {
             err << "The official APT package mapping/repository is not published in this source tree. "
                 << "Refusing to guess a package name; no changes were made. Use -g official.\n";
@@ -328,7 +335,7 @@ int main(int argc, char **argv)
         return officialSourceUpdate() ? 0 : 1;
     }
     if (command == "reinstall") {
-        if (git || apt || positional.size() > 1) { err << "Usage: techconfig reinstall [component] [-y|--yes|--assume-yes]\n"; return 2; }
+        if (git || apt || dnf || positional.size() > 1) { err << "Usage: techconfig reinstall [component] [-y|--yes|--assume-yes]\n"; return 2; }
         if (positional.isEmpty()) {
             err << "DANGER: full tOS reinstall requires the tOS recovery/partition installer, "
                 << "which is not integrated here. No partitions or files were changed.\n";
