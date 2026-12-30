@@ -1,0 +1,6 @@
+# Fedora / RHEL-family PAM stack for techDM.
+# Install as /etc/pam.d/techdm from the distro package.
+auth       include      system-auth
+account    include      system-auth
+password   include      system-auth
+session    include      system-auth
