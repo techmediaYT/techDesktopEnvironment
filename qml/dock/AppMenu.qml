@@ -83,8 +83,10 @@ Window {
     Rectangle {
         id: menuCanvas
         anchors.verticalCenter: parent.verticalCenter
-        width: 720
-        height: 840
+        // Keep the card inside the output at every resolution/orientation.
+        // The grid below owns overflow; the card itself never extends off-screen.
+        width: Math.min(720, Math.max(0, parent.width - 32))
+        height: Math.min(840, Math.max(0, parent.height - 32))
         // Corner radius comes from the shared Theme singleton (see
         // qml/theme/Theme.qml) -- applied consistently below to the
         // search bar, tiles, and popup too, not just this outer card.
@@ -101,7 +103,7 @@ Window {
         // assigned last silently wins over the other), which breaks the
         // slide animation. Computing x directly gets the same "flush to
         // the right edge, with a small margin" position without that.
-        readonly property int rightMargin: 16
+        readonly property int rightMargin: Math.min(16, Math.max(8, (parent.width - width) / 2))
         x: menuRoot.isOpen ? parent.width - width - rightMargin
                             : parent.width - width - rightMargin + 24
 
@@ -118,11 +120,11 @@ Window {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.topMargin: 32
-            anchors.bottomMargin: 32
-            anchors.leftMargin: 40
-            anchors.rightMargin: 40
-            spacing: 28
+            anchors.topMargin: Math.min(32, Math.max(12, menuCanvas.height * 0.045))
+            anchors.bottomMargin: Math.min(32, Math.max(12, menuCanvas.height * 0.045))
+            anchors.leftMargin: Math.min(40, Math.max(16, menuCanvas.width * 0.055))
+            anchors.rightMargin: Math.min(40, Math.max(16, menuCanvas.width * 0.055))
+            spacing: Math.min(28, Math.max(12, menuCanvas.height * 0.035))
 
             Rectangle {
                 id: searchBarContainer
@@ -224,7 +226,7 @@ Window {
                                         id: optionsTrigger
                                         width: 22
                                         height: 22
-                                        radius: 11
+                                        radius: Theme.cornerRadius
                                         anchors.top: parent.top
                                         anchors.right: parent.right
                                         anchors.topMargin: -4
