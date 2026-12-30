@@ -105,6 +105,16 @@ Window {
         z: 2
     }
 
+    // Seasonal styling is deliberately a restrained tint, not a replacement
+    // wallpaper. It is driven by the same shared preferences as tSettings,
+    // the top bar and dock, and disappears immediately when Seasonal is off.
+    Rectangle {
+        anchors.fill: parent
+        z: 3
+        visible: Theme.seasonalEnabled
+        color: Qt.rgba(Theme.accentColor.r, Theme.accentColor.g, Theme.accentColor.b, 0.075)
+    }
+
     Connections {
         target: root.back
         function onStatusChanged() {

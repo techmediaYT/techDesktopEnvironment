@@ -357,6 +357,7 @@ qt_add_qml_module(tde-wallpaper
         qml/wallpaper/WallpaperSurface.qml
     SOURCES
         src/common/WallpaperClient.h
+        src/common/Theme.h
 )
 # Keep the built-in wallpapers inside the wallpaper executable as well as
 # installing the shared files for tSettings. The background must still render
