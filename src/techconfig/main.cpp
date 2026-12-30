@@ -227,6 +227,12 @@ int main(int argc, char **argv)
     if (args.size() < 2 || args[1] == "help" || args[1] == "--help" || args[1] == "-h") {
         help(); return 0;
     }
+    if (args[1] == "-g" || args[1] == "--gui") {
+        const QString gui = QStandardPaths::findExecutable(QStringLiteral("techconfig-gui"));
+        if (gui.isEmpty()) { err << "The techconfig GUI is not installed. Rebuild and install tDE first.\\n"; return 1; }
+        if (!QProcess::startDetached(gui, {})) { err << "Could not launch techconfig GUI.\\n"; return 1; }
+        return 0;
+    }
     const QString command = args[1];
     QStringList positional;
     bool yes = false, git = false, apt = false, dnf = false;
