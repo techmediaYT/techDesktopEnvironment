@@ -121,7 +121,7 @@ Window {
         { id: "appearance", icon: "appearance", name: qsTr("Appearance"), group: qsTr("Personalization"),
           desc: qsTr("Theme, accent, wallpaper and seasonal celebrations"),
           rows: [ { name: qsTr("Theme"), icon: "theme" }, { name: qsTr("Accent colour"), icon: "accent" },
-                  { name: qsTr("Wallpaper"), icon: "wallpaper" }, { name: qsTr("Seasonal themes"), icon: "calendar-heart" },
+                  { name: qsTr("Wallpaper"), icon: "wallpaper" }, { name: qsTr("Seasonal themes"), icon: "theme" },
                   { name: qsTr("Blur effects"), icon: "blur" } ] },
         { id: "dock", icon: "dock", name: qsTr("Dock & Top bar"), group: "",
           desc: qsTr("Dock size and top bar preferences"),
