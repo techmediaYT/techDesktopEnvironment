@@ -70,8 +70,3 @@ def downloadAndroidBot = tasks.register("downloadAndroidBotArtwork") {
 
 android.sourceSets.main.res.srcDir(layout.buildDirectory.dir("generated/androidBot/res"))
 tasks.named("preBuild").configure { dependsOn(downloadAndroidBot) }
-
-    id 'com.android.application'
-    id 'org.jetbrains.kotlin.android'
-}
-
