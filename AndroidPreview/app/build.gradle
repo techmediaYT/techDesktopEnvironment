@@ -1,7 +1,9 @@
 import java.security.MessageDigest
 
 plugins {
-
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
 android {
     namespace 'com.techdesktop.preview'
     compileSdk 35
@@ -44,7 +46,6 @@ android {
     }
 }
 
-import java.security.MessageDigest
 
 // Fetch Google's 2023 3D Android Bot artwork from Wikimedia Commons at build time.
 // SHA-1 is pinned to the Commons file record so a changed or replaced download fails closed.
