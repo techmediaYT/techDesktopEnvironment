@@ -67,6 +67,7 @@ class Theme : public QObject
     Q_PROPERTY(QColor textColor READ textColor NOTIFY appearanceChanged)
     Q_PROPERTY(QColor mutedTextColor READ mutedTextColor NOTIFY appearanceChanged)
     Q_PROPERTY(bool effectiveLight READ effectiveLight NOTIFY appearanceChanged)
+    Q_PROPERTY(bool blurEnabled READ blurEnabled NOTIFY appearanceChanged)
 
 public:
     explicit Theme(QObject *parent = nullptr) : QObject(parent) {
@@ -74,6 +75,7 @@ public:
         m_theme = s.value("appearance/theme", "dark").toString();
         m_accent = normalizeAccent(s.value("appearance/accent", "#D85BD5").toString());
         if (m_accent.isEmpty()) m_accent = QStringLiteral("#D85BD5");
+        m_blurEnabled = s.value(QStringLiteral("appearance/blurEnabled"), true).toBool();
         // Other tDE processes (tSettings) write the same QSettings file;
         // watch it instead of waking up every few seconds. The timer only
         // runs while "system" theme needs to follow the portal setting.
@@ -96,12 +98,19 @@ public:
     QString accentHex() const { return m_accent; }
     QColor accentColor() const { return QColor(m_accent); }
     bool effectiveLight() const { return m_theme == "light" || (m_theme == "system" && m_systemLight); }
+    bool blurEnabled() const { return m_blurEnabled; }
     QColor surfaceColor() const { return effectiveLight() ? QColor("#f2f1f6") : QColor("#202026"); }
     QColor textColor() const { return effectiveLight() ? QColor("#202027") : QColor("#ffffff"); }
     QColor mutedTextColor() const { return effectiveLight() ? QColor("#686875") : QColor("#aaaab5"); }
     Q_INVOKABLE void setTheme(const QString &v) {
         if (v != "dark" && v != "light" && v != "system") return;
         if (m_theme == v) return; m_theme = v; syncTimer(); QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue("appearance/theme", m_theme); if (m_theme == "system") refreshSystemAppearance(); emit appearanceChanged();
+    }
+    Q_INVOKABLE void setBlurEnabled(bool enabled) {
+        if (m_blurEnabled == enabled) return;
+        m_blurEnabled = enabled;
+        QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue(QStringLiteral("appearance/blurEnabled"), enabled);
+        emit appearanceChanged();
     }
     Q_INVOKABLE void setAccent(const QString &value) {
         const QString next = normalizeAccent(value);
@@ -118,9 +127,11 @@ private:
         QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
         const QString theme = settings.value(QStringLiteral("appearance/theme"), QStringLiteral("dark")).toString();
         const QString accent = normalizeAccent(settings.value(QStringLiteral("appearance/accent"), QStringLiteral("#D85BD5")).toString());
+        const bool blurEnabled = settings.value(QStringLiteral("appearance/blurEnabled"), true).toBool();
         bool any = false;
         if ((theme == "dark" || theme == "light" || theme == "system") && theme != m_theme) { m_theme = theme; syncTimer(); any = true; }
         if (!accent.isEmpty() && accent != m_accent) { m_accent = accent; any = true; }
+        if (blurEnabled != m_blurEnabled) { m_blurEnabled = blurEnabled; any = true; }
         if (m_theme == "system") refreshSystemAppearance();
         if (any) emit appearanceChanged();
     }
@@ -169,6 +180,7 @@ private:
 
     QString m_theme = "dark";
     QString m_accent = "#D85BD5";
+    bool m_blurEnabled = true;
     bool m_systemLight = false;
     bool m_systemReadPending = false;
     QTimer m_systemTimer;
