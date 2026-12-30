@@ -10,6 +10,7 @@
 #include <LayerShellQt/Window>
 
 #include "WallpaperClient.h"
+#include "Theme.h"
 
 int main(int argc, char *argv[])
 {
@@ -20,11 +21,13 @@ int main(int argc, char *argv[])
     // Wallpaper choice comes from tde-daemon over D-Bus (changed in
     // tSettings -> Appearance); see WallpaperClient.h.
     WallpaperClient wallpaper;
+    Theme theme;
     QQmlApplicationEngine engine;
     // A context property is deliberately used here instead of relying on
     // generated qmldir/plugin singleton metadata. This executable embeds its
     // own QML module, and the object must be visible in both build/install runs.
     engine.rootContext()->setContextProperty(QStringLiteral("WallpaperClient"), &wallpaper);
+    engine.rootContext()->setContextProperty(QStringLiteral("Theme"), &theme);
 
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreated,
