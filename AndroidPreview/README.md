@@ -27,3 +27,10 @@ The host tablet is ARM64 and the guest is x86_64, so QEMU must translate guest C
 ## Build
 
 The GitHub Actions workflow downloads the Ubuntu cloud image, expands its virtual capacity, creates the cloud-init seed, and embeds both as uncompressed APK assets. The Android QEMU runtime artifact is packaged alongside the JNI bridge, native dependencies and SeaBIOS ROM files.
+
+
+## Moonlight control center
+
+The Android dashboard uses the Moonlight visual theme and an adaptive launcher icon with tDE lettering and an Android robot badge. Its VM controls include Start, Go to VM, Restart, and Shut down. The performance panel samples Android-host CPU and memory usage and plots the recent readings; it does not present these as guest-only measurements. GPU utilization is labelled unavailable because this QEMU standard-VGA configuration does not expose a reliable Android-side GPU metric. The diagnostics panel displays and can copy the QEMU log.
+
+The dashboard uses entrance and button-press animations. VM display/input remains in the separate VNC activity. Restart and shutdown act on the QEMU process; they do not erase the persistent guest disk.
