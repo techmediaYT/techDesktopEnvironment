@@ -2,7 +2,7 @@ name: Build techDE Preview for Android
 
 on:
   push:
-    branches: ["feature/android-techde-preview"]
+    branches: ["main", "feature/android-techde-preview"]
     paths:
       - "AndroidPreview/**"
       - "preview/cloud-init/**"
