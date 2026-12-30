@@ -299,8 +299,8 @@ int main(int argc, char **argv)
             err << "Usage: techconfig wallpaper [moonlight|dusk|aurora|/absolute/path/to/image]\n";
             return 2;
         }
-        const QDBusReply<void> changed = daemon.call(QStringLiteral("setWallpaper"), choice);
-        if (!changed.isValid()) { err << "Could not change wallpaper: " << changed.error().message() << "\n"; return 1; }
+        const QDBusMessage changed = daemon.call(QStringLiteral("setWallpaper"), choice);
+        if (changed.type() == QDBusMessage::ErrorMessage) { err << "Could not change wallpaper: " << changed.errorMessage() << "\n"; return 1; }
         out << "Wallpaper set to " << choice << ".\n";
         return 0;
     }
