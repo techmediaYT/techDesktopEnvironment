@@ -435,6 +435,14 @@ static bool blur_make_mask(struct tc_output *output,
     return has_mask;
 }
 
+static bool blur_ignores_input(struct wlr_scene_buffer *buffer, double *sx, double *sy)
+{
+    (void)buffer;
+    (void)sx;
+    (void)sy;
+    return false;
+}
+
 static bool blur_capture_underlay(struct tc_output *output,
                                   struct wlr_scene_output *scene_output)
 {
@@ -548,6 +556,9 @@ static bool blur_capture_underlay(struct tc_output *output,
         }
         wlr_scene_buffer_set_filter_mode(output->blur_scene_buffer,
                                          WLR_SCALE_FILTER_BILINEAR);
+        /* This picture sits above the windows. Without this it takes every
+         * click and no application ever receives pointer input. */
+        output->blur_scene_buffer->point_accepts_input = blur_ignores_input;
     } else {
         wlr_scene_buffer_set_buffer(output->blur_scene_buffer, &buffer->base);
     }
