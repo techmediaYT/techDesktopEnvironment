@@ -60,7 +60,7 @@ tDE depends on the following libraries:
 ```bash
 sudo apt install cmake g++ pkg-config wayland-protocols libwlroots-0.19-dev libvterm-dev libpixman-1-dev \
   qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
-  qt6-wayland-dev qml6-module-qtquick-effects liblayershellqtinterface-dev
+  qt6-wayland-dev qml6-module-qtquick-effects liblayershellqtinterface-dev libpam0g-dev
 ```
 
 ### Optional full-feature install (required + optional dependencies)
@@ -100,6 +100,9 @@ sudo apt install cmake g++ pkg-config wayland-protocols libwlroots-0.19-dev libv
 ## Project Structure
 
 tDE is composed of several core components:
+
+- **techDM**  
+  tDE's planned native display manager. Its initial backend discovers installed Wayland/X11 sessions and provides a PAM authentication/session-lifetime component. It is not yet a replacement for SDDM/GDM: the greeter, privileged seat/VT service, session launcher, and secure compositor-integrated lock screen are still under development. The backend can be built independently with `cmake -S src/techdm -B build/techdm`. Debian/Ubuntu and Fedora PAM stack templates are in `packaging/pam/`; distro packages must install the matching template as `/etc/pam.d/techdm`.
 
 - **techCompositor**  
   tDE's standalone Wayland compositor. It owns the display backend, input seat, output layout and window scene; it implements xdg-shell for normal applications and wlr-layer-shell for tDE's panels and wallpaper. It can start directly from a display manager's Wayland session list, without Plasma, GNOME or Sway as a host desktop.
