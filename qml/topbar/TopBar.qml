@@ -60,7 +60,7 @@ Window {
 
             NotifPill {
                 label: Qt.formatTime(clock.currentTime, DesktopPreferences.clockFormat === "24h" ? "HH:mm" : "h:mm")
-                pillRadius: 28
+                pillRadius: Theme.cornerRadius
                 fontPixelSize: 18
                 textColor: root.foregroundColor
                 isDarkBackground: root.isDarkBackground
@@ -71,7 +71,7 @@ Window {
                 // exists; this will bind to an actual unread-count/summary
                 // model later.
                 label: "No new notifications"
-                pillRadius: 38
+                pillRadius: Theme.cornerRadius
                 textColor: root.foregroundColor
                 isDarkBackground: root.isDarkBackground
             }
