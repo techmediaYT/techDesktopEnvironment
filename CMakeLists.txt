@@ -610,22 +610,8 @@ target_include_directories(tde-daemon PRIVATE
 )
 
 # -----------------------------------------------------------------------
-# techDM -- display-manager backend foundation
-# PAM owns authentication and the lifetime of the user's login session.
-# The daemon/greeter must keep PamSession alive until the session exits.
-pkg_check_modules(PAM REQUIRED IMPORTED_TARGET pam)
-add_executable(techdm
-    src/techdm/main.cpp
-    src/techdm/SessionCatalog.cpp
-    src/techdm/SessionCatalog.h
-    src/techdm/PamSession.cpp
-    src/techdm/PamSession.h
-)
-target_link_libraries(techdm PRIVATE Qt6::Core PkgConfig::PAM)
-target_include_directories(techdm PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/techdm
-)
-install(TARGETS techdm RUNTIME DESTINATION bin)
+# techDM -- independently buildable display-manager backend
+add_subdirectory(src/techdm)
 
 # techCompositor -- tDE's own Wayland compositor
 # -----------------------------------------------------------------------
