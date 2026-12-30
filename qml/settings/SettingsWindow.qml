@@ -27,7 +27,7 @@ Window {
 
     // Explicit tDE control styling: Qt's Basic fallback can otherwise expose
     // platform/light-style button surfaces despite the application's palette.
-    component TDEButton: TDEButton {
+    component TDEButton: Button {
         id: control
         implicitHeight: 36
         leftPadding: 14
