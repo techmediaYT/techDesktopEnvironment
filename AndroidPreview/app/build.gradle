@@ -1,4 +1,30 @@
 plugins {
+import java.security.MessageDigest
+
+// Fetch Google's 2023 3D Android Bot artwork from Wikimedia Commons at build time.
+// SHA-1 is pinned to the Commons file record so a changed or replaced download fails closed.
+def downloadAndroidBot = tasks.register("downloadAndroidBotArtwork") {
+    outputs.file(layout.buildDirectory.file("generated/androidBot/res/drawable-nodpi/android_bot_2023.png"))
+    doLast {
+        def output = layout.buildDirectory.file("generated/androidBot/res/drawable-nodpi/android_bot_2023.png").get().asFile
+        output.parentFile.mkdirs()
+        def source = new URL("https://commons.wikimedia.org/wiki/Special:FilePath/2023_Android_Bot.png")
+        def connection = source.openConnection()
+        connection.setRequestProperty("User-Agent", "techDE-Preview/0.1 (Android app build; artwork attribution in app assets)")
+        connection.setConnectTimeout(20000)
+        connection.setReadTimeout(30000)
+        def bytes = connection.getInputStream().withCloseable { it.bytes }
+        def digest = MessageDigest.getInstance("SHA-1").digest(bytes).collect { String.format("%02x", it) }.join()
+        if (digest != "fd189377983af95121059db8d0abbc9a76807d09") {
+            throw new GradleException("Android Bot artwork checksum mismatch (downloaded SHA-1: ${digest}); refusing to package an unexpected file.")
+        }
+        output.bytes = bytes
+    }
+}
+
+android.sourceSets.main.res.srcDir(layout.buildDirectory.dir("generated/androidBot/res"))
+tasks.named("preBuild").configure { dependsOn(downloadAndroidBot) }
+
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
 }
