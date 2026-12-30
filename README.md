@@ -57,6 +57,8 @@ tDE depends on the following libraries:
 ### Build dependencies (Debian/Ubuntu package names, verify on your distro)
 
 **Qt 6.5 or newer is required** because the UI uses `QtQuick.Effects`. Ubuntu 24.04's stock Qt 6.4 packages are too old; use Ubuntu 26.04 packages or a newer Qt distribution.
+
+**New dependency for techDM: PAM development headers and linker library.** The techDM authentication backend links against Linux-PAM, so building it requires `libpam0g-dev` on Debian/Ubuntu (not just the PAM runtime package). On Fedora, install the equivalent `pam-devel` package. This dependency is included in both Debian/Ubuntu install commands below. It is a build-time dependency; the target system also needs a configured PAM service stack for techDM when the display manager becomes operational.
 ```bash
 sudo apt install cmake g++ pkg-config wayland-protocols libwlroots-0.19-dev libvterm-dev libpixman-1-dev \
   qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
