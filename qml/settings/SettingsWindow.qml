@@ -25,6 +25,40 @@ Window {
     readonly property color frameColor: Qt.rgba(Theme.surfaceColor.r, Theme.surfaceColor.g, Theme.surfaceColor.b, 0.92)
     readonly property string iconBase: "qrc:/qt/qml/TDEMoonlight/Settings/assets/icons/settings/"
 
+    // Explicit tDE control styling: Qt's Basic fallback can otherwise expose
+    // platform/light-style button surfaces despite the application's palette.
+    component TDEButton: TDEButton {
+        id: control
+        implicitHeight: 36
+        leftPadding: 14
+        rightPadding: 14
+        spacing: 7
+        palette.buttonText: Theme.textColor
+        palette.button: Qt.darker(Theme.surfaceColor, 1.12)
+        contentItem: Text {
+            text: control.text
+            font: control.font
+            color: control.enabled ? Theme.textColor : Theme.mutedTextColor
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        background: Rectangle {
+            radius: Theme.cornerRadius
+            color: !control.enabled
+                ? Qt.rgba(Theme.textColor.r, Theme.textColor.g, Theme.textColor.b, 0.045)
+                : control.down
+                    ? Qt.rgba(Theme.accentColor.r, Theme.accentColor.g, Theme.accentColor.b, 0.28)
+                    : control.hovered
+                        ? Qt.rgba(Theme.accentColor.r, Theme.accentColor.g, Theme.accentColor.b, 0.16)
+                        : Qt.rgba(Theme.textColor.r, Theme.textColor.g, Theme.textColor.b, 0.075)
+            border.width: 1
+            border.color: control.down || control.hovered
+                ? Qt.rgba(Theme.accentColor.r, Theme.accentColor.g, Theme.accentColor.b, 0.58)
+                : Qt.rgba(Theme.textColor.r, Theme.textColor.g, Theme.textColor.b, 0.11)
+        }
+    }
+
     // Same floating-window black-void workaround as AboutWindow.qml.
     Component.onCompleted: {
         restoreSizeTimer.start()
@@ -211,8 +245,8 @@ Window {
                 Text { text: qsTr("Wi-Fi"); color: Theme.textColor; font.pixelSize: 15 }
                 Text { text: !NetworkStatus.available ? qsTr("NetworkManager unavailable") : !NetworkStatus.wifiHardwareEnabled ? qsTr("Off") : NetworkStatus.wifiConnected ? NetworkStatus.wifiSsid : qsTr("Not connected"); color: Theme.mutedTextColor; font.pixelSize: 12 }
             }
-            Button { text: NetworkStatus.scanning ? qsTr("Scanning…") : qsTr("Scan networks"); enabled: NetworkStatus.available && NetworkStatus.wifiHardwareEnabled && !NetworkStatus.scanning; onClicked: NetworkStatus.scanWifi() }
-            Button { text: qsTr("Disconnect"); visible: NetworkStatus.wifiConnected; enabled: NetworkStatus.available; onClicked: NetworkStatus.disconnectWifi() }
+            TDEButton { text: NetworkStatus.scanning ? qsTr("Scanning…") : qsTr("Scan networks"); enabled: NetworkStatus.available && NetworkStatus.wifiHardwareEnabled && !NetworkStatus.scanning; onClicked: NetworkStatus.scanWifi() }
+            TDEButton { text: qsTr("Disconnect"); visible: NetworkStatus.wifiConnected; enabled: NetworkStatus.available; onClicked: NetworkStatus.disconnectWifi() }
             Switch { checked: NetworkStatus.wifiHardwareEnabled; enabled: NetworkStatus.available; onToggled: NetworkStatus.wifiHardwareEnabled = checked }
         }
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
@@ -230,7 +264,7 @@ Window {
                         Text { text: modelData.ssid; color: Theme.textColor; font.pixelSize: 13; elide: Text.ElideRight }
                         Text { text: ((modelData.security || "").length ? modelData.security : qsTr("Open network")) + " · " + modelData.signal + "%"; color: Theme.mutedTextColor; font.pixelSize: 11 }
                     }
-                    Button { text: qsTr("Select"); onClicked: { networkPanel.selectedSsid = modelData.ssid || ""; networkPanel.selectedSecurity = modelData.security || "" } }
+                    TDEButton { text: qsTr("Select"); onClicked: { networkPanel.selectedSsid = modelData.ssid || ""; networkPanel.selectedSecurity = modelData.security || "" } }
                 }
             }
         }
@@ -241,15 +275,15 @@ Window {
             Text { text: qsTr("Connect to %1").arg(networkPanel.selectedSsid || ""); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
             TextField { id: wifiPassword; Layout.fillWidth: true; visible: (networkPanel.selectedSecurity || "").length > 0; placeholderText: qsTr("Network password"); echoMode: TextInput.Password }
             RowLayout { Layout.fillWidth: true
-                Button { text: qsTr("Connect"); enabled: NetworkStatus.available && (networkPanel.selectedSsid || "").length > 0; onClicked: { NetworkStatus.connectWifi(networkPanel.selectedSsid || "", wifiPassword.text); wifiPassword.text = "" } }
-                Button { text: qsTr("Cancel"); onClicked: networkPanel.selectedSsid = "" }
+                TDEButton { text: qsTr("Connect"); enabled: NetworkStatus.available && (networkPanel.selectedSsid || "").length > 0; onClicked: { NetworkStatus.connectWifi(networkPanel.selectedSsid || "", wifiPassword.text); wifiPassword.text = "" } }
+                TDEButton { text: qsTr("Cancel"); onClicked: networkPanel.selectedSsid = "" }
             }
         }
         Text { text: NetworkStatus.operationMessage || ""; visible: (NetworkStatus.operationMessage || "").length > 0; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         RowLayout {
             Layout.fillWidth: true
             Text { text: NetworkStatus.ethernetConnected ? qsTr("Ethernet · Connected") : qsTr("Ethernet · Disconnected"); color: Theme.textColor; Layout.fillWidth: true }
-            Button { text: NetworkStatus.ethernetConnected ? qsTr("Disconnect") : qsTr("Connect"); enabled: NetworkStatus.available && (NetworkStatus.ethernetDevice || "").length > 0; onClicked: NetworkStatus.toggleEthernet() }
+            TDEButton { text: NetworkStatus.ethernetConnected ? qsTr("Disconnect") : qsTr("Connect"); enabled: NetworkStatus.available && (NetworkStatus.ethernetDevice || "").length > 0; onClicked: NetworkStatus.toggleEthernet() }
         }
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
         Text { text: qsTr("VPN connections"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
@@ -259,11 +293,11 @@ Window {
                 required property var modelData
                 Layout.fillWidth: true
                 Text { text: modelData.name; color: Theme.textColor; Layout.fillWidth: true; elide: Text.ElideRight }
-                Button { text: modelData.active ? qsTr("Disconnect") : qsTr("Connect"); onClicked: modelData.active ? NetworkStatus.deactivateVpn(modelData.name) : NetworkStatus.activateVpn(modelData.name) }
+                TDEButton { text: modelData.active ? qsTr("Disconnect") : qsTr("Connect"); onClicked: modelData.active ? NetworkStatus.deactivateVpn(modelData.name) : NetworkStatus.activateVpn(modelData.name) }
             }
         }
         Text { visible: (NetworkStatus.vpnConnections || []).length === 0; text: qsTr("No saved VPN profiles. Add VPN connections in your network manager; they will appear here."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-        Button { text: qsTr("Refresh network profiles"); onClicked: NetworkStatus.refreshConnections() }
+        TDEButton { text: qsTr("Refresh network profiles"); onClicked: NetworkStatus.refreshConnections() }
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
         Text { text: qsTr("Wi-Fi hotspot"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
         RowLayout {
@@ -273,7 +307,7 @@ Window {
         }
         RowLayout {
             Layout.fillWidth: true
-            Button { text: NetworkStatus.hotspotActive ? qsTr("Stop hotspot") : qsTr("Start hotspot"); enabled: NetworkStatus.available && (NetworkStatus.hotspotActive || hotspotPassword.text.length >= 8); onClicked: NetworkStatus.hotspotActive ? NetworkStatus.stopHotspot() : NetworkStatus.startHotspot(hotspotSsid.text, hotspotPassword.text) }
+            TDEButton { text: NetworkStatus.hotspotActive ? qsTr("Stop hotspot") : qsTr("Start hotspot"); enabled: NetworkStatus.available && (NetworkStatus.hotspotActive || hotspotPassword.text.length >= 8); onClicked: NetworkStatus.hotspotActive ? NetworkStatus.stopHotspot() : NetworkStatus.startHotspot(hotspotSsid.text, hotspotPassword.text) }
         }
         Text { text: qsTr("VPN and hotspot actions use NetworkManager. Your system may ask for authorization or may not support simultaneous Wi-Fi client and hotspot mode."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
@@ -283,7 +317,7 @@ Window {
                 Text { text: qsTr("Bluetooth"); color: Theme.textColor; font.pixelSize: 15 }
                 Text { text: !BluetoothStatus.available ? qsTr("BlueZ unavailable") : BluetoothStatus.deviceConnected ? BluetoothStatus.connectedDeviceName : BluetoothStatus.powered ? qsTr("On · no connected device") : qsTr("Off"); color: Theme.mutedTextColor; font.pixelSize: 12 }
             }
-            Button { text: BluetoothStatus.scanning ? qsTr("Scanning…") : qsTr("Find devices"); enabled: BluetoothStatus.available && BluetoothStatus.powered && !BluetoothStatus.scanning; onClicked: BluetoothStatus.discoverDevices() }
+            TDEButton { text: BluetoothStatus.scanning ? qsTr("Scanning…") : qsTr("Find devices"); enabled: BluetoothStatus.available && BluetoothStatus.powered && !BluetoothStatus.scanning; onClicked: BluetoothStatus.discoverDevices() }
             Switch { checked: BluetoothStatus.powered; enabled: BluetoothStatus.available; onToggled: BluetoothStatus.powered = checked }
         }
         Text { text: qsTr("Nearby devices"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
@@ -300,8 +334,8 @@ Window {
                         Text { text: modelData.name; color: Theme.textColor; font.pixelSize: 13; elide: Text.ElideRight }
                         Text { text: modelData.address; color: Theme.mutedTextColor; font.pixelSize: 11 }
                     }
-                    Button { text: qsTr("Pair"); onClicked: BluetoothStatus.pairDevice(modelData.address) }
-                    Button { text: qsTr("Connect"); onClicked: BluetoothStatus.connectDevice(modelData.address) }
+                    TDEButton { text: qsTr("Pair"); onClicked: BluetoothStatus.pairDevice(modelData.address) }
+                    TDEButton { text: qsTr("Connect"); onClicked: BluetoothStatus.connectDevice(modelData.address) }
                 }
             }
         }
@@ -314,7 +348,7 @@ Window {
                 Text { text: qsTr("Connected displays"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
                 Text { text: DisplaySettings.available ? DisplaySettings.message : qsTr("Display configuration backend unavailable"); color: Theme.mutedTextColor; font.pixelSize: 12 }
             }
-            Button { text: qsTr("Refresh"); onClicked: DisplaySettings.refresh() }
+            TDEButton { text: qsTr("Refresh"); onClicked: DisplaySettings.refresh() }
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -396,11 +430,11 @@ Window {
         RowLayout { Layout.fillWidth: true
             Text { text: Volume.muted ? qsTr("Muted") : qsTr("Sound on"); color: Theme.mutedTextColor }
             Item { Layout.fillWidth: true }
-            Button { text: Volume.muted ? qsTr("Unmute") : qsTr("Mute"); enabled: Volume.available; onClicked: Volume.toggleMute() }
+            TDEButton { text: Volume.muted ? qsTr("Unmute") : qsTr("Mute"); enabled: Volume.available; onClicked: Volume.toggleMute() }
         }
         RowLayout { Layout.fillWidth: true
-            Button { Layout.fillWidth: true; text: qsTr("− 5%"); enabled: Volume.available; onClicked: Volume.decreaseVolume() }
-            Button { Layout.fillWidth: true; text: qsTr("+ 5%"); enabled: Volume.available; onClicked: Volume.increaseVolume() }
+            TDEButton { Layout.fillWidth: true; text: qsTr("− 5%"); enabled: Volume.available; onClicked: Volume.decreaseVolume() }
+            TDEButton { Layout.fillWidth: true; text: qsTr("+ 5%"); enabled: Volume.available; onClicked: Volume.increaseVolume() }
         }
         Text { text: qsTr("Output device"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
         ComboBox {
@@ -425,7 +459,7 @@ Window {
         RowLayout {
             Layout.fillWidth: true
             Text { text: Volume.inputMuted ? qsTr("Microphone muted") : qsTr("Microphone active"); color: Theme.mutedTextColor; Layout.fillWidth: true }
-            Button { text: Volume.inputMuted ? qsTr("Unmute mic") : qsTr("Mute mic"); enabled: Volume.available; onClicked: Volume.setInputMuted(!Volume.inputMuted) }
+            TDEButton { text: Volume.inputMuted ? qsTr("Unmute mic") : qsTr("Mute mic"); enabled: Volume.available; onClicked: Volume.setInputMuted(!Volume.inputMuted) }
         }
         Text { text: qsTr("Application audio"); color: Theme.textColor; font.pixelSize: 14; font.weight: Font.DemiBold }
         Repeater {
@@ -437,13 +471,13 @@ Window {
                 RowLayout {
                     Layout.fillWidth: true
                     Text { text: modelData.name; color: Theme.textColor; Layout.fillWidth: true; elide: Text.ElideRight }
-                    Button { text: modelData.isMuted ? qsTr("Unmute") : qsTr("Mute"); onClicked: Volume.setApplicationMuted(modelData.id, !modelData.isMuted) }
+                    TDEButton { text: modelData.isMuted ? qsTr("Unmute") : qsTr("Mute"); onClicked: Volume.setApplicationMuted(modelData.id, !modelData.isMuted) }
                 }
                 Slider { Layout.fillWidth: true; from: 0; to: 150; stepSize: 1; value: modelData.volumePercent === undefined ? 100 : modelData.volumePercent; onMoved: Volume.setApplicationVolume(modelData.id, Math.round(value)) }
             }
         }
         Text { visible: (Volume.appStreams || []).length === 0; text: qsTr("No active application audio streams."); color: Theme.mutedTextColor; font.pixelSize: 12 }
-        Button { text: qsTr("Refresh audio devices and apps"); enabled: Volume.available; onClicked: Volume.refreshDevices() }
+        TDEButton { text: qsTr("Refresh audio devices and apps"); enabled: Volume.available; onClicked: Volume.refreshDevices() }
         Text { text: qsTr("Audio controls use WirePlumber wpctl. Application stream controls appear while apps are playing audio."); color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: powerControls; ColumnLayout { spacing: 12
@@ -462,12 +496,12 @@ Window {
         Text { visible: BatteryMonitor.present; text: BatteryMonitor.charging ? qsTr("Battery · %1% · Charging").arg(BatteryMonitor.percentage) : qsTr("Battery · %1%").arg(BatteryMonitor.percentage); color: Theme.textColor; font.pixelSize: 15 }
         Text { text: PowerManager.available ? qsTr("Power actions") : qsTr("systemd-logind unavailable"); color: Theme.textColor; font.pixelSize: 15 }
         GridLayout { Layout.fillWidth: true; columns: 2
-            Button { Layout.fillWidth: true; text: qsTr("Suspend"); enabled: PowerManager.canSuspend; onClicked: { confirmPower.action = "suspend"; confirmPower.title = qsTr("Suspend this session?"); confirmPower.open() } }
-            Button { Layout.fillWidth: true; text: qsTr("Hibernate"); enabled: PowerManager.canHibernate; onClicked: { confirmPower.action = "hibernate"; confirmPower.title = qsTr("Hibernate this system?"); confirmPower.open() } }
-            Button { Layout.fillWidth: true; text: qsTr("Restart"); enabled: PowerManager.canReboot; onClicked: { confirmPower.action = "reboot"; confirmPower.title = qsTr("Restart this system?"); confirmPower.open() } }
-            Button { Layout.fillWidth: true; text: qsTr("Shut down"); enabled: PowerManager.canPowerOff; onClicked: { confirmPower.action = "poweroff"; confirmPower.title = qsTr("Shut down this system?"); confirmPower.open() } }
-            Button { Layout.fillWidth: true; text: qsTr("Log out"); enabled: PowerManager.canLock; onClicked: { confirmPower.action = "logout"; confirmPower.title = qsTr("Log out of this session?"); confirmPower.open() } }
-            Button { Layout.fillWidth: true; text: qsTr("Lock session"); enabled: PowerManager.canLock; onClicked: { confirmPower.action = "lock"; confirmPower.title = qsTr("Lock this session?"); confirmPower.open() } }
+            TDEButton { Layout.fillWidth: true; text: qsTr("Suspend"); enabled: PowerManager.canSuspend; onClicked: { confirmPower.action = "suspend"; confirmPower.title = qsTr("Suspend this session?"); confirmPower.open() } }
+            TDEButton { Layout.fillWidth: true; text: qsTr("Hibernate"); enabled: PowerManager.canHibernate; onClicked: { confirmPower.action = "hibernate"; confirmPower.title = qsTr("Hibernate this system?"); confirmPower.open() } }
+            TDEButton { Layout.fillWidth: true; text: qsTr("Restart"); enabled: PowerManager.canReboot; onClicked: { confirmPower.action = "reboot"; confirmPower.title = qsTr("Restart this system?"); confirmPower.open() } }
+            TDEButton { Layout.fillWidth: true; text: qsTr("Shut down"); enabled: PowerManager.canPowerOff; onClicked: { confirmPower.action = "poweroff"; confirmPower.title = qsTr("Shut down this system?"); confirmPower.open() } }
+            TDEButton { Layout.fillWidth: true; text: qsTr("Log out"); enabled: PowerManager.canLock; onClicked: { confirmPower.action = "logout"; confirmPower.title = qsTr("Log out of this session?"); confirmPower.open() } }
+            TDEButton { Layout.fillWidth: true; text: qsTr("Lock session"); enabled: PowerManager.canLock; onClicked: { confirmPower.action = "lock"; confirmPower.title = qsTr("Lock this session?"); confirmPower.open() } }
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -530,12 +564,12 @@ Window {
                         Text { text: modelData.name; color: Theme.textColor; font.pixelSize: 13; font.weight: Font.DemiBold }
                         Text { text: modelData.description; color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     }
-                    Button { text: qsTr("Open"); onClicked: ScreenSharing.launch(modelData.binary) }
+                    TDEButton { text: qsTr("Open"); onClicked: ScreenSharing.launch(modelData.binary) }
                 }
             }
         }
         Text { text: ScreenSharing.message; color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-        Button { text: qsTr("Rescan installed applications"); onClicked: ScreenSharing.refresh() }
+        TDEButton { text: qsTr("Rescan installed applications"); onClicked: ScreenSharing.refresh() }
         Text { text: qsTr("Actual screen capture permissions are still handled by xdg-desktop-portal and your compositor. tSettings only launches installed, user-selected sharing applications."); color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
     Component { id: accountsControls; ColumnLayout {
@@ -556,8 +590,8 @@ Window {
                         Text { text: (modelData.realName || "").length ? modelData.realName : (modelData.name || ""); color: Theme.textColor; font.pixelSize: 13; font.weight: Font.DemiBold }
                         Text { text: modelData.name + (modelData.accountType === 1 ? qsTr(" · Administrator") : qsTr(" · Standard")) + (modelData.locked ? qsTr(" · Locked") : ""); color: Theme.mutedTextColor; font.pixelSize: 11 }
                     }
-                    Button { text: modelData.locked ? qsTr("Unlock") : qsTr("Lock"); enabled: Accounts.available && !modelData.current; onClicked: Accounts.setLocked(modelData.path, !modelData.locked) }
-                    Button { text: qsTr("Delete"); enabled: Accounts.available && !modelData.current; onClicked: { deleteAccountDialog.targetPath = modelData.path; deleteAccountDialog.open() } }
+                    TDEButton { text: modelData.locked ? qsTr("Unlock") : qsTr("Lock"); enabled: Accounts.available && !modelData.current; onClicked: Accounts.setLocked(modelData.path, !modelData.locked) }
+                    TDEButton { text: qsTr("Delete"); enabled: Accounts.available && !modelData.current; onClicked: { deleteAccountDialog.targetPath = modelData.path; deleteAccountDialog.open() } }
                 }
             }
         }
@@ -566,7 +600,7 @@ Window {
         TextField { id: newUserRealName; Layout.fillWidth: true; placeholderText: qsTr("Full name") }
         TextField { id: newUserPassword; Layout.fillWidth: true; placeholderText: qsTr("Temporary password (8+ characters)"); echoMode: TextInput.Password }
         CheckBox { id: newUserAdmin; text: qsTr("Administrator account") }
-        Button {
+        TDEButton {
             text: qsTr("Create user")
             enabled: Accounts.available && newUserName.text.length > 0 && newUserPassword.text.length >= 8
             onClicked: {
@@ -578,7 +612,7 @@ Window {
         RowLayout {
             Layout.fillWidth: true
             Text { text: Accounts.message; color: Theme.mutedTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-            Button { text: qsTr("Refresh"); enabled: Accounts.available; onClicked: Accounts.refresh() }
+            TDEButton { text: qsTr("Refresh"); enabled: Accounts.available; onClicked: Accounts.refresh() }
         }
         Text { text: qsTr("Account creation, locking and deletion use AccountsService and system authorization. The current account cannot be locked or deleted here. Deleting a user preserves their home folder."); color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Dialog {
@@ -705,7 +739,7 @@ Window {
                     color: WallpaperClient.current === "aurora" ? "#55C6D9" : WallpaperClient.current === "dusk" ? "#9876E8" : "#718DFF"
                     border.color: Theme.textColor; border.width: 1
                 }
-                Button {
+                TDEButton {
                     text: qsTr("Use suggestion")
                     onClicked: {
                         var suggestion = WallpaperClient.current === "aurora" ? "#55C6D9" : WallpaperClient.current === "dusk" ? "#9876E8" : "#718DFF"
@@ -787,14 +821,14 @@ Window {
                 validator: RegularExpressionValidator { regularExpression: /^#?[0-9a-fA-F]{6}$/ }
                 onEditingFinished: appearancePanel.applyHex(text)
             }
-            Button { text: qsTr("Apply"); onClicked: appearancePanel.applyHex(hexEntry.text) }
+            TDEButton { text: qsTr("Apply"); onClicked: appearancePanel.applyHex(hexEntry.text) }
         }
         Text { text: qsTr("RGB"); color: Theme.textColor; font.pixelSize: 13; font.weight: Font.DemiBold }
         RowLayout { Layout.fillWidth: true; spacing: 8
             TextField { id: redEntry; Layout.fillWidth: true; placeholderText: "R"; validator: IntValidator { bottom: 0; top: 255 } }
             TextField { id: greenEntry; Layout.fillWidth: true; placeholderText: "G"; validator: IntValidator { bottom: 0; top: 255 } }
             TextField { id: blueEntry; Layout.fillWidth: true; placeholderText: "B"; validator: IntValidator { bottom: 0; top: 255 } }
-            Button { text: qsTr("Apply RGB"); onClicked: appearancePanel.applyRgb() }
+            TDEButton { text: qsTr("Apply RGB"); onClicked: appearancePanel.applyRgb() }
         }
         Text { text: qsTr("Your accent is saved automatically and updates tDE surfaces and tDE application icons. Third-party application logos and the wallpaper icon keep their own colours."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     } }
