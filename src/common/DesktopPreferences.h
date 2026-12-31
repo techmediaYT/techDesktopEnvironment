@@ -28,6 +28,7 @@ class DesktopPreferences : public QObject
     Q_PROPERTY(bool quickBluetooth READ quickBluetooth WRITE setQuickBluetooth NOTIFY changed)
     Q_PROPERTY(bool quickEthernet READ quickEthernet WRITE setQuickEthernet NOTIFY changed)
     Q_PROPERTY(bool quickMedia READ quickMedia WRITE setQuickMedia NOTIFY changed)
+    Q_PROPERTY(int quickSettingsTransparency READ quickSettingsTransparency WRITE setQuickSettingsTransparency NOTIFY changed)
 
 public:
     explicit DesktopPreferences(QObject *parent = nullptr) : QObject(parent)
@@ -55,6 +56,7 @@ public:
     bool quickBluetooth() const { return m_quickBluetooth; }
     bool quickEthernet() const { return m_quickEthernet; }
     bool quickMedia() const { return m_quickMedia; }
+    int quickSettingsTransparency() const { return m_quickSettingsTransparency; }
 
     void setWindowTransparency(int v) { setInt("appearance/windowTransparency", m_windowTransparency, v, 10, 100); }
     void setDockIconSize(int v) { setInt("desktop/dockIconSize", m_dockIconSize, v, 36, 80); }
@@ -72,6 +74,7 @@ public:
     void setQuickBluetooth(bool v) { setBool("desktop/quickBluetooth", m_quickBluetooth, v); }
     void setQuickEthernet(bool v) { setBool("desktop/quickEthernet", m_quickEthernet, v); }
     void setQuickMedia(bool v) { setBool("desktop/quickMedia", m_quickMedia, v); }
+    void setQuickSettingsTransparency(int v) { setInt("desktop/quickSettingsTransparency", m_quickSettingsTransparency, v, 10, 100); }
 
     void setClockFormat(const QString &v)
     {
@@ -126,6 +129,7 @@ private:
         m_quickBluetooth = s.value("desktop/quickBluetooth", true).toBool();
         m_quickEthernet = s.value("desktop/quickEthernet", true).toBool();
         m_quickMedia = s.value("desktop/quickMedia", true).toBool();
+        m_quickSettingsTransparency = qBound(10, s.value("desktop/quickSettingsTransparency", 85).toInt(), 100);
     }
 
     void reload()
@@ -144,7 +148,8 @@ private:
             QString::number(m_showClock), QString::number(m_showNotifications),
             QString::number(m_showStatusIndicators), QString::number(m_showPowerButton),
             QString::number(m_quickWifi), QString::number(m_quickBluetooth),
-            QString::number(m_quickEthernet), QString::number(m_quickMedia)
+            QString::number(m_quickEthernet), QString::number(m_quickMedia),
+            QString::number(m_quickSettingsTransparency)
         }.join(QLatin1Char('|'));
     }
 
@@ -165,5 +170,6 @@ private:
     bool m_quickBluetooth = true;
     bool m_quickEthernet = true;
     bool m_quickMedia = true;
+    int m_quickSettingsTransparency = 85;
     QTimer m_reloadTimer;
 };
