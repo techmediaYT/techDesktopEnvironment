@@ -1,6 +1,7 @@
 package com.techdesktop.preview
 
 import android.app.Activity
+import android.app.Dialog
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
@@ -304,11 +305,7 @@ class MainActivity : Activity() {
         val file = vm.logFile()
         val log = try { if (file.isFile) file.readText().takeLast(12000) else "No QEMU log yet. Start the VM first." }
             catch (e: Exception) { "Cannot read QEMU log: " + e.message }
-        android.app.AlertDialog.Builder(this).setTitle("QEMU diagnostics").setMessage(log)
-            .setPositiveButton("Close", null).setNeutralButton("Copy") { _, _ ->
-                val cb = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                cb.setPrimaryClip(android.content.ClipData.newPlainText("QEMU log", log)); toast("Diagnostics copied.")
-            }.show()
+        showPopup("QEMU diagnostics", log, listOf("Copy" to { val cb = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager; cb.setPrimaryClip(android.content.ClipData.newPlainText("QEMU log", log)); toast("Diagnostics copied.") }, "Close" to {}))
     }
     private fun info() {
         val s = vm.status()
@@ -316,19 +313,75 @@ class MainActivity : Activity() {
         val all = message + "\nGuest disk: " + (if (s.guestPrepared) "prepared" else "not ready") +
             "\nVM process: " + (if (s.running) "running" else "stopped") +
             "\nHost: ARM64 Android\nGuest: x86_64 Ubuntu\nAcceleration: QEMU TCG software translation\nDisplay: standard VGA over local VNC\nLogin: techDE"
-        android.app.AlertDialog.Builder(this).setTitle("Virtual PC information").setMessage(all).setPositiveButton("Close", null).show()
+        showPopup("Virtual PC information", all, listOf("Close" to {}))
     }
     private fun menu() {
-        android.app.AlertDialog.Builder(this).setTitle("techDE Preview")
-            .setItems(arrayOf("Diagnostics", "Virtual PC information", "Open VM display")) { _, which ->
-                when (which) {
-                    0 -> diagnostics()
-                    1 -> info()
-                    2 -> if (vm.status().running) startActivity(Intent(this, VncActivity::class.java)) else toast("The virtual PC is stopped.")
-                }
-            }.show()
+        showPopup("techDE Preview", "What would you like to open?", listOf("Diagnostics" to { diagnostics() }, "Virtual PC information" to { info() }, "Open VM display" to { if (vm.status().running) startActivity(Intent(this, VncActivity::class.java)) else toast("The virtual PC is stopped.") }, "Cancel" to {}))
     }
-    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+    private fun showPopup(title: String, message: String, actions: List<Pair<String, () -> Unit>>) {
+        val dialog = Dialog(this)
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(20), dp(22), dp(16))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(48, 34, 83), Color.rgb(24, 24, 49))).apply {
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.argb(110, 174, 105, 255))
+            }
+        }
+        shell.addView(label(title, 20, Color.WHITE, true))
+        val body = TextView(this).apply {
+            text = message; textSize = 13f; setTextColor(muted)
+            setPadding(0, dp(12), 0, dp(18)); typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        }
+        val scroller = ScrollView(this).apply { addView(body) }
+        shell.addView(scroller, LinearLayout.LayoutParams(-1, -2).apply { weight = 1f })
+        val buttons = LinearLayout(this).apply { gravity = Gravity.END; orientation = LinearLayout.HORIZONTAL }
+        actions.forEach { (caption, callback) ->
+            val b = Button(this).apply {
+                text = caption; isAllCaps = false; textSize = 12f; setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(if (caption == actions.firstOrNull()?.first) Color.rgb(111, 69, 190) else Color.rgb(58, 52, 86))
+                    cornerRadius = dp(11).toFloat()
+                }
+                setOnClickListener { dialog.dismiss(); callback() }
+            }
+            buttons.addView(b, LinearLayout.LayoutParams(-2, dp(42)).apply { marginStart = dp(7) })
+        }
+        shell.addView(buttons)
+        dialog.setContentView(shell)
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setDimAmount(.62f)
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setLayout((resources.displayMetrics.widthPixels * .82f).toInt(), -2)
+            setGravity(Gravity.CENTER)
+        }
+        dialog.show()
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * .82f).toInt(), -2)
+    }
+
+    private fun toast(text: String) {
+        val dialog = Dialog(this)
+        val pill = TextView(this).apply {
+            this.text = text; textSize = 13f; setTextColor(Color.WHITE)
+            setPadding(dp(18), dp(13), dp(18), dp(13))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(48, 38, 77)); cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.argb(100, 174, 105, 255))
+            }
+        }
+        dialog.setContentView(pill)
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0f); setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            setLayout(-2, -2); attributes = attributes.apply { y = dp(36) }
+        }
+        dialog.show()
+        dialog.window?.setLayout(-2, -2)
+        handler.postDelayed({ if (dialog.isShowing) dialog.dismiss() }, 2300)
+    }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private inner class Graph(context: Context) : View(context) {
