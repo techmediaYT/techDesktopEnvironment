@@ -297,7 +297,7 @@ Window {
             Layout.preferredWidth: 420
             Layout.preferredHeight: 140
             radius: Theme.cornerRadius
-            color: panelRoot.isDarkBackground ? Qt.rgba(0.176, 0.176, 0.176, 0.85) : Qt.rgba(0.922, 0.922, 0.922, 0.9)
+            color: panelRoot.isDarkBackground ? Qt.rgba(0.176, 0.176, 0.176, 0.85 * DesktopPreferences.quickSettingsTransparency / 85.0) : Qt.rgba(0.922, 0.922, 0.922, 0.9 * DesktopPreferences.quickSettingsTransparency / 85.0)
             border.color: panelRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.06)
             border.width: 1
 
