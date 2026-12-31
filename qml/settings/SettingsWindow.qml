@@ -645,6 +645,25 @@ Window {
         }
         Text { text: qsTr("Move the pointer to the dock edge to reveal it. Position and multi-monitor placement still depend on the active Wayland compositor."); color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
+        Text { text: qsTr("Top bar height"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true
+            Slider { Layout.fillWidth: true; from: 36; to: 96; stepSize: 1; value: DesktopPreferences.topbarHeight; onMoved: DesktopPreferences.topbarHeight = Math.round(value) }
+            Text { text: DesktopPreferences.topbarHeight + " px"; color: Theme.mutedTextColor; font.pixelSize: 12 }
+        }
+        Text { text: qsTr("Top bar background opacity"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true
+            Slider { Layout.fillWidth: true; from: 10; to: 100; stepSize: 1; value: DesktopPreferences.topbarTransparency; onMoved: DesktopPreferences.topbarTransparency = Math.round(value) }
+            Text { text: DesktopPreferences.topbarTransparency + "%"; color: Theme.mutedTextColor; font.pixelSize: 12 }
+        }
+        CheckBox { text: qsTr("Show clock"); checked: DesktopPreferences.showClock; onToggled: DesktopPreferences.showClock = checked }
+        CheckBox { text: qsTr("Show notification summary"); checked: DesktopPreferences.showNotifications; onToggled: DesktopPreferences.showNotifications = checked }
+        CheckBox { text: qsTr("Show status indicators"); checked: DesktopPreferences.showStatusIndicators; onToggled: DesktopPreferences.showStatusIndicators = checked }
+        CheckBox { text: qsTr("Show power button"); checked: DesktopPreferences.showPowerButton; onToggled: DesktopPreferences.showPowerButton = checked }
+        Text { text: qsTr("Quick settings tiles"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        CheckBox { text: qsTr("Wi-Fi tile"); checked: DesktopPreferences.quickWifi; onToggled: DesktopPreferences.quickWifi = checked }
+        CheckBox { text: qsTr("Bluetooth tile"); checked: DesktopPreferences.quickBluetooth; onToggled: DesktopPreferences.quickBluetooth = checked }
+        CheckBox { text: qsTr("Ethernet tile"); checked: DesktopPreferences.quickEthernet; onToggled: DesktopPreferences.quickEthernet = checked }
+        CheckBox { text: qsTr("Media controls"); checked: DesktopPreferences.quickMedia; onToggled: DesktopPreferences.quickMedia = checked }
         Text { text: qsTr("Top bar clock"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
         ComboBox {
             Layout.fillWidth: true
