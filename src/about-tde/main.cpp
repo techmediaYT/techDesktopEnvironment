@@ -81,6 +81,9 @@ int main(int argc, char *argv[])
         configureTAppWindow(window, &backgroundEffectManager, &backgroundEffectCompositor,
                             theme.cornerRadius());
     }
+#else
+    if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()))
+        configureTAppWindow(window, theme.cornerRadius());
 #endif
 
     return app.exec();
