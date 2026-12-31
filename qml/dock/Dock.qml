@@ -3,8 +3,8 @@ import QtQuick.Window
 import QtQuick.Layouts
 import TDEMoonlight.Dock
 
-// Root window. main.cpp anchors this full-height transparent surface to
-// the LEFT screen edge; the visible vertical capsule is centered within it.
+// Root window. main.cpp anchors this horizontal dock to the bottom-left
+// corner; the capsule grows to the right from the LEFT side of the screen.
 Window {
     id: dockRoot
 
@@ -25,9 +25,9 @@ Window {
 
     HoverHandler { onHoveredChanged: dockRoot.pointerNearDock = hovered }
 
-    // Full-height layer-shell surface on the LEFT edge; the visible dock
-    // capsule is vertically centered inside it.
-    width: 96
+    // Horizontal surface sized to the capsule and anchored bottom-left.
+    width: dockCapsule.implicitWidth + 32
+    height: 96
 
     // Same adaptive-tint pattern as TopBar.qml -- see that file for
     // the fuller explanation. Currently hardcoded; wiring both to a
@@ -52,30 +52,31 @@ Window {
         }
     }
 
-    // Vertical capsule centered against the LEFT edge. The launcher stays
-    // at the bottom of the icon stack, after pinned and running applications.
+    // Horizontal capsule starts at the LEFT edge, never centered on the
+    // screen. Pinned/running apps precede the launcher.
     Rectangle {
         id: dockCapsule
         anchors.left: parent.left
         anchors.leftMargin: 10
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 10
 
-        width: 88
-        height: implicitHeight
+        height: 76
+        width: implicitWidth
         radius: Theme.cornerRadius
         color: dockRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0.157, 0.157, 0.157, 0.22)
         border.color: dockRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08)
         border.width: 1
-        implicitHeight: layoutColumn.implicitHeight + 48
+        implicitWidth: layoutRow.implicitWidth + 48
 
         // Compositor blur only behind the capsule, not the whole window.
         Component.onCompleted: LayerShellHelper.trackBlur(dockCapsule, Theme.cornerRadius)
 
-        ColumnLayout {
-            id: layoutColumn
+        RowLayout {
+            id: layoutRow
             anchors.fill: parent
-            anchors.topMargin: 24
-            anchors.bottomMargin: 24
+            anchors.leftMargin: 24
+            anchors.rightMargin: 24
             spacing: 16
 
             // Pinned apps always show; unpinned apps show only while
@@ -114,7 +115,7 @@ Window {
             Rectangle {
                 Layout.preferredWidth: 48
                 Layout.preferredHeight: 48
-                Layout.alignment: Qt.AlignHCenter
+                Layout.alignment: Qt.AlignVCenter
                 radius: Theme.cornerRadius
                 color: appLauncherMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.15) : Qt.rgba(1, 1, 1, 0.06)
 
