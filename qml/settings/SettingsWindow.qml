@@ -633,6 +633,11 @@ Window {
             Text { text: DesktopPreferences.dockIconSize + " px"; color: Theme.mutedTextColor; font.pixelSize: 12; Layout.preferredWidth: 48 }
         }
         Text { text: qsTr("The dock icon size is shared with the running dock and updates automatically."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("Dock background opacity"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true
+            Slider { Layout.fillWidth: true; from: 10; to: 100; stepSize: 1; value: DesktopPreferences.dockTransparency; onMoved: DesktopPreferences.dockTransparency = Math.round(value) }
+            Text { text: DesktopPreferences.dockTransparency + "%"; color: Theme.mutedTextColor; font.pixelSize: 12 }
+        }
         CheckBox {
             text: qsTr("Automatically hide the dock")
             checked: DesktopPreferences.dockAutoHide
