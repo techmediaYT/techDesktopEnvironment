@@ -59,7 +59,10 @@ Window {
         anchors.left: parent.left
         anchors.leftMargin: 10
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 10
+        anchors.bottomMargin: dockRoot.dockShown ? 10 : -62
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        opacity: dockRoot.dockShown ? 1.0 : 0.82
+        Behavior on opacity { NumberAnimation { duration: 180 } }
 
         height: 76
         width: implicitWidth
