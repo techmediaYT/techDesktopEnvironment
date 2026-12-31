@@ -665,6 +665,11 @@ Window {
         CheckBox { text: qsTr("Show status indicators"); checked: DesktopPreferences.showStatusIndicators; onToggled: DesktopPreferences.showStatusIndicators = checked }
         CheckBox { text: qsTr("Show power button"); checked: DesktopPreferences.showPowerButton; onToggled: DesktopPreferences.showPowerButton = checked }
         Text { text: qsTr("Quick settings tiles"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        Text { text: qsTr("Quick settings background opacity"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true
+            Slider { Layout.fillWidth: true; from: 10; to: 100; stepSize: 1; value: DesktopPreferences.quickSettingsTransparency; onMoved: DesktopPreferences.quickSettingsTransparency = Math.round(value) }
+            Text { text: DesktopPreferences.quickSettingsTransparency + "%"; color: Theme.mutedTextColor; font.pixelSize: 12 }
+        }
         CheckBox { text: qsTr("Wi-Fi tile"); checked: DesktopPreferences.quickWifi; onToggled: DesktopPreferences.quickWifi = checked }
         CheckBox { text: qsTr("Bluetooth tile"); checked: DesktopPreferences.quickBluetooth; onToggled: DesktopPreferences.quickBluetooth = checked }
         CheckBox { text: qsTr("Ethernet tile"); checked: DesktopPreferences.quickEthernet; onToggled: DesktopPreferences.quickEthernet = checked }
