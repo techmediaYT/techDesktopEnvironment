@@ -4,6 +4,8 @@
 #include <QPainterPath>
 #include <QRegion>
 #include <QtMath>
+#include <QSettings>
+#include <QTimer>
 
 #ifdef TDE_BLUR_ENABLED
 #include "PanelBlur.h"
@@ -20,9 +22,21 @@ inline void configureTAppWindow(QQuickWindow *window,
 {
     if (!window) return;
 
-    // Apply opacity to the native window surface, not to individual QML
-    // controls. This makes the complete tApp consistently translucent.
-    window->setOpacity(0.70);
+    // Apply opacity to the complete Qt Quick scene. QWindow::setOpacity is
+    // not consistently implemented by Wayland platform plugins; the root
+    // content item is rendered with real alpha into the transparent surface.
+    auto applyTransparency = [window] {
+        QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
+        const int percent = qBound(10, settings.value(
+            QStringLiteral("appearance/windowTransparency"), 70).toInt(), 100);
+        if (window->contentItem())
+            window->contentItem()->setOpacity(percent / 100.0);
+    };
+    applyTransparency();
+    auto *appearanceTimer = new QTimer(window);
+    appearanceTimer->setInterval(400);
+    QObject::connect(appearanceTimer, &QTimer::timeout, window, applyTransparency);
+    appearanceTimer->start();
 
     // Clip the native window to the same rounded geometry requested from
     // techBlur. The compositor owns the actual blur algorithm.
