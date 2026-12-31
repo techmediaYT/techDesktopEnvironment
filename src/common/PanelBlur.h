@@ -10,6 +10,7 @@
 #include <QRectF>
 #include <QTimer>
 #include <QDebug>
+#include <QSettings>
 #include <QtMath>
 #include <qpa/qplatformnativeinterface.h>
 
@@ -157,6 +158,18 @@ private:
         m_timer.setSingleShot(true);
         m_timer.setInterval(8); // coalesce bursts (layout, slide animations)
         connect(&m_timer, &QTimer::timeout, this, &PanelBlurBinding::apply);
+        m_blurEnabled = QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight"))
+            .value(QStringLiteral("appearance/blurEnabled"), true).toBool();
+        m_preferenceTimer.setInterval(350);
+        connect(&m_preferenceTimer, &QTimer::timeout, this, [this] {
+            const bool enabled = QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight"))
+                .value(QStringLiteral("appearance/blurEnabled"), true).toBool();
+            if (enabled != m_blurEnabled) {
+                m_blurEnabled = enabled;
+                schedule();
+            }
+        });
+        m_preferenceTimer.start();
 
         connect(manager, &QWaylandClientExtension::activeChanged, this, &PanelBlurBinding::schedule);
         connect(manager, &TechBlurManager::blurSupportChanged, this, &PanelBlurBinding::schedule);
@@ -248,7 +261,7 @@ private:
         KdeBlurManager *kde = kdeBlurManager();
         useKde = !useTechBlur && kde && kde->isActive();
 #endif
-        if (!useTechBlur && !useKde) {
+        if (!useTechBlur && !useKde && m_blurEnabled) {
             if (!m_manager->isActive()) {
                 debug("compositor does not advertise tech_blur_manager_v1 "
                       "(Plasma <= 6.6, Sway); set TDE_LEGACY_BLUR=1 (build + run) for KWin's legacy protocol");
@@ -274,20 +287,36 @@ private:
             releaseEffect();
             m_surface = surface;
         }
-        if (useTechBlur && !m_effect) {
+        if (m_blurEnabled && useTechBlur && !m_effect) {
             m_effect = m_manager->get_surface(surface);
             if (!m_effect) {
                 return;
             }
         }
 #ifdef TDE_LEGACY_BLUR_ENABLED
-        if (useKde && !m_kdeBlur) {
+        if (m_blurEnabled && useKde && !m_kdeBlur) {
             m_kdeBlur = kde->create(surface);
             if (!m_kdeBlur) {
                 return;
             }
         }
 #endif
+
+        if (!m_blurEnabled) {
+            if (m_effect) tech_blur_surface_v1_set_blur_region(m_effect, nullptr);
+#ifdef TDE_LEGACY_BLUR_ENABLED
+            if (m_kdeBlur) {
+                ::wl_region *empty = m_compositor->create_region();
+                org_kde_kwin_blur_set_region(m_kdeBlur, empty);
+                org_kde_kwin_blur_commit(m_kdeBlur);
+                wl_region_destroy(empty);
+            }
+#endif
+            if (auto *qw = qobject_cast<QQuickWindow *>(m_window)) qw->update();
+            else m_window->requestUpdate();
+            debug("blur disabled by tSettings");
+            return;
+        }
 
         const QRect bounds(0, 0, m_window->width(), m_window->height());
         ::wl_region *region = m_compositor->create_region();
@@ -344,6 +373,8 @@ private:
     qreal m_fullRadius = 0;
     bool m_loggedTechBlurBind = false;
     QTimer m_timer;
+    QTimer m_preferenceTimer;
+    bool m_blurEnabled = true;
 };
 
 // Convenience: blur the whole window. Idempotent, safe to call repeatedly.

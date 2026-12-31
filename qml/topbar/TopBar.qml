@@ -36,6 +36,7 @@ Window {
     // itself is the single source of truth either way.
     property bool isDarkBackground: BackgroundState.isDarkBackground
     property color foregroundColor: isDarkBackground ? "white" : "#1a1a1a"
+    readonly property real panelAlpha: DesktopPreferences.topbarTransparency / 100.0
 
     ControlPanel {
         id: controlPanel
@@ -59,14 +60,17 @@ Window {
             Layout.alignment: Qt.AlignVCenter
 
             NotifPill {
+                visible: DesktopPreferences.showClock
                 label: Qt.formatTime(clock.currentTime, DesktopPreferences.clockFormat === "24h" ? "HH:mm" : "h:mm")
                 pillRadius: Theme.cornerRadius
+                backgroundOpacity: root.panelAlpha / 0.78
                 fontPixelSize: 18
                 textColor: root.foregroundColor
                 isDarkBackground: root.isDarkBackground
             }
 
             NotifPill {
+                visible: DesktopPreferences.showNotifications
                 // Placeholder label until the notification center backend
                 // exists; this will bind to an actual unread-count/summary
                 // model later.
@@ -88,17 +92,19 @@ Window {
         // just sits on top of that. The power button is deliberately its
         // own separate element, off to the side of the pill, not inside it.
         RowLayout {
+            visible: DesktopPreferences.showStatusIndicators || DesktopPreferences.showPowerButton
             Layout.alignment: Qt.AlignVCenter
             spacing: 14
 
             Rectangle {
                 id: statusPill
+                visible: DesktopPreferences.showStatusIndicators
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: statusRow.implicitWidth + 28
                 implicitHeight: 40
                 radius: Theme.cornerRadius
-                color: root.isDarkBackground ? Qt.rgba(0.23, 0.23, 0.23, 0.55)
-                                             : Qt.rgba(0.96, 0.96, 0.96, 0.6)
+                color: root.isDarkBackground ? Qt.rgba(0.23, 0.23, 0.23, 0.55 * root.panelAlpha / 0.78)
+                                             : Qt.rgba(0.96, 0.96, 0.96, 0.6 * root.panelAlpha / 0.78)
                 Component.onCompleted: LayerShellHelper.trackBlur(statusPill, Theme.cornerRadius)
 
                 // Clicking anywhere on the pill OTHER than the volume
@@ -133,6 +139,7 @@ Window {
                     // variant for whichever glyph applies, this shows no
                     // icon at all rather than a misleading generic one.
                     StatusIcon {
+                        visible: DesktopPreferences.showNetworkIndicator
                         iconName: {
                             if (NetworkStatus.ethernetConnected) {
                                 return "network-wired-symbolic"
@@ -152,6 +159,7 @@ Window {
                     }
 
                     StatusIcon {
+                        visible: DesktopPreferences.showBluetoothIndicator
                         iconName: {
                             if (!BluetoothStatus.available) {
                                 return "bluetooth-active-symbolic"
@@ -166,7 +174,7 @@ Window {
                         textColor: root.foregroundColor
                     }
                     StatusIcon {
-                        visible: BatteryMonitor.present
+                        visible: DesktopPreferences.showBatteryIndicator && BatteryMonitor.present
                         iconName: BatteryMonitor.iconName
                         label: DesktopPreferences.showBatteryPercentage ? BatteryMonitor.percentage + "%" : ""
                         textColor: root.foregroundColor
@@ -183,6 +191,7 @@ Window {
                     // it simply won't show rather than showing the
                     // wrong level.
                     StatusIcon {
+                        visible: DesktopPreferences.showVolumeIndicator
                         iconName: {
                             if (!Volume.available) return "audio-volume-high-symbolic"
                             if (Volume.muted || Volume.volumePercent === 0) return "audio-volume-muted-symbolic"
@@ -222,6 +231,7 @@ Window {
                     // cross-process D-Bus call DockController already
                     // exposes for compositor keybindings.
                     StatusIcon {
+                        visible: DesktopPreferences.showOverviewButton
                         iconName: "view-app-grid-symbolic"
                         textColor: root.foregroundColor
 
@@ -236,6 +246,7 @@ Window {
 
             StatusIcon {
                 Layout.alignment: Qt.AlignVCenter
+                visible: DesktopPreferences.showPowerButton
                 iconName: "system-shutdown-symbolic"
                 textColor: root.foregroundColor
 

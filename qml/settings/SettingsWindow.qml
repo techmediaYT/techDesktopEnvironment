@@ -632,14 +632,53 @@ Window {
             Slider { id: dockSizeSlider; Layout.fillWidth: true; from: 36; to: 64; stepSize: 1; value: DesktopPreferences.dockIconSize; onMoved: DesktopPreferences.dockIconSize = Math.round(value) }
             Text { text: DesktopPreferences.dockIconSize + " px"; color: Theme.mutedTextColor; font.pixelSize: 12; Layout.preferredWidth: 48 }
         }
+        Text { text: qsTr("Dock spacing"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true
+            Slider { Layout.fillWidth: true; from: 4; to: 32; stepSize: 1; value: DesktopPreferences.dockSpacing; onMoved: DesktopPreferences.dockSpacing = Math.round(value) }
+            Text { text: DesktopPreferences.dockSpacing + " px"; color: Theme.mutedTextColor; font.pixelSize: 12 }
+        }
         Text { text: qsTr("The dock icon size is shared with the running dock and updates automatically."); color: Theme.mutedTextColor; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("Dock background opacity"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true
+            Slider { Layout.fillWidth: true; from: 10; to: 100; stepSize: 1; value: DesktopPreferences.dockTransparency; onMoved: DesktopPreferences.dockTransparency = Math.round(value) }
+            Text { text: DesktopPreferences.dockTransparency + "%"; color: Theme.mutedTextColor; font.pixelSize: 12 }
+        }
         CheckBox {
             text: qsTr("Automatically hide the dock")
             checked: DesktopPreferences.dockAutoHide
             onToggled: DesktopPreferences.dockAutoHide = checked
         }
-        Text { text: qsTr("Move the pointer to the dock edge to reveal it. Position and multi-monitor placement still depend on the active Wayland compositor."); color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("The dock retracts toward the bottom edge and reappears when the pointer enters its edge area. Auto-hide also releases the reserved screen space."); color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
+        Text { text: qsTr("Top bar height"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true
+            Slider { Layout.fillWidth: true; from: 36; to: 96; stepSize: 1; value: DesktopPreferences.topbarHeight; onMoved: DesktopPreferences.topbarHeight = Math.round(value) }
+            Text { text: DesktopPreferences.topbarHeight + " px"; color: Theme.mutedTextColor; font.pixelSize: 12 }
+        }
+        Text { text: qsTr("Top bar background opacity"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true
+            Slider { Layout.fillWidth: true; from: 10; to: 100; stepSize: 1; value: DesktopPreferences.topbarTransparency; onMoved: DesktopPreferences.topbarTransparency = Math.round(value) }
+            Text { text: DesktopPreferences.topbarTransparency + "%"; color: Theme.mutedTextColor; font.pixelSize: 12 }
+        }
+        CheckBox { text: qsTr("Show clock"); checked: DesktopPreferences.showClock; onToggled: DesktopPreferences.showClock = checked }
+        CheckBox { text: qsTr("Show notification summary"); checked: DesktopPreferences.showNotifications; onToggled: DesktopPreferences.showNotifications = checked }
+        CheckBox { text: qsTr("Show status indicators"); checked: DesktopPreferences.showStatusIndicators; onToggled: DesktopPreferences.showStatusIndicators = checked }
+        CheckBox { text: qsTr("Network indicator"); checked: DesktopPreferences.showNetworkIndicator; onToggled: DesktopPreferences.showNetworkIndicator = checked }
+        CheckBox { text: qsTr("Bluetooth indicator"); checked: DesktopPreferences.showBluetoothIndicator; onToggled: DesktopPreferences.showBluetoothIndicator = checked }
+        CheckBox { text: qsTr("Battery indicator"); checked: DesktopPreferences.showBatteryIndicator; onToggled: DesktopPreferences.showBatteryIndicator = checked }
+        CheckBox { text: qsTr("Volume indicator"); checked: DesktopPreferences.showVolumeIndicator; onToggled: DesktopPreferences.showVolumeIndicator = checked }
+        CheckBox { text: qsTr("App overview button"); checked: DesktopPreferences.showOverviewButton; onToggled: DesktopPreferences.showOverviewButton = checked }
+        CheckBox { text: qsTr("Show power button"); checked: DesktopPreferences.showPowerButton; onToggled: DesktopPreferences.showPowerButton = checked }
+        Text { text: qsTr("Quick settings tiles"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        Text { text: qsTr("Quick settings background opacity"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true
+            Slider { Layout.fillWidth: true; from: 10; to: 100; stepSize: 1; value: DesktopPreferences.quickSettingsTransparency; onMoved: DesktopPreferences.quickSettingsTransparency = Math.round(value) }
+            Text { text: DesktopPreferences.quickSettingsTransparency + "%"; color: Theme.mutedTextColor; font.pixelSize: 12 }
+        }
+        CheckBox { text: qsTr("Wi-Fi tile"); checked: DesktopPreferences.quickWifi; onToggled: DesktopPreferences.quickWifi = checked }
+        CheckBox { text: qsTr("Bluetooth tile"); checked: DesktopPreferences.quickBluetooth; onToggled: DesktopPreferences.quickBluetooth = checked }
+        CheckBox { text: qsTr("Ethernet tile"); checked: DesktopPreferences.quickEthernet; onToggled: DesktopPreferences.quickEthernet = checked }
+        CheckBox { text: qsTr("Media controls"); checked: DesktopPreferences.quickMedia; onToggled: DesktopPreferences.quickMedia = checked }
         Text { text: qsTr("Top bar clock"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
         ComboBox {
             Layout.fillWidth: true
@@ -766,6 +805,12 @@ Window {
                 }
             }
         }
+        Text { text: qsTr("Window transparency"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true
+            Slider { Layout.fillWidth: true; from: 10; to: 100; stepSize: 1; value: DesktopPreferences.windowTransparency; onMoved: DesktopPreferences.windowTransparency = Math.round(value) }
+            Text { text: DesktopPreferences.windowTransparency + "%"; color: Theme.mutedTextColor; font.pixelSize: 12; Layout.preferredWidth: 48 }
+        }
+        Text { text: qsTr("Applies to tApp windows. Window opacity is independent of compositor blur."); color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         RowLayout { Layout.fillWidth: true; spacing: 8
             Repeater { model: [{id:"dark",label:qsTr("Dark")},{id:"light",label:qsTr("Light")},{id:"system",label:qsTr("System")}]
                 delegate: Rectangle { required property var modelData; Layout.fillWidth: true; height: 48; radius: Theme.cornerRadius

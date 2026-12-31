@@ -418,7 +418,7 @@ qt_add_qml_module(techconfig-gui
     RESOURCES assets/icons/tde-logo.png
 )
 if(TDE_ENABLE_BLUR)
-    target_sources(techconfig-gui PRIVATE src/common/PanelBlur.h)
+    target_sources(techconfig-gui PRIVATE src/common/PanelBlur.h src/common/TAppWindow.h)
     target_link_libraries(techconfig-gui PRIVATE ${TDE_BLUR_LIBS})
     target_compile_definitions(techconfig-gui PRIVATE TDE_BLUR_ENABLED)
 endif()
@@ -455,7 +455,7 @@ set(TSETTINGS_QML_SOURCES
     src/tsettings/SystemInfo.h
 )
 if(TDE_ENABLE_BLUR)
-    list(APPEND TSETTINGS_QML_SOURCES src/common/PanelBlur.h)
+    list(APPEND TSETTINGS_QML_SOURCES src/common/PanelBlur.h src/common/TAppWindow.h)
 endif()
 
 qt_add_qml_module(tsettings
@@ -510,7 +510,7 @@ qt_add_executable(about-tde
 
 set(ABOUT_QML_SOURCES src/common/Theme.h)
 if(TDE_ENABLE_BLUR)
-    list(APPEND ABOUT_QML_SOURCES src/common/PanelBlur.h)
+    list(APPEND ABOUT_QML_SOURCES src/common/PanelBlur.h src/common/TAppWindow.h)
 endif()
 
 qt_add_qml_module(about-tde
@@ -566,7 +566,13 @@ qt_add_qml_module(tclock
         src/common/Theme.h
         src/common/IconThemeProvider.h
         src/common/MoonlightIcons.h
+        src/common/TAppWindow.h
 )
+if(TDE_ENABLE_BLUR)
+    target_sources(tclock PRIVATE src/common/PanelBlur.h)
+    target_link_libraries(tclock PRIVATE ${TDE_BLUR_LIBS})
+    target_compile_definitions(tclock PRIVATE TDE_BLUR_ENABLED)
+endif()
 target_link_libraries(tclock PRIVATE
     Qt6::Core
     Qt6::Gui
@@ -597,9 +603,15 @@ function(tde_add_app target uri qml)
             src/common/Theme.h
             src/common/IconThemeProvider.h
             src/common/MoonlightIcons.h
+            src/common/TAppWindow.h
             ${ARGN}
     )
     target_link_libraries(${target} PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus)
+    if(TDE_ENABLE_BLUR)
+        target_sources(${target} PRIVATE src/common/PanelBlur.h)
+        target_link_libraries(${target} PRIVATE ${TDE_BLUR_LIBS})
+        target_compile_definitions(${target} PRIVATE TDE_BLUR_ENABLED)
+    endif()
     target_include_directories(${target} PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src/common
         ${CMAKE_CURRENT_SOURCE_DIR}/src/${target})

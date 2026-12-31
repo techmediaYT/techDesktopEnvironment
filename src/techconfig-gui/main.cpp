@@ -4,9 +4,8 @@
 #include <QProcess>
 #include <QObject>
 #include <QStringList>
-#ifdef TDE_BLUR_ENABLED
-#include "PanelBlur.h"
-#endif
+#include <QQuickWindow>
+#include "TAppWindow.h"
 class UpdateController : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
@@ -76,8 +75,11 @@ TechBlurManager blurManager;
 TechBlurCompositor blurCompositor;
 #endif
 QQmlApplicationEngine e;e.loadFromModule("TDE.Techconfig","TechconfigWindow");if(e.rootObjects().isEmpty())return 1;
+if(auto *w=qobject_cast<QQuickWindow *>(e.rootObjects().constFirst())) {
 #ifdef TDE_BLUR_ENABLED
-if(auto *w=qobject_cast<QQuickWindow *>(e.rootObjects().constFirst()))
-    applyPanelBlur(w,&blurManager,&blurCompositor,18);
+    configureTAppWindow(w,&blurManager,&blurCompositor,18);
+#else
+    configureTAppWindow(w,18);
 #endif
+}
 return app.exec();}

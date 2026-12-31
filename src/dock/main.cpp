@@ -111,7 +111,7 @@ int main(int argc, char *argv[])
                     LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorLeft)
                     | LayerShellQt::Window::AnchorBottom);
 
-                layerWindow->setExclusiveZone(kDockHeight);
+                layerWindow->setExclusiveZone(desktopPreferences.dockAutoHide() ? 0 : kDockHeight);
                 layerWindow->setScope(QStringLiteral("tde-moonlight-dock"));
                 layerWindow->setKeyboardInteractivity(
                     LayerShellQt::Window::KeyboardInteractivityNone);
@@ -125,6 +125,15 @@ int main(int argc, char *argv[])
             // Blur is applied to the capsule from QML (LayerShellHelper.trackBlur).
         },
         Qt::QueuedConnection);
+
+    QObject::connect(&desktopPreferences, &DesktopPreferences::changed, &app, [&desktopPreferences, &engine] {
+        for (QObject *object : engine.rootObjects()) {
+            auto *window = qobject_cast<QQuickWindow *>(object);
+            if (!window) continue;
+            if (auto *layerWindow = LayerShellQt::Window::get(window))
+                layerWindow->setExclusiveZone(desktopPreferences.dockAutoHide() ? 0 : kDockHeight);
+        }
+    });
 
     engine.loadFromModule("TDEMoonlight.Dock", "Dock");
 
