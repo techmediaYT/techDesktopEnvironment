@@ -113,7 +113,7 @@ tDE is composed of several core components:
   Central background service responsible for IPC, settings, and global state.
 
 - **tde-dock**  
-  Application launcher and task manager. Its app menu reads installed XDG
+  Vertical application launcher and task manager anchored to the **LEFT** edge of the screen. Its app menu reads installed XDG
   `.desktop` entries and filters system/administrative categories by default.
   The internal override remains hidden; there is no visible “Show system apps”
   toggle.
