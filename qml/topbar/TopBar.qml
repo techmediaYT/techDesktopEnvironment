@@ -63,6 +63,7 @@ Window {
                 visible: DesktopPreferences.showClock
                 label: Qt.formatTime(clock.currentTime, DesktopPreferences.clockFormat === "24h" ? "HH:mm" : "h:mm")
                 pillRadius: Theme.cornerRadius
+                backgroundOpacity: root.panelAlpha / 0.78
                 fontPixelSize: 18
                 textColor: root.foregroundColor
                 isDarkBackground: root.isDarkBackground
