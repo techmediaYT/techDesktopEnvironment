@@ -95,7 +95,7 @@ Window {
             Layout.preferredWidth: 420
             Layout.preferredHeight: settingsColumn.implicitHeight + 40
             radius: Theme.cornerRadius
-            color: panelRoot.isDarkBackground ? Qt.rgba(0.176, 0.176, 0.176, 0.85) : Qt.rgba(0.922, 0.922, 0.922, 0.9)
+            color: panelRoot.isDarkBackground ? Qt.rgba(0.176, 0.176, 0.176, 0.85 * DesktopPreferences.topbarTransparency / 78.0) : Qt.rgba(0.922, 0.922, 0.922, 0.9 * DesktopPreferences.topbarTransparency / 78.0)
             border.color: panelRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.06)
             border.width: 1
 
@@ -121,6 +121,7 @@ Window {
                     Layout.fillWidth: true
 
                     QuickSettingTile {
+                        visible: DesktopPreferences.quickWifi
                         Layout.fillWidth: true
                         iconName: {
                             if (!NetworkStatus.available) return "network-wireless-symbolic"
@@ -145,6 +146,7 @@ Window {
                         onOptionsRequested: SettingsLauncher.openSettings("network")
                     }
                     QuickSettingTile {
+                        visible: DesktopPreferences.quickBluetooth
                         Layout.fillWidth: true
                         iconName: {
                             if (!BluetoothStatus.available) return "bluetooth-active-symbolic"
@@ -167,6 +169,7 @@ Window {
                         onOptionsRequested: SettingsLauncher.openSettings("bluetooth")
                     }
                     QuickSettingTile {
+                        visible: DesktopPreferences.quickEthernet
                         Layout.fillWidth: true
                         iconName: "network-wired-symbolic"
                         title: qsTr("Ethernet")
@@ -289,6 +292,7 @@ Window {
         // play/pause/skip buttons once one is.
         Rectangle {
             id: mediaCard
+            visible: DesktopPreferences.quickMedia
             Component.onCompleted: LayerShellHelper.trackBlur(mediaCard, Theme.cornerRadius)
             Layout.preferredWidth: 420
             Layout.preferredHeight: 140
