@@ -4,12 +4,14 @@
 #include <QSettings>
 #include <QTimer>
 #include <QString>
+#include <QStringList>
 
 // Persistent, cross-process desktop customization. Each shell process polls
 // the same QSettings namespace so changes made in tSettings are applied live.
 class DesktopPreferences : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(int windowTransparency READ windowTransparency WRITE setWindowTransparency NOTIFY changed)
     Q_PROPERTY(int dockIconSize READ dockIconSize WRITE setDockIconSize NOTIFY changed)
     Q_PROPERTY(int dockTransparency READ dockTransparency WRITE setDockTransparency NOTIFY changed)
     Q_PROPERTY(int dockSpacing READ dockSpacing WRITE setDockSpacing NOTIFY changed)
@@ -36,6 +38,7 @@ public:
         m_reloadTimer.start();
     }
 
+    int windowTransparency() const { return m_windowTransparency; }
     int dockIconSize() const { return m_dockIconSize; }
     int dockTransparency() const { return m_dockTransparency; }
     int dockSpacing() const { return m_dockSpacing; }
@@ -53,6 +56,7 @@ public:
     bool quickEthernet() const { return m_quickEthernet; }
     bool quickMedia() const { return m_quickMedia; }
 
+    void setWindowTransparency(int v) { setInt("appearance/windowTransparency", m_windowTransparency, v, 10, 100); }
     void setDockIconSize(int v) { setInt("desktop/dockIconSize", m_dockIconSize, v, 36, 80); }
     void setDockTransparency(int v) { setInt("desktop/dockTransparency", m_dockTransparency, v, 10, 100); }
     void setDockSpacing(int v) { setInt("desktop/dockSpacing", m_dockSpacing, v, 4, 32); }
@@ -104,6 +108,7 @@ private:
     void reloadValues()
     {
         QSettings s = settings();
+        m_windowTransparency = qBound(10, s.value("appearance/windowTransparency", 70).toInt(), 100);
         m_dockIconSize = qBound(36, s.value("desktop/dockIconSize", 56).toInt(), 80);
         m_dockTransparency = qBound(10, s.value("desktop/dockTransparency", 78).toInt(), 100);
         m_dockSpacing = qBound(4, s.value("desktop/dockSpacing", 16).toInt(), 32);
@@ -132,7 +137,7 @@ private:
     QString snapshot() const
     {
         return QStringList{
-            QString::number(m_dockIconSize), QString::number(m_dockTransparency),
+            QString::number(m_windowTransparency), QString::number(m_dockIconSize), QString::number(m_dockTransparency),
             QString::number(m_dockSpacing), QString::number(m_dockAutoHide),
             m_clockFormat, QString::number(m_showBatteryPercentage),
             QString::number(m_topbarHeight), QString::number(m_topbarTransparency),
@@ -143,6 +148,7 @@ private:
         }.join(QLatin1Char('|'));
     }
 
+    int m_windowTransparency = 70;
     int m_dockIconSize = 56;
     int m_dockTransparency = 78;
     int m_dockSpacing = 16;
