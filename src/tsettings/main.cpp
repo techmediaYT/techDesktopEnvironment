@@ -9,6 +9,7 @@
 #include <QPalette>
 
 #include "Theme.h"
+#include "TAppWindow.h"
 #include "IconThemeProvider.h"
 #include "DesktopPreferences.h"
 #include "WallpaperClient.h"
@@ -134,8 +135,8 @@ int main(int argc, char *argv[])
     // this was fixing.
     if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst())) {
         // PanelBlurBinding re-applies on resize / compositor bind / re-show.
-        applyPanelBlur(window, &backgroundEffectManager, &backgroundEffectCompositor,
-                       theme.cornerRadius());
+        configureTAppWindow(window, &backgroundEffectManager, &backgroundEffectCompositor,
+                            theme.cornerRadius());
     }
 #endif
 
