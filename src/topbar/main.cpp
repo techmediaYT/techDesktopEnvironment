@@ -29,7 +29,7 @@
 // Height of the top bar in logical pixels. Kept here (not just in QML)
 // because the layer-shell exclusive zone needs to match this exactly --
 // mismatch and other windows will overlap or leave a gap under the bar.
-constexpr int kBarHeight = 56;
+constexpr int kDefaultBarHeight = 56;
 
 int main(int argc, char *argv[])
 {
@@ -147,13 +147,13 @@ int main(int argc, char *argv[])
                         LayerShellQt::Window::AnchorLeft |
                         LayerShellQt::Window::AnchorRight));
 
-                layerWindow->setExclusiveZone(kBarHeight);
+                layerWindow->setExclusiveZone(desktopPreferences.topbarHeight());
                 layerWindow->setScope(QStringLiteral("tde-moonlight-topbar"));
                 layerWindow->setKeyboardInteractivity(
                     LayerShellQt::Window::KeyboardInteractivityNone);
             }
 
-            window->setHeight(kBarHeight);
+            window->setHeight(desktopPreferences.topbarHeight());
             if (window->screen()) {
                 window->setWidth(window->screen()->geometry().width());
             }
@@ -170,12 +170,22 @@ int main(int argc, char *argv[])
             // has an assigned screen -- safe to call right after show()
             // since the layer-shell anchoring above already ran, so the
             // window is on a screen by this point.
-            backgroundSampler.start(window, kBarHeight);
+            backgroundSampler.start(window, desktopPreferences.topbarHeight());
 #endif
 
             // Blur is applied per-pill from QML (LayerShellHelper.trackBlur).
         },
         Qt::QueuedConnection);
+
+    QObject::connect(&desktopPreferences, &DesktopPreferences::changed, &app, [&desktopPreferences, &engine] {
+        for (QObject *object : engine.rootObjects()) {
+            auto *window = qobject_cast<QQuickWindow *>(object);
+            if (!window) continue;
+            const int height = desktopPreferences.topbarHeight();
+            window->setHeight(height);
+            if (auto *layerWindow = LayerShellQt::Window::get(window)) layerWindow->setExclusiveZone(height);
+        }
+    });
 
     engine.loadFromModule("TDEMoonlight.TopBar", "TopBar");
 
