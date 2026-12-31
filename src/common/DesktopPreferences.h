@@ -3,72 +3,78 @@
 #include <QObject>
 #include <QSettings>
 #include <QTimer>
+#include <QString>
 
-// Shared, persistent desktop preferences consumed by the native dock,
-// top bar and tSettings. The settings app writes these values; the
-// running desktop components observe them through their own QSettings
-// instances and reload from QSettings periodically, so a change made by tSettings is
-// reflected in already-running desktop components.
+// Persistent, cross-process desktop customization. Each shell process polls
+// the same QSettings namespace so changes made in tSettings are applied live.
 class DesktopPreferences : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(int dockIconSize READ dockIconSize WRITE setDockIconSize NOTIFY changed)
+    Q_PROPERTY(int dockTransparency READ dockTransparency WRITE setDockTransparency NOTIFY changed)
+    Q_PROPERTY(int dockSpacing READ dockSpacing WRITE setDockSpacing NOTIFY changed)
+    Q_PROPERTY(bool dockAutoHide READ dockAutoHide WRITE setDockAutoHide NOTIFY changed)
     Q_PROPERTY(QString clockFormat READ clockFormat WRITE setClockFormat NOTIFY changed)
     Q_PROPERTY(bool showBatteryPercentage READ showBatteryPercentage WRITE setShowBatteryPercentage NOTIFY changed)
-    Q_PROPERTY(bool dockAutoHide READ dockAutoHide WRITE setDockAutoHide NOTIFY changed)
+    Q_PROPERTY(int topbarHeight READ topbarHeight WRITE setTopbarHeight NOTIFY changed)
+    Q_PROPERTY(int topbarTransparency READ topbarTransparency WRITE setTopbarTransparency NOTIFY changed)
+    Q_PROPERTY(bool showClock READ showClock WRITE setShowClock NOTIFY changed)
+    Q_PROPERTY(bool showNotifications READ showNotifications WRITE setShowNotifications NOTIFY changed)
+    Q_PROPERTY(bool showStatusIndicators READ showStatusIndicators WRITE setShowStatusIndicators NOTIFY changed)
+    Q_PROPERTY(bool showPowerButton READ showPowerButton WRITE setShowPowerButton NOTIFY changed)
+    Q_PROPERTY(bool quickWifi READ quickWifi WRITE setQuickWifi NOTIFY changed)
+    Q_PROPERTY(bool quickBluetooth READ quickBluetooth WRITE setQuickBluetooth NOTIFY changed)
+    Q_PROPERTY(bool quickEthernet READ quickEthernet WRITE setQuickEthernet NOTIFY changed)
+    Q_PROPERTY(bool quickMedia READ quickMedia WRITE setQuickMedia NOTIFY changed)
 
 public:
     explicit DesktopPreferences(QObject *parent = nullptr) : QObject(parent)
     {
-        QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
-        m_dockIconSize = settings.value(QStringLiteral("desktop/dockIconSize"), 56).toInt();
-        m_clockFormat = settings.value(QStringLiteral("desktop/clockFormat"), QStringLiteral("12h")).toString();
-        m_showBatteryPercentage = settings.value(QStringLiteral("desktop/showBatteryPercentage"), true).toBool();
-        m_dockAutoHide = settings.value(QStringLiteral("desktop/dockAutoHide"), false).toBool();
-        if (m_clockFormat != QStringLiteral("12h") && m_clockFormat != QStringLiteral("24h"))
-            m_clockFormat = QStringLiteral("12h");
-        m_dockIconSize = qBound(36, m_dockIconSize, 64);
-        m_reloadTimer.setInterval(1000);
+        reloadValues();
+        m_reloadTimer.setInterval(500);
         connect(&m_reloadTimer, &QTimer::timeout, this, &DesktopPreferences::reload);
         m_reloadTimer.start();
     }
 
     int dockIconSize() const { return m_dockIconSize; }
+    int dockTransparency() const { return m_dockTransparency; }
+    int dockSpacing() const { return m_dockSpacing; }
+    bool dockAutoHide() const { return m_dockAutoHide; }
     QString clockFormat() const { return m_clockFormat; }
     bool showBatteryPercentage() const { return m_showBatteryPercentage; }
-    bool dockAutoHide() const { return m_dockAutoHide; }
+    int topbarHeight() const { return m_topbarHeight; }
+    int topbarTransparency() const { return m_topbarTransparency; }
+    bool showClock() const { return m_showClock; }
+    bool showNotifications() const { return m_showNotifications; }
+    bool showStatusIndicators() const { return m_showStatusIndicators; }
+    bool showPowerButton() const { return m_showPowerButton; }
+    bool quickWifi() const { return m_quickWifi; }
+    bool quickBluetooth() const { return m_quickBluetooth; }
+    bool quickEthernet() const { return m_quickEthernet; }
+    bool quickMedia() const { return m_quickMedia; }
 
-    void setDockAutoHide(bool value)
-    {
-        if (value == m_dockAutoHide) return;
-        m_dockAutoHide = value;
-        QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue(QStringLiteral("desktop/dockAutoHide"), value);
-        emit changed();
-    }
+    void setDockIconSize(int v) { setInt("desktop/dockIconSize", m_dockIconSize, v, 36, 80); }
+    void setDockTransparency(int v) { setInt("desktop/dockTransparency", m_dockTransparency, v, 10, 100); }
+    void setDockSpacing(int v) { setInt("desktop/dockSpacing", m_dockSpacing, v, 4, 32); }
+    void setTopbarHeight(int v) { setInt("desktop/topbarHeight", m_topbarHeight, v, 36, 96); }
+    void setTopbarTransparency(int v) { setInt("desktop/topbarTransparency", m_topbarTransparency, v, 10, 100); }
+    void setDockAutoHide(bool v) { setBool("desktop/dockAutoHide", m_dockAutoHide, v); }
+    void setShowBatteryPercentage(bool v) { setBool("desktop/showBatteryPercentage", m_showBatteryPercentage, v); }
+    void setShowClock(bool v) { setBool("desktop/showClock", m_showClock, v); }
+    void setShowNotifications(bool v) { setBool("desktop/showNotifications", m_showNotifications, v); }
+    void setShowStatusIndicators(bool v) { setBool("desktop/showStatusIndicators", m_showStatusIndicators, v); }
+    void setShowPowerButton(bool v) { setBool("desktop/showPowerButton", m_showPowerButton, v); }
+    void setQuickWifi(bool v) { setBool("desktop/quickWifi", m_quickWifi, v); }
+    void setQuickBluetooth(bool v) { setBool("desktop/quickBluetooth", m_quickBluetooth, v); }
+    void setQuickEthernet(bool v) { setBool("desktop/quickEthernet", m_quickEthernet, v); }
+    void setQuickMedia(bool v) { setBool("desktop/quickMedia", m_quickMedia, v); }
 
-    void setShowBatteryPercentage(bool value)
+    void setClockFormat(const QString &v)
     {
-        if (value == m_showBatteryPercentage) return;
-        m_showBatteryPercentage = value;
-        QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue(QStringLiteral("desktop/showBatteryPercentage"), value);
-        emit changed();
-    }
-
-    void setDockIconSize(int value)
-    {
-        const int next = qBound(36, value, 64);
-        if (next == m_dockIconSize) return;
-        m_dockIconSize = next;
-        QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue(QStringLiteral("desktop/dockIconSize"), next);
-        emit changed();
-    }
-
-    void setClockFormat(const QString &value)
-    {
-        if (value != QStringLiteral("12h") && value != QStringLiteral("24h")) return;
-        if (value == m_clockFormat) return;
-        m_clockFormat = value;
-        QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")).setValue(QStringLiteral("desktop/clockFormat"), value);
+        if (v != QStringLiteral("12h") && v != QStringLiteral("24h")) return;
+        if (v == m_clockFormat) return;
+        m_clockFormat = v;
+        save("desktop/clockFormat", v);
         emit changed();
     }
 
@@ -76,25 +82,82 @@ signals:
     void changed();
 
 private:
-    void reload()
+    static QSettings settings() { return QSettings(QStringLiteral("tDE"), QStringLiteral("Moonlight")); }
+    static void save(const QString &key, const QVariant &value) { QSettings s = settings(); s.setValue(key, value); }
+
+    void setInt(const QString &key, int &current, int value, int minimum, int maximum)
     {
-        QSettings settings(QStringLiteral("tDE"), QStringLiteral("Moonlight"));
-        const int size = qBound(36, settings.value(QStringLiteral("desktop/dockIconSize"), 56).toInt(), 64);
-        const QString format = settings.value(QStringLiteral("desktop/clockFormat"), QStringLiteral("12h")).toString();
-        const bool showBattery = settings.value(QStringLiteral("desktop/showBatteryPercentage"), true).toBool();
-        const bool autoHide = settings.value(QStringLiteral("desktop/dockAutoHide"), false).toBool();
-        bool any = false;
-        if (size != m_dockIconSize) { m_dockIconSize = size; any = true; }
-        if ((format == QStringLiteral("12h") || format == QStringLiteral("24h")) && format != m_clockFormat) { m_clockFormat = format; any = true; }
-        if (showBattery != m_showBatteryPercentage) { m_showBatteryPercentage = showBattery; any = true; }
-        if (autoHide != m_dockAutoHide) { m_dockAutoHide = autoHide; any = true; }
-        if (any) emit changed();
+        const int next = qBound(minimum, value, maximum);
+        if (next == current) return;
+        current = next;
+        save(key, next);
+        emit changed();
+    }
+    void setBool(const QString &key, bool &current, bool value)
+    {
+        if (value == current) return;
+        current = value;
+        save(key, value);
+        emit changed();
     }
 
+    void reloadValues()
+    {
+        QSettings s = settings();
+        m_dockIconSize = qBound(36, s.value("desktop/dockIconSize", 56).toInt(), 80);
+        m_dockTransparency = qBound(10, s.value("desktop/dockTransparency", 78).toInt(), 100);
+        m_dockSpacing = qBound(4, s.value("desktop/dockSpacing", 16).toInt(), 32);
+        m_dockAutoHide = s.value("desktop/dockAutoHide", false).toBool();
+        m_clockFormat = s.value("desktop/clockFormat", "12h").toString();
+        if (m_clockFormat != "12h" && m_clockFormat != "24h") m_clockFormat = "12h";
+        m_showBatteryPercentage = s.value("desktop/showBatteryPercentage", true).toBool();
+        m_topbarHeight = qBound(36, s.value("desktop/topbarHeight", 56).toInt(), 96);
+        m_topbarTransparency = qBound(10, s.value("desktop/topbarTransparency", 78).toInt(), 100);
+        m_showClock = s.value("desktop/showClock", true).toBool();
+        m_showNotifications = s.value("desktop/showNotifications", true).toBool();
+        m_showStatusIndicators = s.value("desktop/showStatusIndicators", true).toBool();
+        m_showPowerButton = s.value("desktop/showPowerButton", true).toBool();
+        m_quickWifi = s.value("desktop/quickWifi", true).toBool();
+        m_quickBluetooth = s.value("desktop/quickBluetooth", true).toBool();
+        m_quickEthernet = s.value("desktop/quickEthernet", true).toBool();
+        m_quickMedia = s.value("desktop/quickMedia", true).toBool();
+    }
+
+    void reload()
+    {
+        const auto before = snapshot();
+        reloadValues();
+        if (before != snapshot()) emit changed();
+    }
+    QString snapshot() const
+    {
+        return QStringList{
+            QString::number(m_dockIconSize), QString::number(m_dockTransparency),
+            QString::number(m_dockSpacing), QString::number(m_dockAutoHide),
+            m_clockFormat, QString::number(m_showBatteryPercentage),
+            QString::number(m_topbarHeight), QString::number(m_topbarTransparency),
+            QString::number(m_showClock), QString::number(m_showNotifications),
+            QString::number(m_showStatusIndicators), QString::number(m_showPowerButton),
+            QString::number(m_quickWifi), QString::number(m_quickBluetooth),
+            QString::number(m_quickEthernet), QString::number(m_quickMedia)
+        }.join(QLatin1Char('|'));
+    }
 
     int m_dockIconSize = 56;
+    int m_dockTransparency = 78;
+    int m_dockSpacing = 16;
+    bool m_dockAutoHide = false;
     QString m_clockFormat = QStringLiteral("12h");
     bool m_showBatteryPercentage = true;
-    bool m_dockAutoHide = false;
+    int m_topbarHeight = 56;
+    int m_topbarTransparency = 78;
+    bool m_showClock = true;
+    bool m_showNotifications = true;
+    bool m_showStatusIndicators = true;
+    bool m_showPowerButton = true;
+    bool m_quickWifi = true;
+    bool m_quickBluetooth = true;
+    bool m_quickEthernet = true;
+    bool m_quickMedia = true;
     QTimer m_reloadTimer;
 };
