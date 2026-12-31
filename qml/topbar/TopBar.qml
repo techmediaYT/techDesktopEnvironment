@@ -103,8 +103,8 @@ Window {
                 implicitWidth: statusRow.implicitWidth + 28
                 implicitHeight: 40
                 radius: Theme.cornerRadius
-                color: root.isDarkBackground ? Qt.rgba(0.23, 0.23, 0.23, 0.55 * root.panelAlpha)
-                                             : Qt.rgba(0.96, 0.96, 0.96, 0.6 * root.panelAlpha)
+                color: root.isDarkBackground ? Qt.rgba(0.23, 0.23, 0.23, 0.55 * root.panelAlpha / 0.78)
+                                             : Qt.rgba(0.96, 0.96, 0.96, 0.6 * root.panelAlpha / 0.78)
                 Component.onCompleted: LayerShellHelper.trackBlur(statusPill, Theme.cornerRadius)
 
                 // Clicking anywhere on the pill OTHER than the volume
