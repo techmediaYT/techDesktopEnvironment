@@ -663,6 +663,11 @@ Window {
         CheckBox { text: qsTr("Show clock"); checked: DesktopPreferences.showClock; onToggled: DesktopPreferences.showClock = checked }
         CheckBox { text: qsTr("Show notification summary"); checked: DesktopPreferences.showNotifications; onToggled: DesktopPreferences.showNotifications = checked }
         CheckBox { text: qsTr("Show status indicators"); checked: DesktopPreferences.showStatusIndicators; onToggled: DesktopPreferences.showStatusIndicators = checked }
+        CheckBox { text: qsTr("Network indicator"); checked: DesktopPreferences.showNetworkIndicator; onToggled: DesktopPreferences.showNetworkIndicator = checked }
+        CheckBox { text: qsTr("Bluetooth indicator"); checked: DesktopPreferences.showBluetoothIndicator; onToggled: DesktopPreferences.showBluetoothIndicator = checked }
+        CheckBox { text: qsTr("Battery indicator"); checked: DesktopPreferences.showBatteryIndicator; onToggled: DesktopPreferences.showBatteryIndicator = checked }
+        CheckBox { text: qsTr("Volume indicator"); checked: DesktopPreferences.showVolumeIndicator; onToggled: DesktopPreferences.showVolumeIndicator = checked }
+        CheckBox { text: qsTr("App overview button"); checked: DesktopPreferences.showOverviewButton; onToggled: DesktopPreferences.showOverviewButton = checked }
         CheckBox { text: qsTr("Show power button"); checked: DesktopPreferences.showPowerButton; onToggled: DesktopPreferences.showPowerButton = checked }
         Text { text: qsTr("Quick settings tiles"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
         Text { text: qsTr("Quick settings background opacity"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
