@@ -648,7 +648,7 @@ Window {
             checked: DesktopPreferences.dockAutoHide
             onToggled: DesktopPreferences.dockAutoHide = checked
         }
-        Text { text: qsTr("Move the pointer to the dock edge to reveal it. Position and multi-monitor placement still depend on the active Wayland compositor."); color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Text { text: qsTr("The dock retracts toward the bottom edge and reappears when the pointer enters its edge area. Auto-hide also releases the reserved screen space."); color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         Rectangle { Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.12) }
         Text { text: qsTr("Top bar height"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
         RowLayout { Layout.fillWidth: true
