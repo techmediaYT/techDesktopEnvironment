@@ -36,6 +36,7 @@ Window {
     // itself is the single source of truth either way.
     property bool isDarkBackground: BackgroundState.isDarkBackground
     property color foregroundColor: isDarkBackground ? "white" : "#1a1a1a"
+    readonly property real panelAlpha: DesktopPreferences.topbarTransparency / 100.0
 
     ControlPanel {
         id: controlPanel
@@ -59,6 +60,7 @@ Window {
             Layout.alignment: Qt.AlignVCenter
 
             NotifPill {
+                visible: DesktopPreferences.showClock
                 label: Qt.formatTime(clock.currentTime, DesktopPreferences.clockFormat === "24h" ? "HH:mm" : "h:mm")
                 pillRadius: Theme.cornerRadius
                 fontPixelSize: 18
@@ -67,6 +69,7 @@ Window {
             }
 
             NotifPill {
+                visible: DesktopPreferences.showNotifications
                 // Placeholder label until the notification center backend
                 // exists; this will bind to an actual unread-count/summary
                 // model later.
@@ -88,11 +91,13 @@ Window {
         // just sits on top of that. The power button is deliberately its
         // own separate element, off to the side of the pill, not inside it.
         RowLayout {
+            visible: DesktopPreferences.showStatusIndicators || DesktopPreferences.showPowerButton
             Layout.alignment: Qt.AlignVCenter
             spacing: 14
 
             Rectangle {
                 id: statusPill
+                visible: DesktopPreferences.showStatusIndicators
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: statusRow.implicitWidth + 28
                 implicitHeight: 40
