@@ -22,9 +22,8 @@
 #include "ToplevelTracker.h"
 #endif
 
-// The dock is a vertical strip anchored to the LEFT edge. The layer-shell
-// exclusive zone reserves its width so tiled windows do not render beneath it.
-constexpr int kDockWidth = 96;
+// Horizontal dock height and bottom exclusive zone.
+constexpr int kDockHeight = 96;
 
 int main(int argc, char *argv[])
 {
@@ -106,26 +105,20 @@ int main(int argc, char *argv[])
             if (auto *layerWindow = LayerShellQt::Window::get(window)) {
                 layerWindow->setLayer(LayerShellQt::Window::LayerTop);
 
-                // Anchor the full-height surface to the LEFT edge. Top and
-                // bottom anchors stretch it vertically; the exclusive zone
-                // reserves the dock's width along the left side.
+                // Anchor to the bottom and left: the dock remains horizontal
+                // and begins at the LEFT side instead of centering on screen.
                 layerWindow->setAnchors(
                     LayerShellQt::Window::AnchorLeft |
-                    LayerShellQt::Window::AnchorTop |
                     LayerShellQt::Window::AnchorBottom);
 
-                layerWindow->setExclusiveZone(kDockWidth);
+                layerWindow->setExclusiveZone(kDockHeight);
                 layerWindow->setScope(QStringLiteral("tde-moonlight-dock"));
                 layerWindow->setKeyboardInteractivity(
                     LayerShellQt::Window::KeyboardInteractivityNone);
             }
 
-            window->setWidth(kDockWidth);
-            const QScreen *screen = window->screen()
-                ? window->screen()
-                : QGuiApplication::primaryScreen();
-            if (screen)
-                window->setHeight(screen->geometry().height());
+            window->setHeight(kDockHeight);
+            // Width is derived from the horizontal capsule in Dock.qml.
 
             window->show();
 
