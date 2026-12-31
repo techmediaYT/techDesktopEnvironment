@@ -64,7 +64,7 @@ Window {
         height: 76
         width: implicitWidth
         radius: Theme.cornerRadius
-        color: dockRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0.157, 0.157, 0.157, 0.22)
+        color: dockRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.14 * DesktopPreferences.dockTransparency / 78.0) : Qt.rgba(0.157, 0.157, 0.157, 0.22 * DesktopPreferences.dockTransparency / 78.0)
         border.color: dockRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08)
         border.width: 1
         implicitWidth: layoutRow.implicitWidth + 48
@@ -77,7 +77,7 @@ Window {
             anchors.fill: parent
             anchors.leftMargin: 24
             anchors.rightMargin: 24
-            spacing: 16
+            spacing: DesktopPreferences.dockSpacing
 
             // Pinned apps always show; unpinned apps show only while
             // they have a live process we launched (see AppModel's
