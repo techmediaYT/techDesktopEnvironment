@@ -102,8 +102,8 @@ Window {
                 implicitWidth: statusRow.implicitWidth + 28
                 implicitHeight: 40
                 radius: Theme.cornerRadius
-                color: root.isDarkBackground ? Qt.rgba(0.23, 0.23, 0.23, 0.55)
-                                             : Qt.rgba(0.96, 0.96, 0.96, 0.6)
+                color: root.isDarkBackground ? Qt.rgba(0.23, 0.23, 0.23, 0.55 * root.panelAlpha)
+                                             : Qt.rgba(0.96, 0.96, 0.96, 0.6 * root.panelAlpha)
                 Component.onCompleted: LayerShellHelper.trackBlur(statusPill, Theme.cornerRadius)
 
                 // Clicking anywhere on the pill OTHER than the volume
@@ -241,6 +241,7 @@ Window {
 
             StatusIcon {
                 Layout.alignment: Qt.AlignVCenter
+                visible: DesktopPreferences.showPowerButton
                 iconName: "system-shutdown-symbolic"
                 textColor: root.foregroundColor
 
