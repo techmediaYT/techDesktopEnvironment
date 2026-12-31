@@ -766,6 +766,12 @@ Window {
                 }
             }
         }
+        Text { text: qsTr("Window transparency"); color: Theme.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+        RowLayout { Layout.fillWidth: true
+            Slider { Layout.fillWidth: true; from: 10; to: 100; stepSize: 1; value: DesktopPreferences.windowTransparency; onMoved: DesktopPreferences.windowTransparency = Math.round(value) }
+            Text { text: DesktopPreferences.windowTransparency + "%"; color: Theme.mutedTextColor; font.pixelSize: 12; Layout.preferredWidth: 48 }
+        }
+        Text { text: qsTr("Applies to tApp windows. Window opacity is independent of compositor blur."); color: Theme.mutedTextColor; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         RowLayout { Layout.fillWidth: true; spacing: 8
             Repeater { model: [{id:"dark",label:qsTr("Dark")},{id:"light",label:qsTr("Light")},{id:"system",label:qsTr("System")}]
                 delegate: Rectangle { required property var modelData; Layout.fillWidth: true; height: 48; radius: Theme.cornerRadius
