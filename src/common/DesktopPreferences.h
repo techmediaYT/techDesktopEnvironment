@@ -23,6 +23,11 @@ class DesktopPreferences : public QObject
     Q_PROPERTY(bool showClock READ showClock WRITE setShowClock NOTIFY changed)
     Q_PROPERTY(bool showNotifications READ showNotifications WRITE setShowNotifications NOTIFY changed)
     Q_PROPERTY(bool showStatusIndicators READ showStatusIndicators WRITE setShowStatusIndicators NOTIFY changed)
+    Q_PROPERTY(bool showNetworkIndicator READ showNetworkIndicator WRITE setShowNetworkIndicator NOTIFY changed)
+    Q_PROPERTY(bool showBluetoothIndicator READ showBluetoothIndicator WRITE setShowBluetoothIndicator NOTIFY changed)
+    Q_PROPERTY(bool showBatteryIndicator READ showBatteryIndicator WRITE setShowBatteryIndicator NOTIFY changed)
+    Q_PROPERTY(bool showVolumeIndicator READ showVolumeIndicator WRITE setShowVolumeIndicator NOTIFY changed)
+    Q_PROPERTY(bool showOverviewButton READ showOverviewButton WRITE setShowOverviewButton NOTIFY changed)
     Q_PROPERTY(bool showPowerButton READ showPowerButton WRITE setShowPowerButton NOTIFY changed)
     Q_PROPERTY(bool quickWifi READ quickWifi WRITE setQuickWifi NOTIFY changed)
     Q_PROPERTY(bool quickBluetooth READ quickBluetooth WRITE setQuickBluetooth NOTIFY changed)
@@ -51,6 +56,11 @@ public:
     bool showClock() const { return m_showClock; }
     bool showNotifications() const { return m_showNotifications; }
     bool showStatusIndicators() const { return m_showStatusIndicators; }
+    bool showNetworkIndicator() const { return m_showNetworkIndicator; }
+    bool showBluetoothIndicator() const { return m_showBluetoothIndicator; }
+    bool showBatteryIndicator() const { return m_showBatteryIndicator; }
+    bool showVolumeIndicator() const { return m_showVolumeIndicator; }
+    bool showOverviewButton() const { return m_showOverviewButton; }
     bool showPowerButton() const { return m_showPowerButton; }
     bool quickWifi() const { return m_quickWifi; }
     bool quickBluetooth() const { return m_quickBluetooth; }
@@ -69,6 +79,11 @@ public:
     void setShowClock(bool v) { setBool("desktop/showClock", m_showClock, v); }
     void setShowNotifications(bool v) { setBool("desktop/showNotifications", m_showNotifications, v); }
     void setShowStatusIndicators(bool v) { setBool("desktop/showStatusIndicators", m_showStatusIndicators, v); }
+    void setShowNetworkIndicator(bool v) { setBool("desktop/showNetworkIndicator", m_showNetworkIndicator, v); }
+    void setShowBluetoothIndicator(bool v) { setBool("desktop/showBluetoothIndicator", m_showBluetoothIndicator, v); }
+    void setShowBatteryIndicator(bool v) { setBool("desktop/showBatteryIndicator", m_showBatteryIndicator, v); }
+    void setShowVolumeIndicator(bool v) { setBool("desktop/showVolumeIndicator", m_showVolumeIndicator, v); }
+    void setShowOverviewButton(bool v) { setBool("desktop/showOverviewButton", m_showOverviewButton, v); }
     void setShowPowerButton(bool v) { setBool("desktop/showPowerButton", m_showPowerButton, v); }
     void setQuickWifi(bool v) { setBool("desktop/quickWifi", m_quickWifi, v); }
     void setQuickBluetooth(bool v) { setBool("desktop/quickBluetooth", m_quickBluetooth, v); }
@@ -124,6 +139,11 @@ private:
         m_showClock = s.value("desktop/showClock", true).toBool();
         m_showNotifications = s.value("desktop/showNotifications", true).toBool();
         m_showStatusIndicators = s.value("desktop/showStatusIndicators", true).toBool();
+        m_showNetworkIndicator = s.value("desktop/showNetworkIndicator", true).toBool();
+        m_showBluetoothIndicator = s.value("desktop/showBluetoothIndicator", true).toBool();
+        m_showBatteryIndicator = s.value("desktop/showBatteryIndicator", true).toBool();
+        m_showVolumeIndicator = s.value("desktop/showVolumeIndicator", true).toBool();
+        m_showOverviewButton = s.value("desktop/showOverviewButton", true).toBool();
         m_showPowerButton = s.value("desktop/showPowerButton", true).toBool();
         m_quickWifi = s.value("desktop/quickWifi", true).toBool();
         m_quickBluetooth = s.value("desktop/quickBluetooth", true).toBool();
@@ -146,7 +166,10 @@ private:
             m_clockFormat, QString::number(m_showBatteryPercentage),
             QString::number(m_topbarHeight), QString::number(m_topbarTransparency),
             QString::number(m_showClock), QString::number(m_showNotifications),
-            QString::number(m_showStatusIndicators), QString::number(m_showPowerButton),
+            QString::number(m_showStatusIndicators), QString::number(m_showNetworkIndicator),
+            QString::number(m_showBluetoothIndicator), QString::number(m_showBatteryIndicator),
+            QString::number(m_showVolumeIndicator), QString::number(m_showOverviewButton),
+            QString::number(m_showPowerButton),
             QString::number(m_quickWifi), QString::number(m_quickBluetooth),
             QString::number(m_quickEthernet), QString::number(m_quickMedia),
             QString::number(m_quickSettingsTransparency)
@@ -165,6 +188,11 @@ private:
     bool m_showClock = true;
     bool m_showNotifications = true;
     bool m_showStatusIndicators = true;
+    bool m_showNetworkIndicator = true;
+    bool m_showBluetoothIndicator = true;
+    bool m_showBatteryIndicator = true;
+    bool m_showVolumeIndicator = true;
+    bool m_showOverviewButton = true;
     bool m_showPowerButton = true;
     bool m_quickWifi = true;
     bool m_quickBluetooth = true;
