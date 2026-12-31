@@ -28,9 +28,9 @@ Window {
 
     HoverHandler { onHoveredChanged: dockRoot.pointerNearDock = hovered }
 
-    // Layer-shell anchors Bottom only (see dock/main.cpp) -> the surface is
-    // centered at this width; height comes from main.cpp (exclusive zone).
-    width: dockCapsule.implicitWidth + 32
+    // Full-height layer-shell surface on the LEFT edge; the visible dock
+    // capsule is vertically centered inside it.
+    width: 96
 
     // Same adaptive-tint pattern as TopBar.qml -- see that file for
     // the fuller explanation. Currently hardcoded; wiring both to a
@@ -61,30 +61,29 @@ Window {
         }
     }
 
-    // Horizontal capsule anchored to the bottom-left corner (matching
-    // the mockups and dock/main.cpp's Left+Bottom layer-shell anchors),
-    // replacing the previous full-height left-edge vertical strip.
+    // Vertical capsule centered against the LEFT edge. The launcher stays
+    // at the bottom of the icon stack, after pinned and running applications.
     Rectangle {
         id: dockCapsule
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 16
+        anchors.left: parent.left
+        anchors.leftMargin: 10
+        anchors.verticalCenter: parent.verticalCenter
 
-        height: 76
+        width: 76
         radius: Theme.cornerRadius
         color: dockRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0.157, 0.157, 0.157, 0.22)
         border.color: dockRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08)
         border.width: 1
-        implicitWidth: layoutRow.implicitWidth + 48
+        implicitHeight: layoutColumn.implicitHeight + 48
 
         // Compositor blur only behind the capsule, not the whole window.
         Component.onCompleted: LayerShellHelper.trackBlur(dockCapsule, Theme.cornerRadius)
 
-        RowLayout {
-            id: layoutRow
+        ColumnLayout {
+            id: layoutColumn
             anchors.fill: parent
-            anchors.leftMargin: 24
-            anchors.rightMargin: 24
+            anchors.topMargin: 24
+            anchors.bottomMargin: 24
             spacing: 16
 
             // Pinned apps always show; unpinned apps show only while
