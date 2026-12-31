@@ -6,6 +6,7 @@
 #include <QIcon>
 
 #include "Theme.h"
+#include "TAppWindow.h"
 #ifdef TDE_BLUR_ENABLED
 #include "PanelBlur.h"
 #endif
@@ -77,8 +78,8 @@ int main(int argc, char *argv[])
     // blur stays sized to stale pre-resize geometry.
     if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst())) {
         // PanelBlurBinding re-applies on resize / compositor bind / re-show.
-        applyPanelBlur(window, &backgroundEffectManager, &backgroundEffectCompositor,
-                       theme.cornerRadius());
+        configureTAppWindow(window, &backgroundEffectManager, &backgroundEffectCompositor,
+                            theme.cornerRadius());
     }
 #endif
 
