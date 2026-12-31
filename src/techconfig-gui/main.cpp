@@ -5,7 +5,7 @@
 #include <QObject>
 #include <QStringList>
 #ifdef TDE_BLUR_ENABLED
-#include "PanelBlur.h"
+#include "TAppWindow.h"
 #endif
 class UpdateController : public QObject {
     Q_OBJECT
@@ -78,6 +78,6 @@ TechBlurCompositor blurCompositor;
 QQmlApplicationEngine e;e.loadFromModule("TDE.Techconfig","TechconfigWindow");if(e.rootObjects().isEmpty())return 1;
 #ifdef TDE_BLUR_ENABLED
 if(auto *w=qobject_cast<QQuickWindow *>(e.rootObjects().constFirst()))
-    applyPanelBlur(w,&blurManager,&blurCompositor,18);
+    configureTAppWindow(w,&blurManager,&blurCompositor,18);
 #endif
 return app.exec();}
