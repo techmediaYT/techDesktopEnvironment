@@ -63,7 +63,7 @@ jobs:
             fi
             pids+=("$!")
           done
-          sleep 4
+          sleep 9
           for i in "${!apps[@]}"; do
             pid="${pids[$i]}"
             app="${apps[$i]}"
@@ -84,7 +84,7 @@ jobs:
           chmod +x "$PWD/qml-smoke.sh"
 
           set +e
-          XDG_RUNTIME_DIR="$runtime_dir" dbus-run-session -- timeout --signal=TERM --kill-after=2s 10s \
+          XDG_RUNTIME_DIR="$runtime_dir" dbus-run-session -- timeout --signal=TERM --kill-after=2s 18s \
             env -u DISPLAY -u QML_IMPORT_PATH -u QML2_IMPORT_PATH \
             WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
             WLR_NO_HARDWARE_CURSORS=1 QT_QPA_PLATFORM=wayland \

@@ -108,8 +108,8 @@ int main(int argc, char *argv[])
                 // Anchor to the bottom and left: the dock remains horizontal
                 // and begins at the LEFT side instead of centering on screen.
                 layerWindow->setAnchors(
-                    LayerShellQt::Window::AnchorLeft |
-                    LayerShellQt::Window::AnchorBottom);
+                    LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorLeft)
+                    | LayerShellQt::Window::AnchorBottom);
 
                 layerWindow->setExclusiveZone(kDockHeight);
                 layerWindow->setScope(QStringLiteral("tde-moonlight-dock"));
