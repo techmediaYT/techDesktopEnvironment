@@ -3,11 +3,8 @@ import QtQuick.Window
 import QtQuick.Layouts
 import TDEMoonlight.Dock
 
-// Root window. Actual size/position/layer-shell anchoring is set from
-// main.cpp once this window exists -- don't hardcode geometry here.
-// The window itself is transparent and sits at the bottom-left corner
-// of the screen (Left+Bottom layer-shell anchors); the actual visible
-// dock is the floating horizontal capsule below.
+// Root window. main.cpp anchors this full-height transparent surface to
+// the LEFT screen edge; the visible vertical capsule is centered within it.
 Window {
     id: dockRoot
 
@@ -42,13 +39,7 @@ Window {
     AppMenu {
         id: globalAppMenu
         isDarkBackground: dockRoot.isDarkBackground
-        // No width/height binding here anymore -- dockRoot is now a
-        // small bottom-left corner window sized to the dock capsule's
-        // content, not full-screen, so binding to its size would be
-        // wrong. AppMenu's own layer-shell setup (LayerShellHelper,
-        // anchored to all 4 edges) makes the compositor size it to the
-        // full screen regardless of whatever width/height it's given
-        // here.
+        // AppMenu uses its own full-screen layer-shell surface.
     }
 
     // Fires when something calls DockController's D-Bus method
@@ -69,7 +60,8 @@ Window {
         anchors.leftMargin: 10
         anchors.verticalCenter: parent.verticalCenter
 
-        width: 76
+        width: 88
+        height: implicitHeight
         radius: Theme.cornerRadius
         color: dockRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0.157, 0.157, 0.157, 0.22)
         border.color: dockRoot.isDarkBackground ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08)
@@ -122,7 +114,7 @@ Window {
             Rectangle {
                 Layout.preferredWidth: 48
                 Layout.preferredHeight: 48
-                Layout.alignment: Qt.AlignVCenter
+                Layout.alignment: Qt.AlignHCenter
                 radius: Theme.cornerRadius
                 color: appLauncherMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.15) : Qt.rgba(1, 1, 1, 0.06)
 
