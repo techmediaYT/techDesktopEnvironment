@@ -138,6 +138,7 @@ Window {
                     // variant for whichever glyph applies, this shows no
                     // icon at all rather than a misleading generic one.
                     StatusIcon {
+                        visible: DesktopPreferences.showNetworkIndicator
                         iconName: {
                             if (NetworkStatus.ethernetConnected) {
                                 return "network-wired-symbolic"
@@ -157,6 +158,7 @@ Window {
                     }
 
                     StatusIcon {
+                        visible: DesktopPreferences.showBluetoothIndicator
                         iconName: {
                             if (!BluetoothStatus.available) {
                                 return "bluetooth-active-symbolic"
@@ -171,7 +173,7 @@ Window {
                         textColor: root.foregroundColor
                     }
                     StatusIcon {
-                        visible: BatteryMonitor.present
+                        visible: DesktopPreferences.showBatteryIndicator && BatteryMonitor.present
                         iconName: BatteryMonitor.iconName
                         label: DesktopPreferences.showBatteryPercentage ? BatteryMonitor.percentage + "%" : ""
                         textColor: root.foregroundColor
@@ -188,6 +190,7 @@ Window {
                     // it simply won't show rather than showing the
                     // wrong level.
                     StatusIcon {
+                        visible: DesktopPreferences.showVolumeIndicator
                         iconName: {
                             if (!Volume.available) return "audio-volume-high-symbolic"
                             if (Volume.muted || Volume.volumePercent === 0) return "audio-volume-muted-symbolic"
@@ -227,6 +230,7 @@ Window {
                     // cross-process D-Bus call DockController already
                     // exposes for compositor keybindings.
                     StatusIcon {
+                        visible: DesktopPreferences.showOverviewButton
                         iconName: "view-app-grid-symbolic"
                         textColor: root.foregroundColor
 
