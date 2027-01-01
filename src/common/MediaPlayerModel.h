@@ -30,6 +30,7 @@ class MediaPlayerModel : public QObject
     Q_PROPERTY(QString playerName READ playerName NOTIFY changed)
     Q_PROPERTY(QString title READ title NOTIFY changed)
     Q_PROPERTY(QString artist READ artist NOTIFY changed)
+    Q_PROPERTY(QString artUrl READ artUrl NOTIFY changed)
     Q_PROPERTY(bool playing READ playing NOTIFY changed)
     Q_PROPERTY(bool canGoNext READ canGoNext NOTIFY changed)
     Q_PROPERTY(bool canGoPrevious READ canGoPrevious NOTIFY changed)
@@ -63,6 +64,7 @@ public:
     QString playerName() const { return m_playerName; }
     QString title() const { return m_title; }
     QString artist() const { return m_artist; }
+    QString artUrl() const { return m_artUrl; }
     bool playing() const { return m_playing; }
     bool canGoNext() const { return m_canGoNext; }
     bool canGoPrevious() const { return m_canGoPrevious; }
@@ -104,10 +106,11 @@ private:
         m_pollTimer.stop();
         ++m_generation; // invalidates in-flight replies
         const bool hadState = !m_playerName.isEmpty() || !m_title.isEmpty() || !m_artist.isEmpty()
-                              || m_playing || m_canGoNext || m_canGoPrevious;
+                              || m_playing || m_canGoNext || m_canGoPrevious || !m_artUrl.isEmpty();
         m_playerName.clear();
         m_title.clear();
         m_artist.clear();
+        m_artUrl.clear();
         m_playing = false;
         m_canGoNext = false;
         m_canGoPrevious = false;
@@ -224,6 +227,9 @@ private:
         if (newTitle != m_title) { m_title = newTitle; changedAny = true; }
         if (newArtist != m_artist) { m_artist = newArtist; changedAny = true; }
 
+        const QString newArtUrl = metadata.value(QStringLiteral("mpris:artUrl")).toString();
+        if (newArtUrl != m_artUrl) { m_artUrl = newArtUrl; changedAny = true; }
+
         if (changedAny) {
             emit changed();
         }
@@ -250,6 +256,7 @@ private:
     QString m_playerName;
     QString m_title;
     QString m_artist;
+    QString m_artUrl;
     bool m_playing = false;
     bool m_canGoNext = false;
     bool m_canGoPrevious = false;
