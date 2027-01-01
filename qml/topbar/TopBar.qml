@@ -81,6 +81,97 @@ Window {
             }
         }
 
+        // Now-playing surface appears only during active playback. MPRIS
+        // supplies metadata/artwork; waveform bars are a lightweight visual
+        // activity treatment and do not claim to be an audio analyser.
+        Rectangle {
+            id: nowPlayingPill
+            visible: MediaPlayer.available && MediaPlayer.playing
+            Layout.alignment: Qt.AlignVCenter
+            Layout.preferredWidth: visible ? 390 : 0
+            Layout.preferredHeight: 46
+            radius: Theme.cornerRadius
+            color: root.isDarkBackground ? Qt.rgba(0.20, 0.19, 0.23, 0.78 * root.panelAlpha / 0.78)
+                                         : Qt.rgba(0.95, 0.94, 0.97, 0.82 * root.panelAlpha / 0.78)
+            border.color: root.isDarkBackground ? Qt.rgba(1,1,1,0.10) : Qt.rgba(0,0,0,0.07)
+            Component.onCompleted: LayerShellHelper.trackBlur(nowPlayingPill, Theme.cornerRadius)
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 8
+                anchors.rightMargin: 10
+                spacing: 9
+
+                Rectangle {
+                    Layout.preferredWidth: 34
+                    Layout.preferredHeight: 34
+                    radius: 6
+                    color: root.isDarkBackground ? "#34313D" : "#DDD9E5"
+                    clip: true
+                    Image {
+                        anchors.fill: parent
+                        source: MediaPlayer.artUrl
+                        visible: source.toString().length > 0
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        visible: MediaPlayer.artUrl.length === 0
+                        text: "♫"
+                        font.pixelSize: 22
+                        color: root.foregroundColor
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.preferredWidth: 130
+                    Layout.fillWidth: true
+                    spacing: 1
+                    Text {
+                        Layout.fillWidth: true
+                        text: MediaPlayer.title.length ? MediaPlayer.title : qsTr("Now playing")
+                        color: root.foregroundColor
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: MediaPlayer.artist.length ? MediaPlayer.artist : MediaPlayer.playerName
+                        color: root.foregroundColor
+                        opacity: 0.68
+                        font.pixelSize: 10
+                        elide: Text.ElideRight
+                    }
+                }
+
+                Row {
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 2
+                    Repeater {
+                        model: 13
+                        Rectangle {
+                            width: 3
+                            height: 7 + ((index * 7 + Math.floor(clock.currentTime.getSeconds() / 1)) % 17)
+                            radius: 2
+                            color: root.foregroundColor
+                            opacity: 0.45 + (index % 3) * 0.15
+                            anchors.verticalCenter: parent.verticalCenter
+                            Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.InOutSine } }
+                        }
+                    }
+                }
+
+                Text {
+                    text: Volume.available ? Volume.volumePercent + "%" : ""
+                    color: root.foregroundColor
+                    opacity: 0.7
+                    font.pixelSize: 10
+                }
+            }
+        }
+
         Item { Layout.fillWidth: true } // pushes status cluster to the right
 
         // --- Right cluster: status pill + separate power button -----------
