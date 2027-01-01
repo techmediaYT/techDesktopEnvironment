@@ -99,8 +99,12 @@ Window {
                     required property string appIcon
                     required property bool appPinned
                     required property bool appRunning
+                    required property bool appSystem
 
-                    active: appPinned || appRunning
+                    // Only user-facing applications belong in the dock.
+                    // System/settings/administration entries are never
+                    // promoted to running items, even if they have windows.
+                    active: !appSystem && (appPinned || appRunning)
                     // An inactive Loader is still a visible 0-width child, and
                     // RowLayout adds spacing for each one (16px x every
                     // installed app).
