@@ -86,15 +86,20 @@ Window {
         // activity treatment and do not claim to be an audio analyser.
         Rectangle {
             id: nowPlayingPill
-            visible: MediaPlayer.available && MediaPlayer.playing
+            visible: MediaPlayer.available
             Layout.alignment: Qt.AlignVCenter
-            Layout.preferredWidth: visible ? 390 : 0
+            Layout.preferredWidth: MediaPlayer.playing ? 390 : 0
             Layout.preferredHeight: 46
+            opacity: MediaPlayer.playing ? 1 : 0
+            scale: MediaPlayer.playing ? 1 : 0.94
+            Behavior on Layout.preferredWidth { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
             radius: Theme.cornerRadius
             color: root.isDarkBackground ? Qt.rgba(0.20, 0.19, 0.23, 0.78 * root.panelAlpha / 0.78)
                                          : Qt.rgba(0.95, 0.94, 0.97, 0.82 * root.panelAlpha / 0.78)
             border.color: root.isDarkBackground ? Qt.rgba(1,1,1,0.10) : Qt.rgba(0,0,0,0.07)
-            Component.onCompleted: LayerShellHelper.trackBlur(nowPlayingPill, Theme.cornerRadius)
+            // Keep this exact rounded surface registered with techBlur throughout the\n            // expand/collapse animation so its blur follows the animated bounds.\n            Component.onCompleted: LayerShellHelper.trackBlur(nowPlayingPill, Theme.cornerRadius)
 
             RowLayout {
                 anchors.fill: parent
@@ -153,7 +158,7 @@ Window {
                         model: 13
                         Rectangle {
                             width: 3
-                            height: 7 + ((index * 7 + Math.floor(clock.currentTime.getSeconds() / 1)) % 17)
+                            height: MediaPlayer.playing ? 7 + ((index * 7 + Math.floor(clock.currentTime.getSeconds() / 1)) % 17) : 7
                             radius: 2
                             color: root.foregroundColor
                             opacity: 0.45 + (index % 3) * 0.15
