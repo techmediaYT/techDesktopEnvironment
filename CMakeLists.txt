@@ -37,7 +37,7 @@ option(TDE_ENABLE_BACKGROUND_SAMPLING "Enable real background sampling for topba
 # KWin-only app-window discovery is disabled by default. The native tDE
 # compositor will provide compositor-owned window tracking in a later pass;
 # leaving this OFF keeps the standalone build free of Plasma protocol packages.
-option(TDE_ENABLE_TOPLEVEL_TRACKING "Enable optional KWin/Plasma window tracking" OFF)
+option(TDE_ENABLE_TOPLEVEL_TRACKING "Enable KWin/Plasma window tracking so externally launched applications appear in the dock" ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 QuickEffects DBus)
 find_package(PkgConfig REQUIRED)
